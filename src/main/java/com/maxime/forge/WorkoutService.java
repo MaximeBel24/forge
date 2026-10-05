@@ -5,9 +5,19 @@ import java.util.UUID;
 
 public class WorkoutService {
 
-    private final SessionRepository sessionRepository = new SessionRepository();
-    private final ExerciseRepository exerciseRepository = new ExerciseRepository();
-    private final RecordNotifier recordNotifier = new RecordNotifier();
+    private final SessionRepository sessionRepository;
+    private final ExerciseRepository exerciseRepository;
+    private final RecordNotifier recordNotifier;
+
+    public WorkoutService(
+            SessionRepository sessionRepository,
+            ExerciseRepository exerciseRepository,
+            RecordNotifier recordNotifier
+    ) {
+        this.sessionRepository = sessionRepository;
+        this.exerciseRepository = exerciseRepository;
+        this.recordNotifier = recordNotifier;
+    }
 
     public WorkoutSession startSession(LocalDate date, SessionType type) {
         WorkoutSession session = new WorkoutSession(date, type);

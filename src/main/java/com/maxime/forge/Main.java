@@ -6,11 +6,16 @@ import java.util.UUID;
 public class Main {
 
     public static void main(String[] args) {
-        ExerciseService exerciseService = new ExerciseService();
+
+        ExerciseRepository exerciseRepository = new InMemoryExerciseRepository();
+        SessionRepository sessionRepository = new InMemorySessionRepository();
+        RecordNotifier recordNotifier = new ConsoleRecordNotifier();
+
+        ExerciseService exerciseService = new ExerciseService(exerciseRepository);
         Exercise benchPress = exerciseService.createExercise("Développé couché", MuscleGroup.CHEST);
         exerciseService.createExercise("Squat", MuscleGroup.LEGS);
 
-        WorkoutService workoutService = new WorkoutService();
+        WorkoutService workoutService = new WorkoutService(sessionRepository, exerciseRepository, recordNotifier);
         WorkoutSession session = workoutService.startSession(LocalDate.now(), SessionType.PUSH);
 
         UUID sessionId = session.getId();
