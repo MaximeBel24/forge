@@ -1,0 +1,70 @@
+package com.maxime.forge;
+
+import java.time.LocalDate;
+import java.util.UUID;
+
+public class WorkoutService {
+
+    private final SessionRepository sessionRepository = new SessionRepository();
+    private final ExerciseRepository exerciseRepository = new ExerciseRepository();
+    private final RecordNotifier recordNotifier = new RecordNotifier();
+
+    public WorkoutSession startSession(LocalDate date, SessionType type) {
+        WorkoutSession session = new WorkoutSession(date, type);
+        sessionRepository.save(session);
+        return session;
+    }
+
+    public void logSet(UUID sessionId, UUID exerciseId, int reps, double weightKg, double rpe) {
+
+        WorkoutSession session = findSessionOrThrow(sessionId);
+
+        Exercise exercise = exerciseRepository.findById(exerciseId)
+                .orElseThrow(() -> new IllegalArgumentException("Exercice introuvable : " + exerciseId));
+
+        SetEntry set = new SetEntry(exercise, reps, weightKg, rpe);
+
+        double bestOneRepMax = findBestOneRepMax(exerciseId);
+
+        session.addSet(set);
+        sessionRepository.save(session);
+
+        double setOneRepMax = set.estimatedOneRepMax();
+
+        if (setOneRepMax > bestOneRepMax) {
+            recordNotifier.notifyRecord(exercise, setOneRepMax);
+        }
+
+    }
+
+    public void finishSession(UUID sessionId) {
+
+        WorkoutSession session = findSessionOrThrow(sessionId);
+
+        session.finish();
+
+        sessionRepository.save(session);
+    }
+
+    private WorkoutSession findSessionOrThrow(UUID sessionId) {
+         return sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new IllegalArgumentException("Séance introuvable : " + sessionId));
+    }
+
+    private double findBestOneRepMax(UUID exerciseId) {
+        double bestOneRepMax = 0;
+
+        for (WorkoutSession session : sessionRepository.findAll()) {
+            for (SetEntry set : session.getSets()) {
+                if (set.exercise().getId().equals(exerciseId)) {
+                    double setOneRepMax = set.estimatedOneRepMax();
+                    if (setOneRepMax > bestOneRepMax) {
+                        bestOneRepMax = setOneRepMax;
+                    }
+                }
+            }
+        }
+
+        return bestOneRepMax;
+    }
+}
