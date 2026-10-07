@@ -10,7 +10,7 @@ C'est à la fois un support de formation, un outil que j'utilise en salle et un 
 |---|---|---|
 | [`cours/`](cours) | Les notions : l'image d'abord (🍳), la technique ensuite (⚙️), avec des exemples qui portent volontairement sur d'autres sujets que Forge | Avant chaque étape, puis comme référence |
 | [`tp/`](tp) | Les consignes des exercices, les critères de validation et les commits attendus | Pendant que tu codes |
-| [`docs/decisions/`](docs/decisions) | Les ADR : une page courte par choix technique (contexte, options, décision, conséquences) | Chaque fois qu'on choisit une techno ou une architecture |
+| [`decisions/`](decisions) | Les ADR : une page courte par choix technique (contexte, options, décision, conséquences) | Chaque fois qu'on choisit une techno ou une architecture |
 
 **Astuce IntelliJ** : clic droit sur l'onglet du TP → **Split Right**. Tu as ainsi le TP à droite et ton code à gauche. Le bouton **Preview**, en haut à droite d'un fichier `.md`, affiche le rendu mis en forme.
 
@@ -58,10 +58,10 @@ Le volet IA suit la même logique : le module 10 appelle le modèle avec un simp
 | `git rebase -i` + `git bisect` | 7 | Nettoyer l'historique d'une branche avant sa pull request. Et quand un calcul de record devient faux, retrouver automatiquement le commit fautif grâce aux tests |
 | Docker (image de l'API) + GitHub Actions | 8 | Chaque push lance les tests et produit une image prête à déployer |
 | Protection de `main`, checks obligatoires, secrets GitHub, Dependabot | 8 | Plus rien n'arrive en production sans tests verts. Les clés AWS ne sont jamais dans le code. Les dépendances se mettent à jour par pull request |
+| AWS + CloudFormation | 8 | L'app mobile doit joindre l'API depuis la salle : calcul, base RDS, secrets, HTTPS, alertes de budget, tout décrit en infrastructure as code |
 | Tags et releases (versionnage sémantique) | Jalons 🏁 | Chaque jalon devient une version (`v0.1.0`, `v1.0.0`, `v2.0.0`) avec ses notes de version : on sait exactement ce qui tourne en production |
 | GitHub Issues + Projects | Après le jalon 1 | Les bugs et les envies notés en salle deviennent un vrai backlog |
 | Monorepo ou deux dépôts | 9 | L'app React Native arrive : où vit son code ? Décision tranchée par un ADR |
-| AWS + CloudFormation | 8 | L'app mobile doit joindre l'API depuis la salle : calcul, base RDS, secrets, HTTPS, alertes de budget, tout décrit en infrastructure as code |
 | Spring AI | 11 | Remplacer le code HTTP écrit à la main au module 10 |
 | pgvector | 15 | La recherche sémantique sur les notes, dans la même base PostgreSQL |
 
@@ -74,7 +74,7 @@ Chaque module livre une vraie fonctionnalité de Forge. La théorie arrive au mo
 | Module | Ce que Forge sait faire à la fin | « Casse-le exprès » |
 |---|---|---|
 | 10 | Un endpoint qui envoie une question au modèle et renvoie sa réponse, avec le nombre de tokens et le coût de l'appel | Même question 5 fois à température 0, puis à 1. Prompt de 10 lignes contre prompt de 2 000 lignes : compare le coût |
-| 11 | « Squat 4×8 à 100 kg, dernière série dure » devient une `Seance` validée et enregistrée | Phrases ambiguës (« 3 séries de pompes »), unités mélangées (lbs/kg), JSON invalide : tu gères l'erreur, la validation et le nouvel essai |
+| 11 | « Squat 4×8 à 100 kg, dernière série dure » devient une `WorkoutSession` validée et enregistrée | Phrases ambiguës (« 3 séries de pompes »), unités mélangées (lbs/kg), JSON invalide : tu gères l'erreur, la validation et le nouvel essai |
 | 12 | Une suite JUnit de 30 phrases de saisie avec l'objet attendu, lancée à chaque modification de prompt | Tu « améliores » le prompt et tu regardes les evals montrer ce qui a régressé ailleurs |
 | 13 | Le coach répond mot à mot dans l'app, pendant qu'il génère | Même réponse longue avec et sans streaming : compare le ressenti. Coupe le réseau en plein milieu |
 | 14 | « Est-ce que je progresse au développé couché depuis 2 mois ? » : le modèle appelle tes services de statistiques et répond avec tes vrais chiffres | Un outil mal décrit et le modèle se trompe d'appel. Tente de lire les séances d'un autre utilisateur, puis bloque-le |
