@@ -77,4 +77,16 @@ public class WorkoutServiceTest {
                 () -> workoutService.logSet(sessionId, unknowsExerciseId, 6, 60, 7));
         assertTrue(e.getMessage().contains("Exercice introuvable"));
     }
+
+    @Test
+    void refusedSetDoesNotAnnounceRecord() {
+        workoutService.finishSession(sessionId);
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> workoutService.logSet(sessionId, benchPressId, 6, 80, 7));
+        assertTrue(e.getMessage().contains("La séance est terminée"));
+
+        int notificationCount = recordNotifier.reportedOneRepMaxes.size();
+
+        assertEquals(0, notificationCount);
+    }
 }
