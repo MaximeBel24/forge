@@ -1,6 +1,7 @@
 package com.maxime.forge;
 
 import java.time.LocalDate;
+import java.util.Objects;
 import java.util.UUID;
 
 public class WorkoutService {
@@ -14,9 +15,12 @@ public class WorkoutService {
             ExerciseRepository exerciseRepository,
             RecordNotifier recordNotifier
     ) {
-        this.sessionRepository = sessionRepository;
-        this.exerciseRepository = exerciseRepository;
-        this.recordNotifier = recordNotifier;
+
+        this.sessionRepository = Objects.requireNonNull(sessionRepository, "sessionRepository est obligatoire");
+        ;
+        this.exerciseRepository = Objects.requireNonNull(exerciseRepository, "exerciseRepository est obligatoire");
+        this.recordNotifier = Objects.requireNonNull(recordNotifier, "recordNotifier est obligatoire");
+
     }
 
     public WorkoutSession startSession(LocalDate date, SessionType type) {
@@ -57,7 +61,7 @@ public class WorkoutService {
     }
 
     private WorkoutSession findSessionOrThrow(UUID sessionId) {
-         return sessionRepository.findById(sessionId)
+        return sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("Séance introuvable : " + sessionId));
     }
 
