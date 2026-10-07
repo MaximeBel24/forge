@@ -6,40 +6,60 @@ C'est à la fois un support de formation, un outil que j'utilise en salle et un 
 
 ## Comment utiliser ces supports
 
-| Dossier | Contenu | Quand l'ouvrir |
+Chaque module a son dossier, et chaque étape a **son propre dossier**, qui contient son cours et son TP côte à côte :
+
+```
+docs/
+├── README.md                              ← ce fichier : la feuille de route
+├── decisions/                             ← les ADR, communs à tout le projet
+└── module-01-objets-et-dependances/
+    ├── README.md                          ← le sommaire du module : objectifs, étapes, bilan, lexique
+    ├── 01-modele/
+    │   ├── cours.md
+    │   └── tp.md
+    ├── 02-services/
+    │   ├── cours.md
+    │   └── tp.md
+    └── …
+```
+
+| Fichier | Contenu | Quand l'ouvrir |
 |---|---|---|
-| [`cours/`](cours) | Les notions : l'image d'abord (🍳), la technique ensuite (⚙️), avec des exemples qui portent volontairement sur d'autres sujets que Forge | Avant chaque étape, puis comme référence |
-| [`tp/`](tp) | Les consignes des exercices, les critères de validation et les commits attendus | Pendant que tu codes |
+| `module-XX/README.md` | Les objectifs du module, la liste des étapes avec leurs liens, le bilan et le lexique | Au début et à la fin d'un module |
+| `module-XX/NN-étape/cours.md` | Les notions de l'étape : l'image d'abord (🍳), la technique ensuite (⚙️), avec des exemples qui portent volontairement sur d'autres sujets que Forge | Avant l'étape, puis comme référence |
+| `module-XX/NN-étape/tp.md` | Les consignes de l'étape, les critères de validation et les commits attendus | Pendant que tu codes |
 | [`decisions/`](decisions) | Les ADR : une page courte par choix technique (contexte, options, décision, conséquences) | Chaque fois qu'on choisit une techno ou une architecture |
+
+Le dossier d'une étape peut aussi accueillir ses fichiers annexes : un schéma, des exemples de requêtes, une capture.
 
 **Astuce IntelliJ** : clic droit sur l'onglet du TP → **Split Right**. Tu as ainsi le TP à droite et ton code à gauche. Le bouton **Preview**, en haut à droite d'un fichier `.md`, affiche le rendu mis en forme.
 
 ## Progression
 
-| Module | Cours | TP | État |
-|---|---|---|---|
-| 0. Les fondations : Maven, JDK, tests, Git | [Cours](cours/module-00-fondations.md) | [TP](tp/tp-00-fondations.md) | ✅ Terminé |
-| 1. Objets et dépendances | [Cours](cours/module-01-objets-et-dependances.md) | [TP](tp/tp-01-objets-et-dependances.md) | ✅ Terminé |
-| 2. Base de données en JDBC brut : PostgreSQL lancé avec Docker Compose, bases du SQL | [Cours](cours/module-02-postgresql-et-jdbc.md) | [TP](tp/tp-02-postgresql-et-jdbc.md) | 🔄 Étape 1 en cours |
-| 3. Serveur HTTP à la main | | | ⏳ |
-| 4. Spring Core et Spring Boot | | | ⏳ |
-| 5. JPA, Hibernate, Spring Data et migrations Flyway | | | ⏳ |
-| 6. Spring MVC | | | ⏳ |
-| 7. L'API complète : règles métier, statistiques en SQL avancé, tests avec Testcontainers, sécurité | | | ⏳ |
-| 8. Mise en production : image Docker, CI/CD GitHub Actions, AWS avec CloudFormation | | | ⏳ |
-| 🏁 **Jalon 1 (`v0.1.0`) : l'API tourne sur AWS, je saisis mes séances pour de vrai** | | | |
-| 9. L'application React Native : saisie en salle, graphiques | | | ⏳ |
-| 🏁 **Jalon 2 (`v1.0.0`) : V1 de l'app mobile, utilisée à chaque séance** | | | |
-| **Volet IA** | | | |
-| 10. Appeler un LLM à la main : HTTP brut, tokens, température, coût | | | ⏳ |
-| 11. Spring AI et sorties structurées : saisir une séance en langage naturel | | | ⏳ |
-| 12. Les evals : tester une IA comme on teste du code | | | ⏳ |
-| 13. Le coach en streaming dans l'app React Native | | | ⏳ |
-| 14. Tool calling : le coach interroge tes statistiques | | | ⏳ |
-| 15. Embeddings et RAG avec pgvector : chercher dans tes notes de séances | | | ⏳ |
-| 16. L'IA en production : coûts, cache, injection de prompt, observabilité | | | ⏳ |
-| 17. Forge en serveur MCP : tes données accessibles depuis Claude | | | ⏳ |
-| 🏁 **Jalon 3 (`v2.0.0`) : V2 avec le coach IA** | | | |
+| Module | Supports | État |
+|---|---|---|
+| 0. Les fondations : Maven, JDK, tests, Git | [Sommaire du module](module-00-fondations/README.md) | ✅ Terminé |
+| 1. Objets et dépendances | [Sommaire du module](module-01-objets-et-dependances/README.md) | ✅ Terminé |
+| 2. Base de données en JDBC brut : PostgreSQL lancé avec Docker Compose, bases du SQL | [Sommaire du module](module-02-postgresql-et-jdbc/README.md) | 🔄 Étape 1 ✅, étape 2 à venir |
+| 3. Serveur HTTP à la main | | ⏳ |
+| 4. Spring Core et Spring Boot | | ⏳ |
+| 5. JPA, Hibernate, Spring Data et migrations Flyway | | ⏳ |
+| 6. Spring MVC | | ⏳ |
+| 7. L'API complète : règles métier, statistiques en SQL avancé, tests avec Testcontainers, sécurité | | ⏳ |
+| 8. Mise en production : image Docker, CI/CD GitHub Actions, AWS avec CloudFormation | | ⏳ |
+| 🏁 **Jalon 1 (`v0.1.0`) : l'API tourne sur AWS, je saisis mes séances pour de vrai** | | |
+| 9. L'application React Native : saisie en salle, graphiques | | ⏳ |
+| 🏁 **Jalon 2 (`v1.0.0`) : V1 de l'app mobile, utilisée à chaque séance** | | |
+| **Volet IA** | | |
+| 10. Appeler un LLM à la main : HTTP brut, tokens, température, coût | | ⏳ |
+| 11. Spring AI et sorties structurées : saisir une séance en langage naturel | | ⏳ |
+| 12. Les evals : tester une IA comme on teste du code | | ⏳ |
+| 13. Le coach en streaming dans l'app React Native | | ⏳ |
+| 14. Tool calling : le coach interroge tes statistiques | | ⏳ |
+| 15. Embeddings et RAG avec pgvector : chercher dans tes notes de séances | | ⏳ |
+| 16. L'IA en production : coûts, cache, injection de prompt, observabilité | | ⏳ |
+| 17. Forge en serveur MCP : tes données accessibles depuis Claude | | ⏳ |
+| 🏁 **Jalon 3 (`v2.0.0`) : V2 avec le coach IA** | | |
 
 Les modules 1 à 3 se font **sans framework**. On construit chaque mécanisme à la main pour comprendre le problème qu'il résout. Les modules 4 à 6 introduisent l'outil Spring qui règle chacun de ces problèmes.
 
@@ -93,4 +113,4 @@ Chaque module livre une vraie fonctionnalité de Forge. La théorie arrive au mo
 - **Une techno entre seulement quand Forge en a besoin.** Elle arrive avec un ADR dans `docs/decisions/` qui explique le besoin, les options écartées et le choix retenu.
 - **Les jalons se vivent.** À chaque 🏁, on s'arrête et on utilise Forge en salle pendant quelques séances. Les bugs et les envies qui en sortent alimentent la suite.
 - **Pour l'IA, les evals font partie de la validation.** À partir du module 12, une étape n'est validée que si la suite d'evals passe. Chaque module y ajoute ses propres cas.
-- **Pour l'IA, on note ce qu'on observe.** Un fichier `tp/journal-ia.md` garde pour chaque expérience le prompt, le paramètre modifié et le résultat. C'est ta fiche de révision, écrite à partir de ce que tu as vu, pas appris par cœur.
+- **Pour l'IA, on note ce qu'on observe.** Un fichier `docs/journal-ia.md` garde pour chaque expérience le prompt, le paramètre modifié et le résultat. C'est ta fiche de révision, écrite à partir de ce que tu as vu, pas appris par cœur.

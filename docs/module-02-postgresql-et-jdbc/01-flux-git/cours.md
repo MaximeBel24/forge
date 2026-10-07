@@ -1,23 +1,7 @@
-# Cours, module 2 : PostgreSQL et JDBC
+# Cours, module 2, étape 1 : travailler comme en équipe
 
-> Faire survivre les données de Forge à l'arrêt du programme : une vraie base PostgreSQL, lancée avec Docker, et pilotée **à la main** en JDBC. C'est en écrivant ce code toi-même que tu comprendras ce que JPA et Spring Data feront à ta place au module 5.
-> Ce module est aussi celui où tu commences à **travailler comme en équipe** : branches, GitHub, commits conventionnels et pull requests.
-> Pour chaque notion, 🍳 **l'image** d'abord, puis ⚙️ **la technique**.
-> TP associé : [tp-02-postgresql-et-jdbc.md](../tp/tp-02-postgresql-et-jdbc.md)
-
-## Sommaire
-
-- **Partie A : travailler comme en équipe** (étape 1)
-  1. [Les branches](#1-les-branches)
-  2. [GitHub : le dépôt distant](#2-github--le-dépôt-distant)
-  3. [Les commits conventionnels](#3-les-commits-conventionnels)
-  4. [La pull request](#4-la-pull-request)
-- *Les parties suivantes sont ajoutées au fil des étapes : Docker et PostgreSQL, les bases du SQL, JDBC, les transactions.*
-- [Lexique](#lexique)
-
----
-
-# Partie A : travailler comme en équipe
+> Branches, GitHub, commits conventionnels et pull requests.
+> TP associé : [tp.md](tp.md) · Sommaire du module : [README.md](../README.md)
 
 ## 1. Les branches
 
@@ -105,18 +89,3 @@
 - plus tard (module 8), **les vérifications automatiques** : les tests doivent passer avant la fusion.
 
 Dans Forge, la pull request du module 2 sera ouverte à la **dernière étape**, une fois tout le module terminé.
-
----
-
-## Lexique
-
-| Terme | Définition courte |
-|---|---|
-| Branche | une étiquette mobile sur un commit : une ligne de travail isolée |
-| `HEAD` | l'endroit où tu te trouves : la branche active |
-| Fusion (*merge*) | intégrer les commits d'une branche dans une autre |
-| Remote / `origin` | un autre exemplaire du dépôt, ailleurs / le nom conventionnel du principal |
-| Push / pull | envoyer / récupérer des commits |
-| Upstream | la branche distante à laquelle une branche locale est liée |
-| Commit conventionnel | un message au format `type(portée): description` |
-| Pull request (PR) | une demande de fusion, relue sur GitHub |
