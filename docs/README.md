@@ -19,8 +19,8 @@ C'est à la fois un support de formation, un outil que j'utilise en salle et un 
 | Module | Cours | TP | État |
 |---|---|---|---|
 | 0. Les fondations : Maven, JDK, tests, Git | [Cours](cours/module-00-fondations.md) | [TP](tp/tp-00-fondations.md) | ✅ Terminé |
-| 1. Objets et dépendances | [Cours](cours/module-01-objets-et-dependances.md) | [TP](tp/tp-01-objets-et-dependances.md) | 🔄 Étape 4 en cours (la dernière du module) |
-| 2. Base de données en JDBC brut : PostgreSQL lancé avec Docker Compose, bases du SQL | | | ⏳ |
+| 1. Objets et dépendances | [Cours](cours/module-01-objets-et-dependances.md) | [TP](tp/tp-01-objets-et-dependances.md) | ✅ Terminé |
+| 2. Base de données en JDBC brut : PostgreSQL lancé avec Docker Compose, bases du SQL | [Cours](cours/module-02-postgresql-et-jdbc.md) | [TP](tp/tp-02-postgresql-et-jdbc.md) | 🔄 Étape 1 en cours |
 | 3. Serveur HTTP à la main | | | ⏳ |
 | 4. Spring Core et Spring Boot | | | ⏳ |
 | 5. JPA, Hibernate, Spring Data et migrations Flyway | | | ⏳ |

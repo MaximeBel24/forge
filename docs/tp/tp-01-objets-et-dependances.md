@@ -2,7 +2,7 @@
 
 > **Objectif** : modéliser le cœur de Forge (exercices, séries, séances), faire travailler ces objets ensemble, puis découvrir par la pratique **pourquoi** on injecte les dépendances.
 > **Cours associé** : [module-01-objets-et-dependances.md](../cours/module-01-objets-et-dependances.md)
-> **État** : 🔄 étape 4 en cours
+> **État** : ✅ terminé
 
 ## Objectifs pédagogiques
 
@@ -20,7 +20,7 @@
 | 1 | Le modèle | ✅ |
 | 2 | Les services, version naïve | ✅ |
 | 3 | L'injection de dépendances | ✅ |
-| 4 | Casse-le exprès : ce que l'injection de dépendances a changé | 🔄 |
+| 4 | Casse-le exprès : ce que l'injection de dépendances a changé | ✅ |
 
 Tout le code va dans le package `com.maxime.forge`.
 
@@ -222,7 +222,7 @@ Commit proposé : `Injecte les dépendances par constructeur (interfaces et poin
 
 ---
 
-## Étape 4 : casse-le exprès, ce que l'injection de dépendances a changé 🔄
+## Étape 4 : casse-le exprès, ce que l'injection de dépendances a changé ✅
 
 > Cours : partie D, section 16, **à lire après les expériences**. La section 17 accompagne le bonus.
 
@@ -291,6 +291,24 @@ Remets **un seul** repository partagé.
 - `Rend les dépendances des services obligatoires`
 - `Teste qu'une série refusée n'annonce aucun record`
 - (bonus) `Ajoute un notifier qui écrit les records dans un fichier`
+
+---
+
+## Bilan du module 1 ✅
+
+**Ce que tu sais faire maintenant :**
+- [x] concevoir des objets qui protègent leurs règles : attributs `private` et `final`, méthodes métier, copies défensives, *fail fast*
+- [x] choisir entre une entité (une classe avec un `id`) et une valeur (un `record`)
+- [x] tester les refus, les bornes et les états : `assertThrows`, `assertDoesNotThrow`, `assertAll`, une seule valeur invalide par test
+- [x] organiser le code en repositories, services et notifiers, et savoir où placer une règle
+- [x] lire une stack trace, de bas en haut
+- [x] expliquer le couplage, et le corriger par l'injection de dépendances : interfaces, constructeurs, point d'assemblage
+- [x] tester avec un fake écrit à la main, `@BeforeEach` et `@TempDir`
+- [x] écrire dans un fichier et gérer une exception vérifiée
+
+**Le code à la fin du module** : 21 tests au vert, un `Main` qui assemble tout, et trois notifiers interchangeables en une ligne.
+
+**Et pour le module 2** : `InMemoryExerciseRepository` perd tout à l'arrêt du programme. On va écrire une implémentation PostgreSQL de chaque repository, et **les services ne changeront pas d'une ligne**.
 
 ---
 
