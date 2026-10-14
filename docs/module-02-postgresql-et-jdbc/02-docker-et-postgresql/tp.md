@@ -1,7 +1,7 @@
 # TP, module 2, étape 2 : PostgreSQL avec Docker Compose, et ton premier ADR
 
 > Cours associé : [cours.md](cours.md) · Sommaire du module : [README.md](../README.md)
-> État : 🔄 en cours
+> État : ✅ terminé
 
 Tout se fait sur la branche `module-02-postgresql-jdbc`, à la racine du projet (à côté du `pom.xml`).
 
@@ -109,9 +109,9 @@ Des puces suffisent. Si tu préfères, demande-moi un premier jet, et tu l'ajust
 - [x] `docker compose ps` affiche le service `db` en `running (healthy)`
 - [x] Dans psql, `SELECT version();` affiche PostgreSQL 18
 - [x] Aucun mot de passe dans `compose.yaml`. `.env` est ignoré par Git, et `.env.example` est versionné
-- [ ] Les données survivent à `down` puis `up`, et disparaissent après `down -v`
-- [ ] L'ADR 0001 est dans `docs/decisions/`, au statut Accepté
-- [ ] Les commits sont au format conventionnel, et poussés sur la branche
+- [x] Les données survivent à `down` puis `up`, et disparaissent après `down -v`
+- [x] L'ADR 0001 est dans `docs/decisions/`, au statut Accepté
+- [x] Les commits sont au format conventionnel, et poussés sur la branche
 
 ## Commits proposés
 - `build(docker): lance PostgreSQL 18 avec Docker Compose` : `compose.yaml`, `.env.example`, `.gitignore`
