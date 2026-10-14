@@ -2,7 +2,7 @@
 
 > **Objectif** : faire survivre les données de Forge à l'arrêt du programme. On lance une vraie base PostgreSQL avec Docker, puis on la pilote **à la main** en JDBC, à travers de nouvelles implémentations des repositories. Et les services, eux, ne changent pas. C'est en écrivant ce code toi-même que tu comprendras ce que JPA et Spring Data feront à ta place au module 5.
 > Ce module est aussi celui où tu commences à **travailler comme en équipe** : branches, GitHub, commits conventionnels et pull requests.
-> **État** : 🔄 étape 1 terminée, étape 2 à ton feu vert
+> **État** : 🔄 étape 2 en cours
 
 ## Objectifs pédagogiques
 
@@ -19,7 +19,7 @@
 | Étape | Cours | TP | État |
 |---|---|---|---|
 | 1. Le nouveau flux Git : GitHub, branche du module, commits conventionnels | [Cours](01-flux-git/cours.md) | [TP](01-flux-git/tp.md) | ✅ |
-| 2. PostgreSQL avec Docker Compose, et ton premier ADR | | | ⏳ |
+| 2. PostgreSQL avec Docker Compose, et ton premier ADR | [Cours](02-docker-et-postgresql/cours.md) | [TP](02-docker-et-postgresql/tp.md) | 🔄 |
 | 3. Les bases du SQL : tables, clés, insertions, requêtes, jointures | | | ⏳ |
 | 4. JDBC : se connecter et lire | | | ⏳ |
 | 5. `JdbcExerciseRepository` | | | ⏳ |
@@ -42,3 +42,11 @@ Chaque étape reçoit son cours et son TP quand tu donnes le feu vert.
 | Upstream | la branche distante à laquelle une branche locale est liée |
 | Commit conventionnel | un message au format `type(portée): description` |
 | Pull request (PR) | une demande de fusion, relue sur GitHub |
+| Image / conteneur | le modèle figé d'une application et de son environnement / une image en cours d'exécution |
+| Volume | un stockage géré par Docker, qui survit à la suppression du conteneur |
+| Port publié | une porte entre ta machine et le conteneur (`machine:conteneur`) |
+| Docker Compose | l'outil qui lance les services décrits dans `compose.yaml` |
+| Healthcheck | la commande qui permet à Docker de savoir si un service est prêt |
+| `.env` / `.env.example` | les valeurs secrètes, jamais commitées / le modèle de ces valeurs, commité |
+| psql | le client en ligne de commande de PostgreSQL |
+| ADR | une page courte qui documente une décision technique : contexte, options, décision, conséquences |
