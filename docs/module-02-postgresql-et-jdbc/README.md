@@ -2,7 +2,7 @@
 
 > **Objectif** : faire survivre les données de Forge à l'arrêt du programme. On lance une vraie base PostgreSQL avec Docker, puis on la pilote **à la main** en JDBC, à travers de nouvelles implémentations des repositories. Et les services, eux, ne changent pas. C'est en écrivant ce code toi-même que tu comprendras ce que JPA et Spring Data feront à ta place au module 5.
 > Ce module est aussi celui où tu commences à **travailler comme en équipe** : branches, GitHub, commits conventionnels et pull requests.
-> **État** : 🔄 étapes 1 et 2 terminées, étape 3 à ton feu vert
+> **État** : 🔄 étape 3 en cours
 
 ## Objectifs pédagogiques
 
@@ -20,7 +20,7 @@
 |---|---|---|---|
 | 1. Le nouveau flux Git : GitHub, branche du module, commits conventionnels | [Cours](01-flux-git/cours.md) | [TP](01-flux-git/tp.md) | ✅ |
 | 2. PostgreSQL avec Docker Compose, et ton premier ADR | [Cours](02-docker-et-postgresql/cours.md) | [TP](02-docker-et-postgresql/tp.md) | ✅ |
-| 3. Les bases du SQL : tables, clés, insertions, requêtes, jointures | | | ⏳ |
+| 3. Les bases du SQL : tables, clés, insertions, requêtes, jointures | [Cours](03-bases-du-sql/cours.md) | [TP](03-bases-du-sql/tp.md) | 🔄 |
 | 4. JDBC : se connecter et lire | | | ⏳ |
 | 5. `JdbcExerciseRepository` | | | ⏳ |
 | 6. `JdbcSessionRepository` : séances, séries et transactions | | | ⏳ |
@@ -50,3 +50,11 @@ Chaque étape reçoit son cours et son TP quand tu donnes le feu vert.
 | `.env` / `.env.example` | les valeurs secrètes, jamais commitées / le modèle de ces valeurs, commité |
 | psql | le client en ligne de commande de PostgreSQL |
 | ADR | une page courte qui documente une décision technique : contexte, options, décision, conséquences |
+| Table / ligne / colonne | un classeur de fiches au même format / une fiche / une rubrique typée |
+| Contrainte | une règle que la base fait respecter : `NOT NULL`, `UNIQUE`, `CHECK`… |
+| Clé primaire | la ou les colonnes qui identifient chaque ligne d'une table |
+| Clé étrangère | une colonne qui contient la clé primaire d'une ligne d'une autre table |
+| Intégrité référentielle | la garantie qu'une clé étrangère désigne toujours une ligne qui existe |
+| `NULL` | l'absence de valeur. Se teste avec `IS NULL`, jamais avec `= NULL` |
+| Jointure | le rapprochement des lignes de deux tables (`JOIN … ON`) |
+| Agrégation | le résumé de plusieurs lignes en une valeur : `COUNT`, `SUM`, `MAX`… |

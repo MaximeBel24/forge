@@ -40,7 +40,7 @@ Le dossier d'une étape peut aussi accueillir ses fichiers annexes : un schéma,
 |---|---|---|
 | 0. Les fondations : Maven, JDK, tests, Git | [Sommaire du module](module-00-fondations/README.md) | ✅ Terminé |
 | 1. Objets et dépendances | [Sommaire du module](module-01-objets-et-dependances/README.md) | ✅ Terminé |
-| 2. Base de données en JDBC brut : PostgreSQL lancé avec Docker Compose, bases du SQL | [Sommaire du module](module-02-postgresql-et-jdbc/README.md) | 🔄 Étapes 1 et 2 ✅, étape 3 à venir |
+| 2. Base de données en JDBC brut : PostgreSQL lancé avec Docker Compose, bases du SQL | [Sommaire du module](module-02-postgresql-et-jdbc/README.md) | 🔄 Étape 3 en cours |
 | 3. Serveur HTTP à la main | | ⏳ |
 | 4. Spring Core et Spring Boot | | ⏳ |
 | 5. JPA, Hibernate, Spring Data et migrations Flyway | | ⏳ |
