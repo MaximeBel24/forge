@@ -1,7 +1,7 @@
 # TP, module 2, étape 3 : les bases du SQL
 
 > Cours associé : [cours.md](cours.md) · Sommaire du module : [README.md](../README.md)
-> État : 🔄 en cours
+> État : ✅ terminé
 
 **Objectif** : créer les trois tables de Forge, y ranger la séance du module 1, puis retrouver par des requêtes ce que ton code Java calculait : le volume et le meilleur 1RM.
 
@@ -101,7 +101,7 @@ Pour finir, relance `schema.sql` puis `seed.sql` pour retrouver une base propre.
 - [x] Les requêtes a à f donnent les résultats attendus : 1420.00 pour d, 102.00 pour e, Squat pour f
 - [x] Les opérations 1 à 4 du « casse-le exprès » sont **refusées par la base**
 - [x] La base est remise au propre : `schema.sql`, puis `seed.sql`
-- [ ] Le commit est au format conventionnel, et poussé
+- [x] Le commit est au format conventionnel, et poussé
 
 ## Commits proposés
 - `feat(db): ajoute le schéma, le jeu de données et les requêtes de Forge` : le dossier `db/`

@@ -2,7 +2,7 @@
 
 > **Objectif** : faire survivre les données de Forge à l'arrêt du programme. On lance une vraie base PostgreSQL avec Docker, puis on la pilote **à la main** en JDBC, à travers de nouvelles implémentations des repositories. Et les services, eux, ne changent pas. C'est en écrivant ce code toi-même que tu comprendras ce que JPA et Spring Data feront à ta place au module 5.
 > Ce module est aussi celui où tu commences à **travailler comme en équipe** : branches, GitHub, commits conventionnels et pull requests.
-> **État** : 🔄 étape 3 en cours
+> **État** : 🔄 étape 4 en cours
 
 ## Objectifs pédagogiques
 
@@ -20,8 +20,8 @@
 |---|---|---|---|
 | 1. Le nouveau flux Git : GitHub, branche du module, commits conventionnels | [Cours](01-flux-git/cours.md) | [TP](01-flux-git/tp.md) | ✅ |
 | 2. PostgreSQL avec Docker Compose, et ton premier ADR | [Cours](02-docker-et-postgresql/cours.md) | [TP](02-docker-et-postgresql/tp.md) | ✅ |
-| 3. Les bases du SQL : tables, clés, insertions, requêtes, jointures | [Cours](03-bases-du-sql/cours.md) | [TP](03-bases-du-sql/tp.md) | 🔄 |
-| 4. JDBC : se connecter et lire | | | ⏳ |
+| 3. Les bases du SQL : tables, clés, insertions, requêtes, jointures | [Cours](03-bases-du-sql/cours.md) | [TP](03-bases-du-sql/tp.md) | ✅ |
+| 4. JDBC : se connecter et lire | [Cours](04-jdbc/cours.md) | [TP](04-jdbc/tp.md) | 🔄 |
 | 5. `JdbcExerciseRepository` | | | ⏳ |
 | 6. `JdbcSessionRepository` : séances, séries et transactions | | | ⏳ |
 | 7. La bascule en une ligne, casse-le exprès, puis la pull request | | | ⏳ |
@@ -58,3 +58,10 @@ Chaque étape reçoit son cours et son TP quand tu donnes le feu vert.
 | `NULL` | l'absence de valeur. Se teste avec `IS NULL`, jamais avec `= NULL` |
 | Jointure | le rapprochement des lignes de deux tables (`JOIN … ON`) |
 | Agrégation | le résumé de plusieurs lignes en une valeur : `COUNT`, `SUM`, `MAX`… |
+| JDBC | l'API standard de Java pour parler à une base de données (package `java.sql`) |
+| Driver | l'implémentation de JDBC propre à une base, fournie par son éditeur |
+| URL JDBC | l'adresse d'une base pour Java : `jdbc:postgresql://hôte:port/base` |
+| `Connection` / `PreparedStatement` / `ResultSet` | la ligne ouverte avec la base / la requête avec ses paramètres `?` / les lignes du résultat, lues avec un curseur |
+| `try-with-resources` | un `try` qui ferme automatiquement les ressources déclarées entre ses parenthèses |
+| Variable d'environnement | une valeur fournie au programme par son environnement, lue avec `System.getenv` |
+| Bloc de texte | une chaîne sur plusieurs lignes, entre `"""` |
