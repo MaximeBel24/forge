@@ -1,7 +1,7 @@
 # TP, module 2, étape 4 : JDBC, se connecter et lire
 
 > Cours associé : [cours.md](cours.md) · Sommaire du module : [README.md](../README.md)
-> État : 🔄 en cours
+> État : ✅ terminé
 
 **Objectif** : écrire un petit programme Java qui se connecte à la base de Forge, et y retrouve les exercices, les séries de ta séance et ton meilleur 1RM. Les requêtes, tu les as déjà écrites à l'étape 3 : il s'agit maintenant de les envoyer depuis Java, et d'en lire les résultats.
 
@@ -97,7 +97,7 @@ Lis à chaque fois le message complet de l'exception, puis remets tout en ordre.
 - [x] L'identifiant de la séance est passé en paramètre `?`
 - [x] Chaque `Connection`, `PreparedStatement` et `ResultSet` est fermé par un `try-with-resources`
 - [x] Les 5 expériences du « casse-le exprès » sont faites, et le code est remis en ordre
-- [ ] Les commits sont au format conventionnel, et poussés
+- [x] Les commits sont au format conventionnel, et poussés
 
 ## Commits proposés
 - `build: ajoute le driver JDBC PostgreSQL`

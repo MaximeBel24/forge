@@ -2,7 +2,7 @@
 
 > **Objectif** : faire survivre les données de Forge à l'arrêt du programme. On lance une vraie base PostgreSQL avec Docker, puis on la pilote **à la main** en JDBC, à travers de nouvelles implémentations des repositories. Et les services, eux, ne changent pas. C'est en écrivant ce code toi-même que tu comprendras ce que JPA et Spring Data feront à ta place au module 5.
 > Ce module est aussi celui où tu commences à **travailler comme en équipe** : branches, GitHub, commits conventionnels et pull requests.
-> **État** : 🔄 étape 4 en cours
+> **État** : 🔄 étape 5 en cours
 
 ## Objectifs pédagogiques
 
@@ -21,8 +21,8 @@
 | 1. Le nouveau flux Git : GitHub, branche du module, commits conventionnels | [Cours](01-flux-git/cours.md) | [TP](01-flux-git/tp.md) | ✅ |
 | 2. PostgreSQL avec Docker Compose, et ton premier ADR | [Cours](02-docker-et-postgresql/cours.md) | [TP](02-docker-et-postgresql/tp.md) | ✅ |
 | 3. Les bases du SQL : tables, clés, insertions, requêtes, jointures | [Cours](03-bases-du-sql/cours.md) | [TP](03-bases-du-sql/tp.md) | ✅ |
-| 4. JDBC : se connecter et lire | [Cours](04-jdbc/cours.md) | [TP](04-jdbc/tp.md) | 🔄 |
-| 5. `JdbcExerciseRepository` | | | ⏳ |
+| 4. JDBC : se connecter et lire | [Cours](04-jdbc/cours.md) | [TP](04-jdbc/tp.md) | ✅ |
+| 5. `JdbcExerciseRepository` | [Cours](05-jdbc-exercise-repository/cours.md) | [TP](05-jdbc-exercise-repository/tp.md) | 🔄 |
 | 6. `JdbcSessionRepository` : séances, séries et transactions | | | ⏳ |
 | 7. La bascule en une ligne, casse-le exprès, puis la pull request | | | ⏳ |
 
@@ -65,3 +65,11 @@ Chaque étape reçoit son cours et son TP quand tu donnes le feu vert.
 | `try-with-resources` | un `try` qui ferme automatiquement les ressources déclarées entre ses parenthèses |
 | Variable d'environnement | une valeur fournie au programme par son environnement, lue avec `System.getenv` |
 | Bloc de texte | une chaîne sur plusieurs lignes, entre `"""` |
+| Reconstituer un objet | recréer en Java un objet lu en base, avec son identifiant d'origine |
+| `this(…)` | l'appel d'un autre constructeur de la même classe, en première instruction |
+| Exception maison | une classe d'exception propre au projet, qui emballe une exception technique et garde sa cause |
+| Upsert | une insertion qui devient une mise à jour si la ligne existe déjà (`INSERT … ON CONFLICT`) |
+| `valueOf` / `name()` | les deux traducteurs d'un enum : du texte vers la constante / de la constante vers le texte |
+| `ordinal()` | la position d'une constante dans son enum. À ne jamais ranger en base : elle change si l'on réordonne l'enum |
+| Test d'intégration | un test qui vérifie une classe avec ce qu'elle utilise vraiment, ici une base PostgreSQL |
+| Pool de connexions | un réservoir de connexions ouvertes, prêtées à la demande, pour éviter d'en ouvrir une à chaque requête |
