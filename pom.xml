@@ -1,53 +1,49 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Balise racine : toute la fiche technique du projet est à l'intérieur.
-     Les attributs xmlns pointent vers le schéma officiel (.xsd) : c'est lui qui permet
-     à l'IDE de proposer l'autocomplétion et de souligner les balises invalides. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
-
-    <!-- Version du FORMAT de ce fichier, pas celle du projet. Toujours 4.0.0 avec Maven 3. -->
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- Identité du projet (GAV) = sa référence produit : fabricant, nom, version.
-         - groupId    : nom de domaine inversé, pour être unique au monde
-         - artifactId : nom du projet, donne son nom au .jar produit (forge-0.1.0-SNAPSHOT.jar)
-         - version    : MAJEUR.MINEUR.CORRECTIF. 0.x = en développement.
-                        -SNAPSHOT = version de travail, peut encore changer à tout moment. -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.1.2</version>
+        <relativePath/>
+    </parent>
+
     <groupId>com.maxime</groupId>
     <artifactId>forge</artifactId>
     <version>0.1.0-SNAPSHOT</version>
+    <name>forge</name>
+    <description>Suivi d'entraînement en musculation</description>
 
-    <!-- Réglages du build -->
     <properties>
-        <!-- Version de Java ciblée : le compilateur refuse ce qui n'existe pas encore dans
-             cette version, et produit des .class exécutables par toute JVM de cette version
-             ou plus récente. Doit être <= à la version du JDK qui lance Maven (voir mvn -v). -->
-        <maven.compiler.release>25</maven.compiler.release>
-        <!-- Lit les sources en UTF-8 sur toutes les machines (sinon, accents cassés sous Windows). -->
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <java.version>25</java.version>
     </properties>
 
-    <!-- Bibliothèques dont le projet a besoin. Maven les télécharge depuis Maven Central,
-         avec leurs propres dépendances (transitives), et les garde en cache dans ~/.m2. -->
     <dependencies>
-        <!-- JUnit : regroupe l'API (@Test, assertEquals...) et le moteur qui exécute les tests.
-             scope test : disponible uniquement dans src/test, jamais livré avec l'application. -->
         <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <version>6.1.3</version>
-            <scope>test</scope>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
-            <version>42.7.14</version>
             <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 
-    <!-- Pas de section <build> : la structure des dossiers (src/main/java, src/test/java...)
-         et les plugins (compilation, tests, création du .jar) sont hérités du super POM.
-         Pour voir le pom complet réellement utilisé : mvn help:effective-pom -->
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
 </project>
