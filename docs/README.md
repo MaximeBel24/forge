@@ -6,29 +6,30 @@ C'est à la fois un support de formation, un outil que j'utilise en salle et un 
 
 ## Comment utiliser ces supports
 
-Chaque module a son dossier, et chaque étape a **son propre dossier**, qui contient son cours et son TP côte à côte :
+Les décisions du projet et les supports de formation sont rangés séparément. Dans `formation/`, chaque module a son dossier, et chaque étape a **son propre dossier**, qui contient son cours et son TP côte à côte :
 
 ```
 docs/
-├── README.md                              ← ce fichier : la feuille de route
-├── decisions/                             ← les ADR, communs à tout le projet
-└── module-01-objets-et-dependances/
-    ├── README.md                          ← le sommaire du module : objectifs, étapes, bilan, lexique
-    ├── 01-modele/
-    │   ├── cours.md
-    │   └── tp.md
-    ├── 02-services/
-    │   ├── cours.md
-    │   └── tp.md
-    └── …
+├── README.md                                  ← ce fichier : la feuille de route
+├── decisions/                                 ← les ADR : les choix techniques du projet
+└── formation/                                 ← les supports de formation, un dossier par module
+    └── module-01-objets-et-dependances/
+        ├── README.md                          ← le sommaire du module : objectifs, étapes, bilan, lexique
+        ├── 01-modele/
+        │   ├── cours.md
+        │   └── tp.md
+        ├── 02-services/
+        │   ├── cours.md
+        │   └── tp.md
+        └── …
 ```
 
 | Fichier | Contenu | Quand l'ouvrir |
 |---|---|---|
-| `module-XX/README.md` | Les objectifs du module, la liste des étapes avec leurs liens, le bilan et le lexique | Au début et à la fin d'un module |
-| `module-XX/NN-étape/cours.md` | Les notions de l'étape : l'image d'abord (🍳), la technique ensuite (⚙️), avec des exemples qui portent volontairement sur d'autres sujets que Forge | Avant l'étape, puis comme référence |
-| `module-XX/NN-étape/tp.md` | Les consignes de l'étape, les critères de validation et les commits attendus | Pendant que tu codes |
-| [`decisions/`](decisions) | Les ADR : une page courte par choix technique (contexte, options, décision, conséquences) | Chaque fois qu'on choisit une techno ou une architecture |
+| `formation/module-XX/README.md` | Les objectifs du module, la liste des étapes avec leurs liens, le bilan et le lexique | Au début et à la fin d'un module |
+| `formation/module-XX/NN-étape/cours.md` | Les notions de l'étape : l'image d'abord (🍳), la technique ensuite (⚙️), avec des exemples qui portent volontairement sur d'autres sujets que Forge | Avant l'étape, puis comme référence |
+| `formation/module-XX/NN-étape/tp.md` | Les consignes de l'étape, les critères de validation et les commits attendus | Pendant que tu codes |
+| [`decisions/`](decisions) | Les ADR : une page courte par choix technique (contexte, options, décision, conséquences). Elles décrivent le projet, pas la formation | Chaque fois qu'on choisit une techno ou une architecture |
 
 Le dossier d'une étape peut aussi accueillir ses fichiers annexes : un schéma, des exemples de requêtes, une capture.
 
@@ -38,10 +39,10 @@ Le dossier d'une étape peut aussi accueillir ses fichiers annexes : un schéma,
 
 | Module | Supports | État |
 |---|---|---|
-| 0. Les fondations : Maven, JDK, tests, Git | [Sommaire du module](module-00-fondations/README.md) | ✅ Terminé |
-| 1. Objets et dépendances | [Sommaire du module](module-01-objets-et-dependances/README.md) | ✅ Terminé |
-| 2. PostgreSQL et JDBC : Docker Compose, bases du SQL, un repository JDBC | [Sommaire du module](module-02-postgresql-et-jdbc/README.md) | ✅ Terminé (version raccourcie) |
-| 3. Spring Boot : le projet, le conteneur IoC, la configuration, la connexion à PostgreSQL | | ⏳ |
+| 0. Les fondations : Maven, JDK, tests, Git | [Sommaire du module](formation/module-00-fondations/README.md) | ✅ Terminé |
+| 1. Objets et dépendances | [Sommaire du module](formation/module-01-objets-et-dependances/README.md) | ✅ Terminé |
+| 2. PostgreSQL et JDBC : Docker Compose, bases du SQL, un repository JDBC | [Sommaire du module](formation/module-02-postgresql-et-jdbc/README.md) | ✅ Terminé (version raccourcie) |
+| 3. Spring Boot : le projet, le conteneur IoC, la configuration, la connexion à PostgreSQL | [Sommaire du module](formation/module-03-spring-boot/README.md) | 🔄 Étape 1 en cours |
 | 4. JPA, Hibernate, Spring Data et migrations Flyway : les entités, les transactions | | ⏳ |
 | 5. L'API REST avec Spring MVC : controllers, DTO, validation, erreurs | | ⏳ |
 | 6. L'API complète : règles métier, statistiques en SQL avancé, tests avec Testcontainers, sécurité | | ⏳ |
