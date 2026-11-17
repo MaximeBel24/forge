@@ -1,4 +1,4 @@
-package com.maxime.forge;
+package com.maxime.forge.workout;
 
 import java.time.LocalDate;
 import java.util.ArrayList;

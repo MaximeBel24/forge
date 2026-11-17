@@ -1,4 +1,4 @@
-package com.maxime.forge;
+package com.maxime.forge.exercise;
 
 import java.util.Objects;
 

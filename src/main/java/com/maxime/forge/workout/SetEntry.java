@@ -1,4 +1,6 @@
-package com.maxime.forge;
+package com.maxime.forge.workout;
+
+import com.maxime.forge.exercise.Exercise;
 
 public record SetEntry(
         Exercise exercise,

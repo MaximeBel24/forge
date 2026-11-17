@@ -1,4 +1,6 @@
-package com.maxime.forge;
+package com.maxime.forge.notification;
+
+import com.maxime.forge.exercise.Exercise;
 
 public class CelebrationRecordNotifier implements RecordNotifier {
     @Override

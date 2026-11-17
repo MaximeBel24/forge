@@ -1,5 +1,13 @@
 package com.maxime.forge;
 
+import com.maxime.forge.exercise.Exercise;
+import com.maxime.forge.exercise.ExerciseRepository;
+import com.maxime.forge.notification.RecordNotifier;
+import com.maxime.forge.workout.SessionRepository;
+import com.maxime.forge.workout.SessionType;
+import com.maxime.forge.workout.SetEntry;
+import com.maxime.forge.workout.WorkoutSession;
+
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;

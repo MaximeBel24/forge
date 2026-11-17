@@ -1,4 +1,7 @@
-package com.maxime.forge;
+package com.maxime.forge.exercise;
+
+import com.maxime.forge.jdbc.ConnectionFactory;
+import com.maxime.forge.jdbc.DataAccessException;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;

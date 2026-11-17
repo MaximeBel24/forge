@@ -1,6 +1,9 @@
-package com.maxime.forge;
+package com.maxime.forge.workout;
 
+import com.maxime.forge.exercise.Exercise;
+import com.maxime.forge.exercise.MuscleGroup;
 import org.junit.jupiter.api.Test;
+
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertTrue;

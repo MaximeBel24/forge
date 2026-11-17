@@ -1,5 +1,7 @@
-package com.maxime.forge;
+package com.maxime.forge.exercise;
 
+import com.maxime.forge.jdbc.ConnectionFactory;
+import com.maxime.forge.jdbc.DataAccessException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

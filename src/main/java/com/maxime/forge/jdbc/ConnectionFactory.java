@@ -1,4 +1,4 @@
-package com.maxime.forge;
+package com.maxime.forge.jdbc;
 
 import java.sql.Connection;
 import java.sql.DriverManager;

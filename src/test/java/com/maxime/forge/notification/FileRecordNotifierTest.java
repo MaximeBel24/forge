@@ -1,5 +1,7 @@
-package com.maxime.forge;
+package com.maxime.forge.notification;
 
+import com.maxime.forge.exercise.Exercise;
+import com.maxime.forge.exercise.MuscleGroup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

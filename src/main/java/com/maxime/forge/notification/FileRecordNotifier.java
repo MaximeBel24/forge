@@ -1,4 +1,6 @@
-package com.maxime.forge;
+package com.maxime.forge.notification;
+
+import com.maxime.forge.exercise.Exercise;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;

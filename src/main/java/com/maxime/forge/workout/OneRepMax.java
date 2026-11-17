@@ -1,4 +1,4 @@
-package com.maxime.forge;
+package com.maxime.forge.workout;
 
 public class OneRepMax {
 

@@ -1,5 +1,12 @@
-package com.maxime.forge;
+package com.maxime.forge.workout;
 
+import com.maxime.forge.notification.FakeRecordNotifier;
+import com.maxime.forge.WorkoutService;
+import com.maxime.forge.exercise.Exercise;
+import com.maxime.forge.exercise.ExerciseRepository;
+import com.maxime.forge.exercise.ExerciseService;
+import com.maxime.forge.exercise.InMemoryExerciseRepository;
+import com.maxime.forge.exercise.MuscleGroup;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -29,7 +36,7 @@ public class WorkoutServiceTest {
     void firstSetOfAnExerciseIsARecord() {
         workoutService.logSet(sessionId, benchPressId, 10, 80, 8);
 
-        int notificationCount = recordNotifier.reportedOneRepMaxes.size();
+        int notificationCount = recordNotifier.reportedOneRepMaxesCopy().size();
 
         assertEquals(1, notificationCount);
     }
@@ -39,7 +46,7 @@ public class WorkoutServiceTest {
         workoutService.logSet(sessionId, benchPressId, 6, 85, 8);
         workoutService.logSet(sessionId, benchPressId, 5, 80, 8);
 
-        int notificationCount = recordNotifier.reportedOneRepMaxes.size();
+        int notificationCount = recordNotifier.reportedOneRepMaxesCopy().size();
 
         assertEquals(1, notificationCount);
     }
@@ -49,8 +56,8 @@ public class WorkoutServiceTest {
         workoutService.logSet(sessionId, benchPressId, 8, 80, 8);
         workoutService.logSet(sessionId, benchPressId, 6, 85, 8);
 
-        int notificationCount = recordNotifier.reportedOneRepMaxes.size();
-        double secondRecord = recordNotifier.reportedOneRepMaxes.get(1);
+        int notificationCount = recordNotifier.reportedOneRepMaxesCopy().size();
+        double secondRecord = recordNotifier.reportedOneRepMaxesCopy().get(1);
 
         assertEquals(2, notificationCount);
         assertEquals(102.0, secondRecord, 0.01);
@@ -63,7 +70,7 @@ public class WorkoutServiceTest {
         Exercise squat = exerciseService.createExercise("Squat", MuscleGroup.LEGS);
         workoutService.logSet(sessionId, squat.getId(), 5, 60, 8);
 
-        int notificationCount = recordNotifier.reportedOneRepMaxes.size();
+        int notificationCount = recordNotifier.reportedOneRepMaxesCopy().size();
 
         assertEquals(2, notificationCount);
     }
@@ -85,7 +92,7 @@ public class WorkoutServiceTest {
                 () -> workoutService.logSet(sessionId, benchPressId, 6, 80, 7));
         assertTrue(e.getMessage().contains("La séance est terminée"));
 
-        int notificationCount = recordNotifier.reportedOneRepMaxes.size();
+        int notificationCount = recordNotifier.reportedOneRepMaxesCopy().size();
 
         assertEquals(0, notificationCount);
     }

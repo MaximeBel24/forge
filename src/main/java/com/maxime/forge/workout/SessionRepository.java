@@ -1,4 +1,4 @@
-package com.maxime.forge;
+package com.maxime.forge.workout;
 
 import java.util.List;
 import java.util.Optional;
