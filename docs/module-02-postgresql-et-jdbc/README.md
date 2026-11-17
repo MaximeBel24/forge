@@ -2,7 +2,7 @@
 
 > **Objectif** : faire survivre les données de Forge à l'arrêt du programme. On lance une vraie base PostgreSQL avec Docker, puis on la pilote **à la main** en JDBC, à travers de nouvelles implémentations des repositories. Et les services, eux, ne changent pas. C'est en écrivant ce code toi-même que tu comprendras ce que JPA et Spring Data feront à ta place au module 5.
 > Ce module est aussi celui où tu commences à **travailler comme en équipe** : branches, GitHub, commits conventionnels et pull requests.
-> **État** : 🔄 étape 5 en cours
+> **État** : 🔄 étape 6 en cours
 
 ## Objectifs pédagogiques
 
@@ -22,8 +22,8 @@
 | 2. PostgreSQL avec Docker Compose, et ton premier ADR | [Cours](02-docker-et-postgresql/cours.md) | [TP](02-docker-et-postgresql/tp.md) | ✅ |
 | 3. Les bases du SQL : tables, clés, insertions, requêtes, jointures | [Cours](03-bases-du-sql/cours.md) | [TP](03-bases-du-sql/tp.md) | ✅ |
 | 4. JDBC : se connecter et lire | [Cours](04-jdbc/cours.md) | [TP](04-jdbc/tp.md) | ✅ |
-| 5. `JdbcExerciseRepository` | [Cours](05-jdbc-exercise-repository/cours.md) | [TP](05-jdbc-exercise-repository/tp.md) | 🔄 |
-| 6. `JdbcSessionRepository` : séances, séries et transactions | | | ⏳ |
+| 5. `JdbcExerciseRepository` | [Cours](05-jdbc-exercise-repository/cours.md) | [TP](05-jdbc-exercise-repository/tp.md) | ✅ |
+| 6. `JdbcSessionRepository` : séances, séries et transactions | [Cours](06-jdbc-session-repository/cours.md) | [TP](06-jdbc-session-repository/tp.md) | 🔄 |
 | 7. La bascule en une ligne, casse-le exprès, puis la pull request | | | ⏳ |
 
 Chaque étape reçoit son cours et son TP quand tu donnes le feu vert.
@@ -71,5 +71,13 @@ Chaque étape reçoit son cours et son TP quand tu donnes le feu vert.
 | Upsert | une insertion qui devient une mise à jour si la ligne existe déjà (`INSERT … ON CONFLICT`) |
 | `valueOf` / `name()` | les deux traducteurs d'un enum : du texte vers la constante / de la constante vers le texte |
 | `ordinal()` | la position d'une constante dans son enum. À ne jamais ranger en base : elle change si l'on réordonne l'enum |
+| Agrégat | une entité racine et les valeurs qu'elle contient, rangées et relues toujours ensemble (une séance et ses séries) |
+| Invariant / transition | ce qui doit toujours être vrai (vérifié aussi à la reconstitution) / ce qu'on a le droit de faire (vérifié au moment de l'action) |
+| Transaction | un groupe d'instructions SQL indivisible : tout est validé, ou rien |
+| `commit` / `rollback` | valider / annuler toutes les instructions d'une transaction |
+| Autocommit | le mode par défaut de JDBC : chaque instruction est validée immédiatement |
+| ACID | les quatre garanties d'une transaction : atomicité, cohérence, isolation, durabilité |
+| Batch | plusieurs jeux de valeurs empilés avec `addBatch()`, puis envoyés en un seul aller-retour avec `executeBatch()` |
+| Problème N+1 | une requête pour la liste, puis une requête de plus par élément : N+1 requêtes au total |
 | Test d'intégration | un test qui vérifie une classe avec ce qu'elle utilise vraiment, ici une base PostgreSQL |
 | Pool de connexions | un réservoir de connexions ouvertes, prêtées à la demande, pour éviter d'en ouvrir une à chaque requête |
