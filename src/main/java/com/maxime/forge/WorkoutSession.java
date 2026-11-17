@@ -12,13 +12,18 @@ public class WorkoutSession {
     private final LocalDate date;
     private final SessionType type;
     private SessionStatus status;
-    private final List<SetEntry> sets = new ArrayList<>();
+    private final List<SetEntry> sets;
 
     public WorkoutSession(LocalDate date, SessionType type) {
-        this.id = UUID.randomUUID();
-        this.date = date;
-        this.type = type;
-        this.status = SessionStatus.IN_PROGRESS;
+        this(UUID.randomUUID(), date, type, SessionStatus.IN_PROGRESS, List.of());
+    }
+
+    public WorkoutSession(UUID id, LocalDate date, SessionType type, SessionStatus status, List<SetEntry> sets) {
+        this.id = Objects.requireNonNull(id, "id est obligatoire");
+        this.date = Objects.requireNonNull(date, "date est obligatoire");
+        this.type = Objects.requireNonNull(type, "type est obligatoire");
+        this.status = Objects.requireNonNull(status, "status est obligatoire");
+        this.sets = new ArrayList<>(Objects.requireNonNull(sets, "sets est obligatoire"));
     }
 
     public void addSet(SetEntry set) {
