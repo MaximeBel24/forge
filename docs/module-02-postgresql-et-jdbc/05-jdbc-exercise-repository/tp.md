@@ -1,7 +1,7 @@
 # TP, module 2, étape 5 : `JdbcExerciseRepository`
 
 > Cours associé : [cours.md](cours.md) · Sommaire du module : [README.md](../README.md)
-> État : 🔄 en cours
+> État : ✅ terminé
 
 **Objectif** : écrire une deuxième implémentation de `ExerciseRepository`, qui range et retrouve les exercices dans PostgreSQL au lieu d'une `HashMap`, et la prouver par des tests d'intégration. L'interface, elle, ne change pas.
 
@@ -102,8 +102,8 @@ Remets tout en ordre après chaque expérience.
 - [x] Chaque `SQLException` est ré-emballée dans une `DataAccessException`, avec un message explicite et la cause
 - [x] Les tests n'utilisent **que** la base `forge_test`, et la vident avant chaque test
 - [x] `mvn test` affiche **`Tests run: 26`**, `BUILD SUCCESS`
-- [ ] Les 5 expériences du « casse-le exprès » sont faites, et le code est remis en ordre
-- [ ] Les commits sont au format conventionnel, et poussés
+- [x] Les 5 expériences du « casse-le exprès » sont faites, et le code est remis en ordre
+- [x] Les commits sont au format conventionnel, et poussés
 
 ## Commits proposés
 - `feat(model): permet de reconstituer un exercice avec son identifiant`

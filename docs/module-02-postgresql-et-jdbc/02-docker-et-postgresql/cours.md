@@ -19,7 +19,7 @@ Une base de données, c'est une **archive tenue par un archiviste**. Il range ch
 | Tout ou rien (« la séance **et** ses séries, ou rien du tout ») | ❌ | ❌ | ✅ transactions |
 | Plusieurs écritures en même temps sans rien casser | ❌ | ❌ | ✅ |
 
-**Pourquoi PostgreSQL ?** C'est une base **relationnelle** (les données sont rangées dans des tables reliées entre elles), open source, réputée pour sa fiabilité et son respect du standard SQL. C'est aussi la base qu'on retrouvera sur AWS au module 8, et celle qui accueillera la recherche par IA au module 15 grâce à l'extension pgvector. Ce choix est documenté dans l'ADR 0001 (section 6).
+**Pourquoi PostgreSQL ?** C'est une base **relationnelle** (les données sont rangées dans des tables reliées entre elles), open source, réputée pour sa fiabilité et son respect du standard SQL. C'est aussi la base qu'on retrouvera sur AWS au module 7, et celle qui accueillera la recherche par IA au module 14 grâce à l'extension pgvector. Ce choix est documenté dans l'ADR 0001 (section 6).
 
 ## 2. Docker : livrer une application avec son environnement
 
@@ -131,7 +131,7 @@ DB_PASSWORD=change-me
 DB_ROOT_PASSWORD=change-me
 ```
 
-**Pourquoi s'embêter pour une base locale ?** Le mot de passe n'a rien de critique ici. Mais c'est ce réflexe qui protégera tes clés AWS au module 8. Et un secret commité **reste dans l'historique Git**, même après avoir été supprimé du fichier.
+**Pourquoi s'embêter pour une base locale ?** Le mot de passe n'a rien de critique ici. Mais c'est ce réflexe qui protégera tes clés AWS au module 7. Et un secret commité **reste dans l'historique Git**, même après avoir été supprimé du fichier.
 
 ⚠️ **Ajoute `.env` au `.gitignore` avant de créer le fichier.** Sinon, IntelliJ risque de l'ajouter à Git dès sa création, comme `records.log` au module 1.
 

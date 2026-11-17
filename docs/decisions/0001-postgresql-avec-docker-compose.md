@@ -5,7 +5,7 @@
 
 ## Contexte
 
-Forge perd ses données à l'arrêt. Le module 2 veut du JDBC sur une vraie base. La production sera sur AWS (module 8). Il
+Forge perd ses données à l'arrêt. Le module 2 veut du JDBC sur une vraie base. La production sera sur AWS (module 7). Il
 n'y a qu'un seul utilisateur.
 
 ## Options envisagées
@@ -48,7 +48,7 @@ se lance en une commande, sans rien installer sur Windows.
 - Lancer Forge sur une nouvelle machine demande trois choses : Docker Desktop, un fichier `.env` créé à partir de
   `.env.example`, et `docker compose up -d`.
 - La version de la base est fixée dans `compose.yaml` (`postgres:18`) et versionnée avec le code.
-- La recherche par IA du module 15 (pgvector) est une extension de PostgreSQL : il n'y aura pas de changement de base à
+- La recherche par IA du module 14 (pgvector) est une extension de PostgreSQL : il n'y aura pas de changement de base à
   prévoir.
 
 **Négatif**
@@ -56,12 +56,12 @@ se lance en une commande, sans rien installer sur Windows.
 - Docker Desktop doit tourner pour développer et pour lancer l'application. Il consomme de la mémoire, et le premier
   téléchargement de l'image dépend du réseau.
 - Les données vivent dans le volume `forge-db-data`. Un `docker compose down -v` les efface : tant que Forge n'est pas
-  en production (module 8), les séances saisies en local ne sont pas à l'abri.
+  en production (module 7), les séances saisies en local ne sont pas à l'abri.
 - L'image PostgreSQL 18 range ses données dans `/var/lib/postgresql`. Les tutoriels écrits pour les versions
   précédentes, qui montent `/var/lib/postgresql/data`, ne s'appliquent plus tels quels.
 
 **À faire**
 
 - Garder le mot de passe dans `.env`, hors de Git.
-- Les tests des repositories JDBC auront besoin que la base soit lancée. Testcontainers, prévu au module 7, rendra
+- Les tests des repositories JDBC auront besoin que la base soit lancée. Testcontainers, prévu au module 6, rendra
   cette étape automatique.

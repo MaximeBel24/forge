@@ -101,7 +101,7 @@ public class ConnectionFactory {
 
 **Une connexion par opération.** Chaque méthode du repository ouvre sa connexion, l'utilise, puis la ferme avec un `try-with-resources`. C'est simple et sûr : aucune connexion ne reste ouverte par erreur.
 
-Le prix : ouvrir une connexion prend quelques millisecondes (réseau, authentification). Les vraies applications utilisent donc un **pool de connexions**, qui garde quelques connexions ouvertes et les prête à la demande. Spring Boot en fournit un automatiquement, **HikariCP**, au module 4.
+Le prix : ouvrir une connexion prend quelques millisecondes (réseau, authentification). Les vraies applications utilisent donc un **pool de connexions**, qui garde quelques connexions ouvertes et les prête à la demande. Spring Boot en fournit un automatiquement, **HikariCP**, au module 3.
 
 ## 4. `save` : ranger, ou remplacer
 
@@ -213,7 +213,7 @@ Ta table contient une contrainte `CHECK (genre IN ('NOVEL', 'SCIENCE', 'COMIC'))
 - mettre à jour les lignes existantes en base (`UPDATE books SET genre = 'FICTION' WHERE genre = 'NOVEL'`),
 - et modifier la contrainte `CHECK`.
 
-Sinon, les anciennes lignes contiennent encore l'ancien texte, et `valueOf` échoue à la lecture. Au module 5, Flyway rangera ce genre de changement dans une **migration** versionnée.
+Sinon, les anciennes lignes contiennent encore l'ancien texte, et `valueOf` échoue à la lecture. Au module 4, Flyway rangera ce genre de changement dans une **migration** versionnée.
 
 ### Ce qu'on n'utilise pas, et pourquoi
 
@@ -222,7 +222,7 @@ Sinon, les anciennes lignes contiennent encore l'ancien texte, et `valueOf` éch
 | `genre.toString()` | par défaut, le même texte que `name()` | **elle peut être redéfinie** pour un affichage (`"Roman"`). Le jour où quelqu'un le fait, tout ce qui est écrit en base change. `name()`, lui, ne peut **jamais** être redéfini |
 | `genre.ordinal()` | la **position** de la constante dans l'enum : 0, 1, 2… | **un simple réordonnancement change tous les numéros.** Ajoute `ESSAY` en tête de l'enum, et tous les romans déjà rangés sous le numéro 0 deviennent des essais, sans aucune erreur |
 
-> 💡 **À retenir pour le module 5** : JPA propose les deux façons de ranger un enum, `@Enumerated(EnumType.STRING)` (le texte) et `@Enumerated(EnumType.ORDINAL)` (la position). Et c'est **`ORDINAL` qui est choisi par défaut**. Tu sauras pourquoi il faut toujours écrire `STRING`.
+> 💡 **À retenir pour le module 4** : JPA propose les deux façons de ranger un enum, `@Enumerated(EnumType.STRING)` (le texte) et `@Enumerated(EnumType.ORDINAL)` (la position). Et c'est **`ORDINAL` qui est choisi par défaut**. Tu sauras pourquoi il faut toujours écrire `STRING`.
 
 ### Et les enums natifs de PostgreSQL ?
 
@@ -388,7 +388,7 @@ private Book toBook(ResultSet rows) throws SQLException {
 
 - **Elle lit la ligne sur laquelle se trouve le curseur.** C'est la méthode appelante qui a fait le `next()`, `toBook` ne le fait jamais.
 - **Elle déclare `throws SQLException`**, parce que les `get…` peuvent en lever une. Ce n'est pas un problème : c'est une méthode `private`, appelée seulement à l'intérieur des `try` des méthodes publiques, qui se chargent de traduire l'erreur.
-- **`findById` et `findAll` l'utilisent toutes les deux.** La transformation d'une ligne en objet n'est écrite qu'une seule fois. C'est très exactement le travail qu'**Hibernate** fera à ta place au module 5.
+- **`findById` et `findAll` l'utilisent toutes les deux.** La transformation d'une ligne en objet n'est écrite qu'une seule fois. C'est très exactement le travail qu'**Hibernate** fera à ta place au module 4.
 
 ### 6.6 La classe complète
 
@@ -523,7 +523,7 @@ Les tests ont besoin de l'utilisateur et du mot de passe, eux aussi :
 - **dans IntelliJ** : **Run → Edit Configurations… → Edit configuration templates… → JUnit → Environment variables**. Ce modèle s'applique aux configurations de test créées **ensuite**. Supprime les anciennes, pour qu'IntelliJ les recrée.
 - **dans Git Bash** : `set -a; source .env; set +a`, puis `mvn test`.
 
-⚠️ **Le prix à payer** : à partir de maintenant, `mvn test` exige que **Docker tourne** et que les **variables soient définies**. C'est contraignant, et c'est exactement le problème que réglera **Testcontainers** au module 7 : chaque exécution des tests lancera elle-même une base PostgreSQL toute neuve, puis la jettera.
+⚠️ **Le prix à payer** : à partir de maintenant, `mvn test` exige que **Docker tourne** et que les **variables soient définies**. C'est contraignant, et c'est exactement le problème que réglera **Testcontainers** au module 6 : chaque exécution des tests lancera elle-même une base PostgreSQL toute neuve, puis la jettera.
 
 ### Quoi tester sur un repository, et pourquoi
 
@@ -637,7 +637,7 @@ void refusesDuplicateEmail() {
 | `23514` | `CHECK` |
 | `23502` | `NOT NULL` |
 
-  Ces codes serviront au module 6 : un `23505` deviendra une réponse HTTP « 409 Conflict : cet e-mail est déjà utilisé ».
+  Ces codes serviront au module 5 : un `23505` deviendra une réponse HTTP « 409 Conflict : cet e-mail est déjà utilisé ».
 - **La dernière ligne** reprend un principe du module 1 : **un refus ne laisse aucune trace**.
 
 #### Récapitulatif

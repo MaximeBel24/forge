@@ -111,7 +111,7 @@ On nomme un test d'après le **comportement** vérifié, pas d'après les valeur
 - `junit-jupiter-engine` contient ce qui **exécute** les tests,
 - `junit-jupiter` **regroupe les deux**. C'est celui qu'on déclare.
 
-C'est la même idée que **JPA**, l'API, et **Hibernate**, le moteur : on y reviendra au module 5.
+C'est la même idée que **JPA**, l'API, et **Hibernate**, le moteur : on y reviendra au module 4.
 
 ### Les pièges
 

@@ -74,7 +74,7 @@ Crée **`docs/decisions/0001-postgresql-avec-docker-compose.md`**, au format du 
 
 | Partie | Ce qu'elle doit contenir |
 |---|---|
-| **Contexte** | Forge perd ses données à l'arrêt. Le module 2 veut du JDBC sur une vraie base. La production sera sur AWS (module 8). Il n'y a qu'un seul utilisateur. |
+| **Contexte** | Forge perd ses données à l'arrêt. Le module 2 veut du JDBC sur une vraie base. La production sera sur AWS (module 7). Il n'y a qu'un seul utilisateur. |
 | **Options** | Au moins quatre options, avec un avantage et un inconvénient chacune : PostgreSQL installé sur Windows, H2 (une base Java embarquée dans l'application), SQLite (une base dans un simple fichier), PostgreSQL avec Docker Compose. |
 | **Décision** | L'option retenue, et **pourquoi**, en une ou deux phrases. |
 | **Conséquences** | Au moins un point positif et un point négatif. Par exemple, ce qu'il faut maintenant pour lancer Forge sur une nouvelle machine. |

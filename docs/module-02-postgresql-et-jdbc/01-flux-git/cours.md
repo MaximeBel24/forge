@@ -66,7 +66,7 @@
 | `docs` | documentation | `docs(module-02): ajoute le cours de l'étape 1` |
 | `build` | build et dépendances | `build: ajoute le driver PostgreSQL` |
 | `chore` | maintenance qui ne touche pas au code livré | `chore(git): ignore records.log` |
-| `ci` | intégration continue | (module 8) |
+| `ci` | intégration continue | (module 7) |
 
 **Les règles** :
 - **la portée** (entre parenthèses) est facultative : elle indique la partie du code concernée,
@@ -86,6 +86,6 @@
 - **une description** : ce qui change et pourquoi,
 - **le diff** complet de la branche,
 - **les commentaires de relecture**, ligne par ligne,
-- plus tard (module 8), **les vérifications automatiques** : les tests doivent passer avant la fusion.
+- plus tard (module 7), **les vérifications automatiques** : les tests doivent passer avant la fusion.
 
 Dans Forge, la pull request du module 2 sera ouverte à la **dernière étape**, une fois tout le module terminé.

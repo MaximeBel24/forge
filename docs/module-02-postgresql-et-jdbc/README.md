@@ -1,18 +1,19 @@
 # Module 2 : PostgreSQL et JDBC
 
-> **Objectif** : faire survivre les données de Forge à l'arrêt du programme. On lance une vraie base PostgreSQL avec Docker, puis on la pilote **à la main** en JDBC, à travers de nouvelles implémentations des repositories. Et les services, eux, ne changent pas. C'est en écrivant ce code toi-même que tu comprendras ce que JPA et Spring Data feront à ta place au module 5.
+> **Objectif** : faire survivre les données de Forge à l'arrêt du programme. On lance une vraie base PostgreSQL avec Docker, puis on la pilote **à la main** en JDBC, à travers de nouvelles implémentations des repositories. Et les services, eux, ne changent pas. C'est en écrivant ce code toi-même que tu comprendras ce que JPA et Spring Data feront à ta place au module 4.
 > Ce module est aussi celui où tu commences à **travailler comme en équipe** : branches, GitHub, commits conventionnels et pull requests.
-> **État** : 🔄 étape 5 en cours
+> **État** : ✅ terminé, en version raccourcie (étapes 1 à 5). Les étapes 6 et 7 sont mises de côté dans le parcours approfondi.
 
 ## Objectifs pédagogiques
 
 À la fin de ce module, tu sais :
 - travailler avec des branches, un dépôt GitHub, des commits conventionnels et une pull request,
 - lancer PostgreSQL avec Docker Compose, et comprendre images, conteneurs et volumes,
-- écrire du SQL : tables, clés primaires et étrangères, insertions, requêtes, jointures, transactions,
+- écrire du SQL : tables, clés primaires et étrangères, insertions, requêtes, jointures,
 - piloter une base en JDBC brut, et comprendre ainsi pourquoi JPA existe,
-- protéger ton code contre l'injection SQL,
 - documenter un choix technique dans un ADR.
+
+Les transactions et l'injection SQL, prévues aux étapes 6 et 7, sont reprises dans le module 4, avec Spring.
 
 ## Les étapes
 
@@ -22,11 +23,15 @@
 | 2. PostgreSQL avec Docker Compose, et ton premier ADR | [Cours](02-docker-et-postgresql/cours.md) | [TP](02-docker-et-postgresql/tp.md) | ✅ |
 | 3. Les bases du SQL : tables, clés, insertions, requêtes, jointures | [Cours](03-bases-du-sql/cours.md) | [TP](03-bases-du-sql/tp.md) | ✅ |
 | 4. JDBC : se connecter et lire | [Cours](04-jdbc/cours.md) | [TP](04-jdbc/tp.md) | ✅ |
-| 5. `JdbcExerciseRepository` | [Cours](05-jdbc-exercise-repository/cours.md) | [TP](05-jdbc-exercise-repository/tp.md) | 🔄 |
-| 6. `JdbcSessionRepository` : séances, séries et transactions | | | ⏳ |
-| 7. La bascule en une ligne, casse-le exprès, puis la pull request | | | ⏳ |
+| 5. `JdbcExerciseRepository` | [Cours](05-jdbc-exercise-repository/cours.md) | [TP](05-jdbc-exercise-repository/tp.md) | ✅ |
+| 6. `JdbcSessionRepository` : séances, séries et transactions | sur la branche `parcours-approfondi` | | ⏸️ mis de côté |
+| 7. La bascule en une ligne, l'injection SQL, puis la pull request | sur la branche `parcours-approfondi` | | ⏸️ mis de côté |
 
-Chaque étape reçoit son cours et son TP quand tu donnes le feu vert.
+**Le parcours approfondi.** Les étapes 6 et 7, et l'ancien module 3 (le serveur HTTP à la main), sont gardés sur la branche **`parcours-approfondi`**, pour y revenir un jour. Le document `docs/parcours-approfondi.md` de cette branche décrit ce qui est fait, ce qui reste, et comment reprendre :
+
+```bash
+git switch parcours-approfondi
+```
 
 **À partir de ce module** : tous les commits suivent le format conventionnel ([cours de l'étape 1, section 3](01-flux-git/cours.md#3-les-commits-conventionnels)), et tout le travail se fait sur la branche `module-02-postgresql-jdbc`.
 

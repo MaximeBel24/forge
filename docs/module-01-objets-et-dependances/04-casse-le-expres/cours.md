@@ -150,6 +150,6 @@ class FileAuditLoggerTest {
 
 ### Pour aller plus loin : faut-il faire planter le programme si l'écriture échoue ?
 
-Dans Forge, la série est **déjà enregistrée** quand le notifier est appelé. Si l'écriture du fichier échoue et que l'exception remonte, l'appelant croira que **toute** l'opération a échoué, alors que la série a bien été enregistrée. Pour un effet secondaire comme une annonce, on préfère parfois **attraper l'erreur, la signaler** (avec `System.err.println`, en attendant un vrai système de logs) **et continuer**. C'est un choix de conception : on y reviendra avec les logs, au module 16.
+Dans Forge, la série est **déjà enregistrée** quand le notifier est appelé. Si l'écriture du fichier échoue et que l'exception remonte, l'appelant croira que **toute** l'opération a échoué, alors que la série a bien été enregistrée. Pour un effet secondaire comme une annonce, on préfère parfois **attraper l'erreur, la signaler** (avec `System.err.println`, en attendant un vrai système de logs) **et continuer**. C'est un choix de conception : on y reviendra avec les logs, au module 15.
 
 On retrouvera `SQLException`, une autre exception vérifiée, dès le module 2.

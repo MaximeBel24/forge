@@ -117,7 +117,7 @@ DROP TABLE IF EXISTS books;
 DROP TABLE IF EXISTS members;
 ```
 
-On peut ainsi relancer le script autant de fois qu'on veut pendant la mise au point. ⚠️ Il **efface les données** à chaque fois : c'est une méthode de développement. Au module 5, Flyway fera évoluer le schéma sans rien perdre.
+On peut ainsi relancer le script autant de fois qu'on veut pendant la mise au point. ⚠️ Il **efface les données** à chaque fois : c'est une méthode de développement. Au module 4, Flyway fera évoluer le schéma sans rien perdre.
 
 ## 6. Écrire et lire des données
 

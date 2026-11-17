@@ -206,4 +206,4 @@ public class LibraryDemo {
 
 Compte les lignes : pour lire **trois colonnes**, il faut ouvrir une connexion, préparer une requête, fournir le paramètre, avancer le curseur, et recopier **chaque colonne une par une** dans une variable. Et tout ça pour une seule requête.
 
-Imagine maintenant une application avec cinquante tables. C'est exactement ce travail répétitif qu'**Hibernate** fera à ta place au module 5 : transformer les lignes en objets, et les objets en lignes. Le jour où tu l'utiliseras, tu sauras ce qu'il fait en coulisses, puisque tu l'auras fait toi-même.
+Imagine maintenant une application avec cinquante tables. C'est exactement ce travail répétitif qu'**Hibernate** fera à ta place au module 4 : transformer les lignes en objets, et les objets en lignes. Le jour où tu l'utiliseras, tu sauras ce qu'il fait en coulisses, puisque tu l'auras fait toi-même.
