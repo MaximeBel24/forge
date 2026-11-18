@@ -1,14 +1,13 @@
 package com.maxime.forge.exercise;
 
-import com.maxime.forge.jdbc.ConnectionFactory;
-import com.maxime.forge.jdbc.DataAccessException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
@@ -17,26 +16,21 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
+@ActiveProfiles("test")
 public class JdbcExerciseRepositoryTest {
 
-    @Value("${POSTGRES_USER}")
-    private String user;
+    @Autowired
+    private JdbcClient jdbcClient;
 
-    @Value("${POSTGRES_PASSWORD}")
-    private String password;
-
-    private ConnectionFactory connections;
-    private JdbcExerciseRepository repository;
+    @Autowired
+    private ExerciseRepository repository;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connections = new ConnectionFactory("jdbc:postgresql://localhost:5432/forge_test", user, password);
-        repository = new JdbcExerciseRepository(connections);
+    void cleanDatabase() {
+        String database = jdbcClient.sql("SELECT current_database()").query(String.class).single();
+        assertEquals("forge_test", database);
 
-        try (Connection connection = connections.open();
-             PreparedStatement statement = connection.prepareStatement("TRUNCATE set_entries, workout_sessions, exercises")) {
-            statement.executeUpdate();
-        }
+        jdbcClient.sql("TRUNCATE set_entries, workout_sessions, exercises").update();
     }
 
     @Test
@@ -58,7 +52,7 @@ public class JdbcExerciseRepositoryTest {
     }
 
     @Test
-    void findAllSortedByName() {
+    void findsAllSortedByName() {
         repository.save(new Exercise("Squat", MuscleGroup.LEGS));
         repository.save(new Exercise("Développé couché", MuscleGroup.CHEST));
 
@@ -84,7 +78,7 @@ public class JdbcExerciseRepositoryTest {
     void refusesDuplicateName() {
         repository.save(new Exercise("Arm curl", MuscleGroup.ARMS));
 
-        DataAccessException e = assertThrows(DataAccessException.class,
+        DuplicateKeyException e = assertThrows(DuplicateKeyException.class,
                 () -> repository.save(new Exercise("Arm curl", MuscleGroup.ARMS)));
 
         SQLException cause = assertInstanceOf(SQLException.class, e.getCause());
