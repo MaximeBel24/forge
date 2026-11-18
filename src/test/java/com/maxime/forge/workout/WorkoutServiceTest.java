@@ -1,7 +1,6 @@
 package com.maxime.forge.workout;
 
 import com.maxime.forge.notification.FakeRecordNotifier;
-import com.maxime.forge.WorkoutService;
 import com.maxime.forge.exercise.Exercise;
 import com.maxime.forge.exercise.ExerciseRepository;
 import com.maxime.forge.exercise.ExerciseService;

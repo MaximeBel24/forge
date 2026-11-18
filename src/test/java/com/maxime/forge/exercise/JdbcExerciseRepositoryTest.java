@@ -4,6 +4,8 @@ import com.maxime.forge.jdbc.ConnectionFactory;
 import com.maxime.forge.jdbc.DataAccessException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -14,16 +16,25 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@SpringBootTest
 public class JdbcExerciseRepositoryTest {
 
-    private final ConnectionFactory connections = ConnectionFactory.fromEnvironment("forge_test");
-    private final JdbcExerciseRepository repository = new JdbcExerciseRepository(connections);
+    @Value("${POSTGRES_USER}")
+    private String user;
+
+    @Value("${POSTGRES_PASSWORD}")
+    private String password;
+
+    private ConnectionFactory connections;
+    private JdbcExerciseRepository repository;
 
     @BeforeEach
-    void cleanDatabase() throws SQLException {
+    void setUp() throws SQLException {
+        connections = new ConnectionFactory("jdbc:postgresql://localhost:5432/forge_test", user, password);
+        repository = new JdbcExerciseRepository(connections);
+
         try (Connection connection = connections.open();
-             PreparedStatement statement = connection.prepareStatement("TRUNCATE set_entries, workout_sessions, exercises")
-        ) {
+             PreparedStatement statement = connection.prepareStatement("TRUNCATE set_entries, workout_sessions, exercises")) {
             statement.executeUpdate();
         }
     }

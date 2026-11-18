@@ -1,17 +1,15 @@
-package com.maxime.forge;
+package com.maxime.forge.workout;
 
 import com.maxime.forge.exercise.Exercise;
 import com.maxime.forge.exercise.ExerciseRepository;
 import com.maxime.forge.notification.RecordNotifier;
-import com.maxime.forge.workout.SessionRepository;
-import com.maxime.forge.workout.SessionType;
-import com.maxime.forge.workout.SetEntry;
-import com.maxime.forge.workout.WorkoutSession;
+import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 
+@Service
 public class WorkoutService {
 
     private final SessionRepository sessionRepository;

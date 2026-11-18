@@ -1,5 +1,7 @@
 package com.maxime.forge.workout;
 
+import org.springframework.stereotype.Repository;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -7,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+@Repository
 public class InMemorySessionRepository implements SessionRepository {
 
     private final Map<UUID, WorkoutSession> sessions = new HashMap<>();

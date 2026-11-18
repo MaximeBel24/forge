@@ -1,7 +1,11 @@
 package com.maxime.forge.notification;
 
 import com.maxime.forge.exercise.Exercise;
+import org.springframework.context.annotation.Primary;
+import org.springframework.stereotype.Component;
 
+@Component
+@Primary
 public class ConsoleRecordNotifier implements RecordNotifier {
 
     @Override

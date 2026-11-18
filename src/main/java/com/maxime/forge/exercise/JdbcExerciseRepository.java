@@ -2,6 +2,7 @@ package com.maxime.forge.exercise;
 
 import com.maxime.forge.jdbc.ConnectionFactory;
 import com.maxime.forge.jdbc.DataAccessException;
+import org.springframework.stereotype.Repository;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -13,6 +14,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+@Repository
 public class JdbcExerciseRepository implements ExerciseRepository {
 
     private final ConnectionFactory connections;
