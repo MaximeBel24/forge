@@ -1,7 +1,7 @@
 # TP, module 3, étape 1 : le projet Spring Boot
 
 > Cours associé : [cours.md](cours.md) · Sommaire du module : [README.md](../README.md)
-> État : 🔄 en cours
+> État : ✅ terminé
 
 **Objectif** : transformer Forge en application Spring Boot qui démarre, avec un code rangé par fonctionnalité. Le modèle, ses règles et ses tests sont conservés tels quels. Seul le code d'apprentissage disparaît.
 
@@ -188,15 +188,15 @@ set -a; source .env; set +a
    Un jar est une archive zip : ouvre-le avec ton outil de décompression, puis regarde le dossier `BOOT-INF/lib`. Combien de bibliothèques contient-il ? Laquelle vient de ton `pom.xml`, et lesquelles sont arrivées avec les starters ?
 
 ## Critères de validation
-- [ ] Le travail est sur la branche `module-03-spring-boot`, poussée sur GitHub
-- [ ] Le `pom.xml` hérite de `spring-boot-starter-parent` 4.1.2, sans aucune autre `<version>` de dépendance
-- [ ] Le Maven Wrapper et `.gitattributes` sont dans le projet
-- [ ] `./mvnw spring-boot:run` affiche la bannière et `Started ForgeApplication`
-- [ ] `Main` et `JdbcDemo` sont supprimés, et les repositories en mémoire sont dans `src/test`
-- [ ] Le code est rangé dans `exercise`, `workout`, `notification` et `jdbc`, et les tests suivent les mêmes packages
-- [ ] `./mvnw test` affiche **`Tests run: 27`**, `BUILD SUCCESS`
-- [ ] L'ADR 0002 est relu
-- [ ] Les commits sont au format conventionnel, et poussés
+- [x] Le travail est sur la branche `module-03-spring-boot`, poussée sur GitHub
+- [x] Le `pom.xml` hérite de `spring-boot-starter-parent` 4.1.2, sans aucune autre `<version>` de dépendance
+- [x] Le Maven Wrapper et `.gitattributes` sont dans le projet
+- [x] `./mvnw spring-boot:run` affiche la bannière et `Started ForgeApplication`
+- [x] `Main` et `JdbcDemo` sont supprimés, et les repositories en mémoire sont dans `src/test`
+- [x] Le code est rangé dans `exercise`, `workout`, `notification` et `jdbc`, et les tests suivent les mêmes packages
+- [x] `./mvnw test` affiche **`Tests run: 27`**, `BUILD SUCCESS`
+- [x] L'ADR 0002 est relu
+- [x] Les commits sont au format conventionnel, et poussés
 
 ## Commits proposés
 - `build: passe à Spring Boot 4.1.2 avec le Maven Wrapper`

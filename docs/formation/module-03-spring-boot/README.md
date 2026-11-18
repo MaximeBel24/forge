@@ -1,7 +1,7 @@
 # Module 3 : Spring Boot
 
 > **Objectif** : transformer Forge en application Spring Boot, et comprendre ce que Spring fait à ta place, en s'appuyant sur ce que tu as construit à la main : ton point d'assemblage du module 1 devient le conteneur IoC, et ta `ConnectionFactory` du module 2 devient une `DataSource` configurée par Spring Boot.
-> **État** : 🔄 étape 1 en cours
+> **État** : 🔄 étape 2 en cours
 
 ## Objectifs pédagogiques
 
@@ -17,8 +17,8 @@
 
 | Étape | Cours | TP | État |
 |---|---|---|---|
-| 1. Le projet Spring Boot : Initializr, `pom.xml`, démarrage, organisation par fonctionnalité | [Cours](01-projet-spring-boot/cours.md) | [TP](01-projet-spring-boot/tp.md) | 🔄 |
-| 2. Le conteneur IoC : les beans, l'injection par constructeur, plusieurs implémentations, le scénario au démarrage | | | ⏳ |
+| 1. Le projet Spring Boot : Initializr, `pom.xml`, démarrage, organisation par fonctionnalité | [Cours](01-projet-spring-boot/cours.md) | [TP](01-projet-spring-boot/tp.md) | ✅ |
+| 2. Le conteneur IoC : les beans, l'injection par constructeur, plusieurs implémentations, le scénario au démarrage | [Cours](02-conteneur-ioc/cours.md) | [TP](02-conteneur-ioc/tp.md) | 🔄 |
 | 3. La configuration et la base : `application.yml`, les profils, la `DataSource`, `JdbcClient` | | | ⏳ |
 
 Chaque étape reçoit son cours et son TP quand tu donnes le feu vert. Tout le travail se fait sur la branche `module-03-spring-boot`, et le module se termine par une pull request.
@@ -39,3 +39,14 @@ Chaque étape reçoit son cours et son TP quand tu donnes le feu vert. Tout le t
 | `@SpringBootTest` | un test qui démarre tout le conteneur Spring |
 | Organisation par fonctionnalité | des packages par sujet métier (`exercise`, `workout`…), plutôt que par couche technique |
 | Package-private | la visibilité par défaut, sans mot-clé : visible uniquement dans le même package |
+| Bean | un objet créé, rangé et injecté par le conteneur Spring |
+| Scan des composants | la recherche des classes annotées, à partir du package de la classe principale |
+| `@Component` / `@Service` / `@Repository` | les annotations qui déclarent une classe comme bean, selon son rôle |
+| `@Configuration` / `@Bean` | une classe qui déclare des beans / une méthode dont le résultat devient un bean |
+| Injection par constructeur | le conteneur passe à chaque constructeur les beans qu'il demande |
+| Singleton | la portée par défaut d'un bean : une seule instance, partagée |
+| `@Primary` / `@Qualifier` | le bean choisi par défaut / le choix d'un bean précis par son nom |
+| `CommandLineRunner` | un bean dont la méthode `run` est appelée une fois, au démarrage |
+| Profil | une étiquette d'environnement (`demo`, `test`, `prod`…), qui active ou non certains beans |
+| `spring.config.import` | la propriété qui charge un fichier de configuration supplémentaire, comme le `.env` |
+| `@Value("${NOM}")` | l'injection d'une valeur de configuration dans un paramètre ou un attribut |

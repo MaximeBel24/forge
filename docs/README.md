@@ -42,7 +42,7 @@ Le dossier d'une étape peut aussi accueillir ses fichiers annexes : un schéma,
 | 0. Les fondations : Maven, JDK, tests, Git | [Sommaire du module](formation/module-00-fondations/README.md) | ✅ Terminé |
 | 1. Objets et dépendances | [Sommaire du module](formation/module-01-objets-et-dependances/README.md) | ✅ Terminé |
 | 2. PostgreSQL et JDBC : Docker Compose, bases du SQL, un repository JDBC | [Sommaire du module](formation/module-02-postgresql-et-jdbc/README.md) | ✅ Terminé (version raccourcie) |
-| 3. Spring Boot : le projet, le conteneur IoC, la configuration, la connexion à PostgreSQL | [Sommaire du module](formation/module-03-spring-boot/README.md) | 🔄 Étape 1 en cours |
+| 3. Spring Boot : le projet, le conteneur IoC, la configuration, la connexion à PostgreSQL | [Sommaire du module](formation/module-03-spring-boot/README.md) | 🔄 Étape 2 en cours |
 | 4. JPA, Hibernate, Spring Data et migrations Flyway : les entités, les transactions | | ⏳ |
 | 5. L'API REST avec Spring MVC : controllers, DTO, validation, erreurs | | ⏳ |
 | 6. L'API complète : règles métier, statistiques en SQL avancé, tests avec Testcontainers, sécurité | | ⏳ |
