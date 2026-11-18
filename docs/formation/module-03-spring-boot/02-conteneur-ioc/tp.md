@@ -1,7 +1,7 @@
 # TP, module 3, étape 2 : le conteneur IoC
 
 > Cours associé : [cours.md](cours.md) · Sommaire du module : [README.md](../README.md)
-> État : 🔄 en cours
+> État : ✅ terminé
 
 **Objectif** : confier les services, les repositories et les notifiers de Forge au conteneur Spring, puis rejouer le scénario de ton ancien `Main` au démarrage. Le conteneur devient ton point d'assemblage : plus aucun `new` de service ou de repository dans le code de l'application.
 
@@ -163,7 +163,7 @@ Dans `ForgeApplicationTests`, ajoute un test **`usesConsoleNotifierByDefault`** 
 - [x] Plus aucun `new` de service, de repository ou de notifier dans `src/main`, en dehors des méthodes `@Bean`
 - [x] `./mvnw clean test` affiche **`Tests run: 28`**, `BUILD SUCCESS`
 - [x] Les 2 expériences du « casse-le exprès » sont faites, et le code est remis en ordre
-- [ ] Les commits sont au format conventionnel, et poussés
+- [x] Les commits sont au format conventionnel, et poussés
 
 ## Commits proposés
 - `refactor(workout): déplace WorkoutService dans le package workout`
