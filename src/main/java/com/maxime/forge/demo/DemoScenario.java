@@ -26,14 +26,14 @@ public class DemoScenario implements CommandLineRunner {
     }
 
     @Override
-    public void run(String... args) throws Exception {
+    public void run(String... args) {
         List<Exercise> exercises = exerciseService.listExercises();
         System.out.println("Exercices en base : " + exercises.stream().map(Exercise::getName).toList());
 
         UUID benchId = exercises.stream()
                 .filter(exercise -> exercise.getName().equals("Développé couché"))
                 .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Exercice introuvable an base : Développé couché"))
+                .orElseThrow(() -> new IllegalStateException("Exercice introuvable en base : Développé couché"))
                 .getId();
 
         UUID sessionId = workoutService.startSession(LocalDate.now(), SessionType.PUSH).getId();
