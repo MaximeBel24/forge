@@ -43,7 +43,7 @@ Le dossier d'une étape peut aussi accueillir ses fichiers annexes : un schéma,
 | 1. Objets et dépendances | [Sommaire du module](formation/module-01-objets-et-dependances/README.md) | ✅ Terminé |
 | 2. PostgreSQL et JDBC : Docker Compose, bases du SQL, un repository JDBC | [Sommaire du module](formation/module-02-postgresql-et-jdbc/README.md) | ✅ Terminé (version raccourcie) |
 | 3. Spring Boot : le projet, le conteneur IoC, la configuration, la connexion à PostgreSQL | [Sommaire du module](formation/module-03-spring-boot/README.md) | ✅ Terminé |
-| 4. JPA, Hibernate, Spring Data et migrations Flyway : les entités, les transactions | | ⏳ |
+| 4. JPA, Hibernate, Spring Data et migrations Flyway : les entités, les transactions | [Sommaire du module](formation/module-04-jpa-et-flyway/README.md) | 🔄 Étape 1 ✅, étape 2 à venir |
 | 5. L'API REST avec Spring MVC : controllers, DTO, validation, erreurs | | ⏳ |
 | 6. L'API complète : règles métier, statistiques en SQL avancé, tests avec Testcontainers, sécurité | | ⏳ |
 | 7. Mise en production : image Docker, CI/CD GitHub Actions, AWS avec CloudFormation | | ⏳ |
@@ -116,6 +116,7 @@ Chaque module livre une vraie fonctionnalité de Forge. La théorie arrive au mo
 
 - **Une étape à la fois.** On ne passe à la suivante que lorsque la précédente est relue et validée. À partir du module 3, les étapes sont plus grosses : chacune livre une vraie fonctionnalité de Forge.
 - **Le code métier, c'est toi qui l'écris.** Les supports donnent les notions, les consignes et les critères de réussite. Les exemples portent sur d'autres sujets, pour que tu aies à transposer. Le code sans valeur pédagogique (la configuration générée, les fichiers YAML, Docker) peut t'être fourni directement, pour avancer plus vite.
+- **Les tests sont fournis.** À partir du module 4, ils sont écrits pour toi : ton rôle est de les lancer (`./mvnw clean test`), et de les garder au vert. Ils restent le filet de sécurité de l'application, et chaque étape en ajoute pour ce qu'elle apporte.
 - **Les cours sont ta documentation.** Ils restent complets, et chaque explication qui éclaircit un point y est ajoutée.
 - **Chaque étape se termine par une relecture, puis un commit.** À partir du module 2, chaque module vit sur sa branche et se termine par une pull request relue, puis fusionnée dans `main`.
 - **« Casse-le exprès »** : à la fin de chaque étape, une ou deux expériences, les plus instructives, pour voir, de tes propres yeux, ce qui se passe quand on enfreint une règle.
