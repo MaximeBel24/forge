@@ -4,7 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @ActiveProfiles("test")
-public class JdbcExerciseRepositoryTest {
+public class ExerciseRepositoryTest {
 
     @Autowired
     private JdbcClient jdbcClient;
@@ -56,7 +56,7 @@ public class JdbcExerciseRepositoryTest {
         repository.save(new Exercise("Squat", MuscleGroup.LEGS));
         repository.save(new Exercise("Développé couché", MuscleGroup.CHEST));
 
-        List<Exercise> all = repository.findAll();
+        List<Exercise> all = repository.findAllByOrderByNameAsc();
 
         List<String> names = all.stream().map(Exercise::getName).toList();
         assertEquals(List.of("Développé couché", "Squat"), names);
@@ -71,18 +71,46 @@ public class JdbcExerciseRepositoryTest {
         repository.save(renamed);
 
         assertEquals("Développé incliné aux haltères", repository.findById(original.getId()).orElseThrow().getName());
-        assertEquals(1, repository.findAll().size());
+        assertEquals(1, repository.findAllByOrderByNameAsc().size());
     }
 
     @Test
     void refusesDuplicateName() {
         repository.save(new Exercise("Arm curl", MuscleGroup.ARMS));
 
-        DuplicateKeyException e = assertThrows(DuplicateKeyException.class,
+        DataIntegrityViolationException e = assertThrows(DataIntegrityViolationException.class,
                 () -> repository.save(new Exercise("Arm curl", MuscleGroup.ARMS)));
 
-        SQLException cause = assertInstanceOf(SQLException.class, e.getCause());
+        SQLException cause = assertInstanceOf(SQLException.class, e.getMostSpecificCause());
         assertEquals("23505", cause.getSQLState());
-        assertEquals(1, repository.findAll().size());
+        assertEquals(1, repository.findAllByOrderByNameAsc().size());
+    }
+
+    @Test
+    void findsByName() {
+        repository.save(new Exercise("Squat", MuscleGroup.LEGS));
+
+        Exercise found = repository.findByName("Squat").orElseThrow();
+
+        assertEquals(MuscleGroup.LEGS, found.getMuscleGroup());
+        assertTrue(repository.findByName("Inconnu").isEmpty());
+    }
+
+    @Test
+    void refusesBlankName() {
+        DataIntegrityViolationException e = assertThrows(DataIntegrityViolationException.class,
+                () -> repository.save(new Exercise("   ", MuscleGroup.ARMS)));
+
+        SQLException cause = assertInstanceOf(SQLException.class, e.getMostSpecificCause());
+        assertEquals("23514", cause.getSQLState());
+    }
+
+    @Test
+    void appliesAllMigrations() {
+        Integer applied = jdbcClient.sql("SELECT count(*) FROM flyway_schema_history WHERE version = '2' AND success")
+                .query(Integer.class)
+                .single();
+
+        assertEquals(1, applied);
     }
 }

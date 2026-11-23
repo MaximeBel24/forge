@@ -1,3 +1,7 @@
 forge:
   notification:
     type: celebration
+
+logging:
+  level:
+    org.hibernate.SQL: debug

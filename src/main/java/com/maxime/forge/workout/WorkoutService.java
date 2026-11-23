@@ -23,7 +23,6 @@ public class WorkoutService {
     ) {
 
         this.sessionRepository = Objects.requireNonNull(sessionRepository, "sessionRepository est obligatoire");
-        ;
         this.exerciseRepository = Objects.requireNonNull(exerciseRepository, "exerciseRepository est obligatoire");
         this.recordNotifier = Objects.requireNonNull(recordNotifier, "recordNotifier est obligatoire");
 
