@@ -38,7 +38,7 @@ public class DemoScenario implements CommandLineRunner {
 
         workoutService.logSet(sessionId, benchId, 8, 80, 7);
         workoutService.logSet(sessionId, benchId, 6, 85, 8);
-        workoutService.logSet(sessionId, benchId, 3, 90, 9);
+        workoutService.logSet(sessionId, benchId, 3, 95, 9);
 
         workoutService.finishSession(sessionId);
 

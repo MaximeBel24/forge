@@ -1,7 +1,5 @@
 package com.maxime.forge.exercise;
 
-
-
 import org.springframework.data.repository.Repository;
 
 import java.util.List;

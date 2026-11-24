@@ -1,11 +1,20 @@
 package com.maxime.forge.workout;
 
 import com.maxime.forge.exercise.Exercise;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embeddable;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 
+@Embeddable
 public record SetEntry(
+        @ManyToOne
+        @JoinColumn(name = "exercise_id")
         Exercise exercise,
         int reps,
+        @Column(columnDefinition = "numeric(6,2)")
         double weightKg,
+        @Column(columnDefinition = "numeric(3,1)")
         double rpe
 ) {
 

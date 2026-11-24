@@ -4,12 +4,14 @@ import com.maxime.forge.exercise.Exercise;
 import com.maxime.forge.exercise.ExerciseRepository;
 import com.maxime.forge.notification.RecordNotifier;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 
 @Service
+@Transactional
 public class WorkoutService {
 
     private final SessionRepository sessionRepository;
@@ -30,8 +32,7 @@ public class WorkoutService {
 
     public WorkoutSession startSession(LocalDate date, SessionType type) {
         WorkoutSession session = new WorkoutSession(date, type);
-        sessionRepository.save(session);
-        return session;
+        return sessionRepository.save(session);
     }
 
     public void logSet(UUID sessionId, UUID exerciseId, int reps, double weightKg, double rpe) {
