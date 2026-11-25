@@ -1,7 +1,7 @@
 # Module 4 : JPA, Hibernate, Spring Data et Flyway
 
 > **Objectif** : laisser Hibernate écrire le SQL courant, confier l'évolution du schéma à Flyway, et ranger enfin les séances en base, avec leurs transactions. Tu sauras ce que ces outils font à ta place, puisque tu as écrit ce code à la main au module 2.
-> **État** : 🔄 étapes 1 et 2 terminées, étape 3 à ton feu vert
+> **État** : 🔄 étape 3 en cours
 
 ## Objectifs pédagogiques
 
@@ -19,7 +19,7 @@
 |---|---|---|---|
 | 1. Flyway et la première entité : les migrations, `Exercise` en JPA, le repository Spring Data | [Cours](01-flyway-et-premiere-entite/cours.md) | [TP](01-flyway-et-premiere-entite/tp.md) | ✅ |
 | 2. L'agrégat séance : `WorkoutSession` et ses séries en base, `@Transactional` | [Cours](02-agregat-seance/cours.md) | [TP](02-agregat-seance/tp.md) | ✅ |
-| 3. Les requêtes sur mesure : le meilleur 1RM en base, le problème N+1, l'injection SQL | | | ⏳ |
+| 3. Les requêtes sur mesure : le problème N+1, `@Query` en JPQL, la recherche, l'injection SQL | [Cours](03-requetes-sur-mesure/cours.html) | [TP](03-requetes-sur-mesure/tp.html) | 🔄 |
 
 Tout le travail se fait sur la branche `module-04-jpa-et-flyway`, et le module se termine par une pull request.
 
@@ -52,3 +52,10 @@ Tout le travail se fait sur la branche `module-04-jpa-et-flyway`, et le module s
 | Transaction | un groupe de requêtes validé (`COMMIT`) ou annulé (`ROLLBACK`) en entier |
 | `@Transactional` | l'annotation qui fait d'une méthode une transaction, grâce à un proxy |
 | Proxy | l'objet que Spring place devant un bean, pour ajouter un comportement autour de ses méthodes |
+| Problème N+1 | une requête pour une liste, puis une requête de plus par élément de la liste |
+| `JOIN FETCH` | la jointure JPQL qui remplit une collection dans la même requête |
+| `@EntityGraph` | l'annotation qui précise, sur une méthode de repository, les attributs à charger tout de suite |
+| JPQL | le langage de requête de JPA : du SQL écrit sur les classes et leurs attributs |
+| `@Query` | l'annotation qui donne sa requête à une méthode de repository, en JPQL ou en SQL natif (`nativeQuery = true`) |
+| Paramètre nommé | un trou dans la requête (`:exerciseId`), dont la valeur est envoyée à part |
+| Injection SQL | un texte saisi par l'utilisateur qui devient du SQL, parce qu'il a été collé dans la requête |
