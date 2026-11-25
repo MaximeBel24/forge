@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Requêtes sur mesure · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../README.md"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 4 › Étape 3 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#n-plus-1">1. Le problème N+1</a></li>
+      <li><a href="#remedes">2. Trois remèdes</a></li>
+      <li><a href="#jpql">3. JPQL et <code>@Query</code></a></li>
+      <li><a href="#recherche">4. Une recherche dérivée</a></li>
+      <li><a href="#java-ou-sql">5. Calculer en Java ou en SQL ?</a></li>
+      <li><a href="#injection">6. L'injection SQL</a></li>
+      <li><a href="#tests">7. Lire les tests</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 4 · JPA, Hibernate, Spring Data et Flyway · Étape 3</p>
+      <h1>Les requêtes sur mesure</h1>
+      <p class="lead">Écrire ses propres requêtes avec Spring Data : repérer et corriger le problème N+1, écrire du JPQL avec <code>@Query</code>, chercher par morceau de texte, choisir entre un calcul en Java et un calcul en SQL, et rendre l'injection SQL impossible.</p>
+      <div class="meta">
+        <span class="chip accent">Exemples : la boutique (Order, OrderLine, Product)</span>
+        <span class="chip">Spring Boot 4.1.2</span>
+        <span class="chip">Hibernate 7.4.13</span>
+        <span class="chip">PostgreSQL 18</span>
+      </div>
+    </section>
+
+    <p>Les messages et les mesures cités ont été obtenus sur Forge. Les exemples de code portent sur la <strong>boutique</strong>, comme à l'étape 2 : à toi de les transposer.</p>
+
+    <!-- ============================================================ -->
+    <section id="n-plus-1">
+      <h2><span class="num">1</span> Le problème N+1</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Tu fais tes courses avec une liste de dix articles, mais <strong>tu retournes au magasin pour chaque article</strong>. Dix allers-retours au lieu d'un seul. Chaque trajet est court, mais leur nombre explose quand la liste s'allonge.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique</div>
+        <p>Le <strong>problème N+1</strong> : <strong>une</strong> requête pour charger une liste d'objets, puis <strong>une requête de plus par objet</strong> pour charger ce qui leur est rattaché. Soit 1 + N requêtes.</p>
+      </div>
+
+      <p>C'est exactement ce que fait ton <code>findBestOneRepMax</code> depuis l'étape 2 :</p>
+
+      <figure class="code">
+        <figcaption>Java · WorkoutService (étape 2)</figcaption>
+<pre><code class="language-java">for (WorkoutSession session : sessionRepository.findAll()) {    // 1 requête : toutes les séances
+    for (SetEntry set : session.getSets()) {                    // + 1 requête PAR séance (le carton fermé)
+        …
+    }
+}</code></pre>
+      </figure>
+
+      <p>Le SQL réel, avec trois séances en base :</p>
+
+      <figure class="code terminal">
+        <figcaption>SQL généré · org.hibernate.SQL</figcaption>
+<pre><code class="language-sql">select ws1_0.id,ws1_0.session_date,ws1_0.status,ws1_0.session_type from workout_sessions ws1_0
+select s1_0.session_id,s1_0.set_number,… from set_entries s1_0 left join exercises e1_0 on … where s1_0.session_id=?
+select s1_0.session_id,s1_0.set_number,… from set_entries s1_0 left join exercises e1_0 on … where s1_0.session_id=?
+select s1_0.session_id,s1_0.set_number,… from set_entries s1_0 left join exercises e1_0 on … where s1_0.session_id=?</code></pre>
+      </figure>
+
+      <div class="trips" aria-label="Nombre de requêtes selon la méthode">
+        <div class="trip-row">
+          <span class="label">3 séances</span>
+          <span class="queries"><i class="main"></i><i></i><i></i><i></i></span>
+          <span class="count bad">1 + 3</span>
+        </div>
+        <div class="trip-row">
+          <span class="label">150 séances (1 an)</span>
+          <span class="queries"><i class="main"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i> …</span>
+          <span class="count bad">1 + 150</span>
+        </div>
+        <div class="trip-row">
+          <span class="label">Requête ciblée</span>
+          <span class="queries"><i class="good"></i></span>
+          <span class="count good">1</span>
+        </div>
+      </div>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Le piège</div>
+        <p>Avec trois séances, tout est instantané. Le problème n'apparaît qu'en production, avec de vraies données. <strong>Le seul moyen de le voir tôt : lire le SQL généré</strong> (<code>org.hibernate.SQL: debug</code>, étape 1).</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="remedes">
+      <h2><span class="num">2</span> Trois remèdes</h2>
+
+      <h3>Remède 1 : <code>JOIN FETCH</code>, tout charger en une requête</h3>
+      <p>Une requête JPQL (section 3) qui demande à Hibernate de remplir la collection <strong>dans la même requête</strong> :</p>
+
+      <figure class="code">
+        <figcaption>Java · OrderRepository</figcaption>
+<pre><code class="language-java">@Query("SELECT o FROM Order o LEFT JOIN FETCH o.lines")
+List&lt;Order&gt; findAllWithLines();</code></pre>
+      </figure>
+
+      <figure class="code terminal">
+        <figcaption>SQL généré sur Forge</figcaption>
+<pre><code class="language-sql">select ws1_0.id,ws1_0.session_date,s1_0.session_id,s1_0.set_number,s1_0.exercise_id,s1_0.reps,s1_0.weight_kg,s1_0.rpe,ws1_0.status,ws1_0.session_type
+from workout_sessions ws1_0 left join set_entries s1_0 on ws1_0.id=s1_0.session_id
+select e1_0.id,e1_0.muscle_group,e1_0.name from exercises e1_0 where e1_0.id=?</code></pre>
+      </figure>
+
+      <ul>
+        <li><strong>Une seule requête</strong> pour les séances et leurs séries. La jointure renvoie une ligne par série, mais Hibernate regroupe le résultat : la méthode renvoie bien <strong>3 séances</strong>, pas 6.</li>
+        <li><strong><code>LEFT</code></strong> garde les séances sans série. Avec un simple <code>JOIN FETCH</code>, elles disparaîtraient du résultat.</li>
+        <li><strong>La seconde requête</strong> charge l'exercice des séries : un <code>@ManyToOne</code> est chargé tout de suite, mais <strong>pas forcément par une jointure</strong>. Ici, une requête par exercice différent.</li>
+      </ul>
+
+      <h3>Remède 2 : <code>@EntityGraph</code>, la même chose sans écrire de JPQL</h3>
+
+      <figure class="code">
+        <figcaption>Java · OrderRepository</figcaption>
+<pre><code class="language-java">@EntityGraph(attributePaths = "lines")      // les attributs à charger tout de suite
+List&lt;Order&gt; findAllByOrderByDateAsc();</code></pre>
+      </figure>
+
+      <figure class="code terminal">
+        <figcaption>SQL généré sur Forge</figcaption>
+<pre><code class="language-sql">select ws1_0.id,ws1_0.session_date,s1_0.session_id,s1_0.set_number,… from workout_sessions ws1_0
+left join set_entries s1_0 on ws1_0.id=s1_0.session_id order by ws1_0.session_date</code></pre>
+      </figure>
+
+      <p>Une seule requête, sur une requête dérivée ordinaire. Attention : les attributs absents du graphe deviennent paresseux, y compris un <code>@ManyToOne</code>.</p>
+
+      <h3>Remède 3 : ne demander que ce dont on a besoin</h3>
+      <p>Les deux premiers remèdes chargent <strong>toutes les commandes avec toutes leurs lignes</strong>. Mais pour savoir combien de claviers ont été vendus, ou pour trouver le meilleur 1RM au développé couché, <strong>seules les lignes d'un produit comptent</strong>.</p>
+
+      <figure class="code">
+        <figcaption>Java · OrderRepository</figcaption>
+<pre><code class="language-java">@Query("SELECT l FROM Order o JOIN o.lines l WHERE l.product.id = :productId")
+List&lt;OrderLine&gt; findLinesByProductId(UUID productId);</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th></th><th>Requêtes</th><th>Ce qui voyage depuis la base</th></tr></thead>
+          <tbody>
+            <tr><td>Sans remède (N+1)</td><td class="bad">1 + N</td><td>toutes les lignes, en N+1 fois</td></tr>
+            <tr><td><code>JOIN FETCH</code> / <code>@EntityGraph</code></td><td class="good">1</td><td>toutes les commandes et <strong>toutes</strong> leurs lignes</td></tr>
+            <tr class="highlight"><td><strong>Une requête ciblée</strong></td><td class="good">1</td><td><strong>seulement les lignes utiles</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout rule">
+        <div class="callout-title">À retenir</div>
+        <p><strong>Le bon remède dépend du besoin</strong> : afficher des commandes avec leurs lignes, c'est <code>JOIN FETCH</code>. Calculer quelque chose sur un produit, c'est une requête ciblée.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="jpql">
+      <h2><span class="num">3</span> JPQL et <code>@Query</code></h2>
+
+      <h3>Du SQL, mais sur les entités</h3>
+      <p><strong>JPQL</strong> (<em>Jakarta Persistence Query Language</em>) ressemble au SQL, mais <strong>parle des classes et de leurs attributs</strong>, jamais des tables et des colonnes. Hibernate le traduit en SQL.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th></th><th>JPQL</th><th>SQL généré</th></tr></thead>
+          <tbody>
+            <tr><td>Ce qu'on interroge</td><td><code>Order o</code> (la classe)</td><td><code>orders o1_0</code> (la table)</td></tr>
+            <tr><td>Un attribut</td><td><code>o.date</code></td><td><code>o1_0.order_date</code></td></tr>
+            <tr><td>Une collection</td><td><code>JOIN o.lines l</code></td><td><code>join order_lines l1_0 on o1_0.id=l1_0.order_id</code></td></tr>
+            <tr><td>Une relation</td><td><code>l.product.id</code></td><td><code>l1_0.product_id</code> (la clé étrangère, sans jointure)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p><strong>Ce que Hibernate a généré pour Forge</strong> :</p>
+
+      <figure class="code">
+        <figcaption>JPQL</figcaption>
+<pre><code class="language-sql">SELECT s FROM WorkoutSession w JOIN w.sets s WHERE s.exercise.id = :exerciseId</code></pre>
+      </figure>
+
+      <figure class="code terminal">
+        <figcaption>SQL généré</figcaption>
+<pre><code class="language-sql">select s1_0.exercise_id,s1_0.reps,s1_0.weight_kg,s1_0.rpe
+from workout_sessions ws1_0 join set_entries s1_0 on ws1_0.id=s1_0.session_id
+where s1_0.exercise_id=?</code></pre>
+      </figure>
+
+      <ul>
+        <li><strong><code>JOIN w.sets s</code></strong> : on parcourt la collection <code>sets</code> ; <code>s</code> désigne chaque série.</li>
+        <li><strong><code>SELECT s</code></strong> : on peut renvoyer des valeurs <code>@Embeddable</code>, pas seulement des entités.</li>
+        <li><strong><code>s.exercise.id</code></strong> : Hibernate lit directement la colonne <code>exercise_id</code>, sans jointure vers <code>exercises</code>.</li>
+      </ul>
+
+      <h3>Les paramètres nommés</h3>
+      <p><code>:exerciseId</code> est relié au <strong>paramètre de la méthode qui porte le même nom</strong>. Spring Boot compile ton code avec l'option qui conserve ces noms (<code>-parameters</code>). Sans elle, il faudrait écrire <code>@Param("exerciseId") UUID exerciseId</code>.</p>
+
+      <div class="callout danger">
+        <div class="callout-title">Jamais de concaténation</div>
+        <p>Une valeur ne se colle jamais dans le texte d'une requête : c'est la porte ouverte à l'injection SQL (<a href="#injection">section 6</a>).</p>
+      </div>
+
+      <h3>Ce que peut renvoyer une <code>@Query</code></h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requête</th><th>Type de retour</th></tr></thead>
+          <tbody>
+            <tr><td><code>SELECT o FROM Order o WHERE …</code></td><td><code>List&lt;Order&gt;</code>, ou <code>Optional&lt;Order&gt;</code> si une seule ligne au plus</td></tr>
+            <tr><td><code>SELECT l FROM Order o JOIN o.lines l …</code></td><td><code>List&lt;OrderLine&gt;</code> (des valeurs)</td></tr>
+            <tr><td><code>SELECT MAX(l.quantity) FROM …</code></td><td><code>Optional&lt;Integer&gt;</code> : la boîte est vide s'il n'y a aucune ligne</td></tr>
+            <tr><td><code>SELECT COUNT(o) FROM Order o …</code></td><td><code>long</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Vérifiée au démarrage</h3>
+      <p>Comme une requête dérivée, une <code>@Query</code> est <strong>analysée au démarrage</strong>. Une faute de frappe (<code>w.set</code> au lieu de <code>w.sets</code>) empêche l'application de démarrer :</p>
+
+      <figure class="code error">
+        <figcaption>Message réel</figcaption>
+<pre><code>Cannot create query for method [SessionRepository.findSetsByExerciseId(java.util.UUID)];
+Query validation failed for 'SELECT s FROM WorkoutSession w JOIN w.set s WHERE s.exercise.id = :exerciseId'
+…
+Caused by: org.hibernate.query.sqm.UnknownPathException:
+Could not resolve attribute 'set' of 'com.maxime.forge.workout.WorkoutSession'</code></pre>
+      </figure>
+
+      <h3>Et le SQL natif ?</h3>
+
+      <figure class="code">
+        <figcaption>Java · OrderRepository</figcaption>
+<pre><code class="language-java">@Query(value = "SELECT * FROM orders WHERE order_date &gt; now() - interval '7 days'", nativeQuery = true)
+List&lt;Order&gt; findLastWeekOrders();</code></pre>
+      </figure>
+
+      <p>Avec <code>nativeQuery = true</code>, c'est <strong>du SQL</strong>, envoyé tel quel : les noms de tables et de colonnes, et les fonctions propres à PostgreSQL. Il n'est pas vérifié au démarrage, et il lie ton code à PostgreSQL. <strong>Réserve-le aux cas que JPQL ne sait pas exprimer</strong> : on en verra au module 6, avec les statistiques.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="recherche">
+      <h2><span class="num">4</span> Une recherche avec une requête dérivée</h2>
+      <p>Pas besoin de <code>@Query</code> pour chercher un produit par un morceau de son nom : les mots-clés des requêtes dérivées suffisent.</p>
+
+      <figure class="code">
+        <figcaption>Java · ProductRepository</figcaption>
+<pre><code class="language-java">List&lt;Product&gt; findByNameContainingIgnoreCaseOrderByNameAsc(String text);</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Mot-clé</th><th>Sens</th></tr></thead>
+          <tbody>
+            <tr><td><code>Containing</code></td><td>contient le texte, n'importe où</td></tr>
+            <tr><td><code>StartingWith</code> / <code>EndingWith</code></td><td>commence / finit par le texte</td></tr>
+            <tr><td><code>IgnoreCase</code></td><td>sans tenir compte des majuscules</td></tr>
+            <tr><td><code>OrderByNameAsc</code></td><td>trié par nom</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="code terminal">
+        <figcaption>SQL généré par Spring Data, sur Forge</figcaption>
+<pre><code class="language-sql">select e1_0.id,e1_0.muscle_group,e1_0.name from exercises e1_0
+where upper(e1_0.name) like upper(?) escape '\' order by e1_0.name</code></pre>
+      </figure>
+
+      <ul>
+        <li><strong><code>upper(…) like upper(?)</code></strong> : les deux côtés passent en majuscules, d'où l'indifférence à la casse.</li>
+        <li><strong>Le paramètre vaut <code>%texte%</code></strong> : Spring Data ajoute lui-même les jokers de <code>LIKE</code>.</li>
+        <li><strong><code>escape '\'</code></strong> : si l'utilisateur tape lui-même <code>%</code> ou <code>_</code>, Spring Data les protège. Chercher <code>%</code> renvoie les noms qui contiennent vraiment le caractère <code>%</code>, et non tous les exercices. Un test le vérifie.</li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="java-ou-sql">
+      <h2><span class="num">5</span> Calculer en Java ou en SQL ?</h2>
+      <p>Pour le meilleur 1RM, une idée vient vite : <strong>faire calculer le maximum par la base</strong>, qui ne renverrait qu'un nombre.</p>
+
+      <figure class="code">
+        <figcaption>Java · la mauvaise idée</figcaption>
+<pre><code class="language-java">@Query("SELECT MAX(s.weightKg * (1 + s.reps / 30.0)) FROM WorkoutSession w JOIN w.sets s WHERE s.exercise.id = :exerciseId")
+Optional&lt;Double&gt; findBestOneRepMax(UUID exerciseId);</code></pre>
+      </figure>
+
+      <p>Essayé sur Forge, avec deux séances qui contiennent déjà 95 kg × 3 : la démo annonce un <strong>record fantôme</strong>.</p>
+
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Sortie réelle de la démo</figcaption>
+<pre><code>*** RECORD *** Développé couché : 104,5 kg</code></pre>
+      </figure>
+
+      <h3>Pourquoi ?</h3>
+      <p><strong>Le même calcul ne donne pas le même résultat</strong> des deux côtés : 95 × (1 + 3 / 30).</p>
+
+      <div class="versus">
+        <div class="side">
+          <div class="who">Java · double</div>
+          <div class="value">104.5<em>0000000000001</em></div>
+          <p class="how">un arrondi binaire à chaque opération</p>
+        </div>
+        <div class="side">
+          <div class="who">PostgreSQL · numeric</div>
+          <div class="value">104.50000000000000000000</div>
+          <p class="how">un calcul décimal exact</p>
+        </div>
+      </div>
+
+      <p>Le service compare : <code>104.50000000000001 &gt; 104.5</code> vaut <code>true</code>. Un record battu de 0,00000000000001 kg.</p>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>C'est comme mesurer la même planche avec deux mètres différents : à la fin, ils ne tombent pas exactement sur le même trait.</p>
+      </div>
+
+      <h3>Les autres pièges de la formule copiée</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Piège</th><th>En SQL</th><th>Résultat réel</th></tr></thead>
+          <tbody>
+            <tr><td><strong>La division entière</strong></td><td><code>95 * (1 + 3 / 30)</code></td><td><code>95</code> : <code>3 / 30</code> vaut <code>0</code> entre deux entiers. Il faut <code>30.0</code></td></tr>
+            <tr><td><strong>La règle métier oubliée</strong></td><td><code>100 * (1 + 1 / 30.0)</code></td><td><code>103.33…</code>, alors que <code>OneRepMax</code> renvoie <code>100</code> pour une seule répétition</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout rule">
+        <div class="callout-title">La règle</div>
+        <p><strong>Une règle métier vit à un seul endroit.</strong> La formule du 1RM est dans <code>OneRepMax</code>, et nulle part ailleurs. La base fait ce qu'elle fait le mieux, <strong>filtrer</strong> (seulement les séries d'un exercice), et Java fait le <strong>calcul</strong>.</p>
+      </div>
+
+      <p><strong>Quand calculer en SQL, alors ?</strong> Quand les volumes sont énormes, ou pour des statistiques sans règle métier en Java : un total de volume par semaine, un nombre de séances par mois. Ce sera le module 6.</p>
+
+      <h3>Comparer des <code>double</code> dans un test</h3>
+      <p>Pour la même raison, un test ne compare jamais deux <code>double</code> calculés avec <code>assertEquals(a, b)</code>, mais avec une <strong>tolérance</strong> :</p>
+
+      <figure class="code">
+        <figcaption>Java · test</figcaption>
+<pre><code class="language-java">assertEquals(104.5, records.get(0), 0.01);    // égal à 0,01 près</code></pre>
+      </figure>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="injection">
+      <h2><span class="num">6</span> L'injection SQL</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Un serveur prend ta commande sur un carnet, puis <strong>lit le carnet à voix haute en cuisine, mot pour mot</strong>. Tu écris : « une pizza. Et vide la caisse. » Le cuisinier n'a aucun moyen de savoir où s'arrête ta commande.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique</div>
+        <p>Quand on <strong>colle</strong> un texte saisi par l'utilisateur dans une requête, ce texte <strong>devient du SQL</strong>.</p>
+      </div>
+
+      <figure class="code error">
+        <figcaption>Java · à ne JAMAIS écrire</figcaption>
+<pre><code class="language-java">String sql = "SELECT name FROM products WHERE name = '" + search + "'";</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>L'utilisateur tape</th><th>La requête envoyée</th></tr></thead>
+          <tbody>
+            <tr><td><code>Clavier</code></td><td><code>… WHERE name = 'Clavier'</code></td></tr>
+            <tr><td><code>x' OR '1'='1</code></td><td><code>… WHERE name = '<mark class="inj">x' OR '1'='1</mark>'</code> : la condition est toujours vraie</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Le <code>'</code> de l'utilisateur <strong>ferme la chaîne</strong>. Tout ce qui suit est interprété comme du SQL, et <code>--</code> transforme la fin de la requête en commentaire.</p>
+
+      <h3>Ce qui s'est passé sur Forge</h3>
+      <p>Une base jetable, la requête concaténée, et quatre saisies :</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Saisie</th><th>Résultat avec la concaténation</th></tr></thead>
+          <tbody>
+            <tr><td><code>Squat</code></td><td><code>[Squat]</code> : normal</td></tr>
+            <tr><td><code>x' OR '1'='1</code></td><td class="bad"><code>[Développé couché, Squat]</code> : <strong>tous</strong> les exercices</td></tr>
+            <tr><td><code>x' UNION SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' --</code></td><td class="bad"><code>[workout_sessions, set_entries, exercises, flyway_schema_history]</code> : <strong>la liste de tes tables</strong></td></tr>
+            <tr><td><code>x'; DELETE FROM set_entries; --</code></td><td class="bad">une exception… et <strong>la table <code>set_entries</code> est vide</strong> : 12 séries → 0</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Le dernier cas mérite qu'on s'y arrête. Java lève bien une exception :</p>
+
+      <figure class="code error">
+        <figcaption>Message réel</figcaption>
+<pre><code>DataIntegrityViolationException : PreparedStatementCallback;
+SQL [SELECT name FROM exercises WHERE name = 'x'; DELETE FROM set_entries; --'];
+Plusieurs ResultSets ont été retournés par la requête.</code></pre>
+      </figure>
+
+      <p>Mais <strong>le <code>DELETE</code> a été exécuté avant</strong>, et validé aussitôt : sans transaction autour, chaque requête est validée seule. L'exception arrive trop tard.</p>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Ne compte pas sur la transaction</div>
+        <p>Dans une méthode <code>@Transactional</code>, l'exception aurait annulé ce <code>DELETE</code>-là. Mais les deux attaques précédentes, elles, ne lèvent aucune erreur.</p>
+      </div>
+
+      <h3>La parade : les paramètres</h3>
+
+      <figure class="code">
+        <figcaption>Java · la bonne écriture</figcaption>
+<pre><code class="language-java">jdbcClient.sql("SELECT name FROM products WHERE name = :name")      // ✅ la requête, avec un trou
+        .param("name", search)                                       // la valeur, envoyée À PART
+        .query(String.class)
+        .list();</code></pre>
+      </figure>
+
+      <p>Avec un paramètre, <strong>la requête et la valeur voyagent séparément</strong> jusqu'à PostgreSQL. La valeur n'est jamais lue comme du SQL : c'est un simple texte à comparer. Les quatre saisies ci-dessus ont toutes renvoyé <code>[]</code>, et aucune table n'a été touchée.</p>
+
+      <h3>Où es-tu protégé ?</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Écriture</th><th>Injection possible ?</th></tr></thead>
+          <tbody>
+            <tr><td>Une requête dérivée (<code>findByNameContaining…</code>)</td><td class="good">✅ non : Spring Data utilise des paramètres</td></tr>
+            <tr><td><code>@Query</code> avec <code>:param</code></td><td class="good">✅ non</td></tr>
+            <tr><td><code>JdbcClient</code> avec <code>.param(…)</code></td><td class="good">✅ non</td></tr>
+            <tr><td><strong>Une concaténation</strong>, avec <code>JdbcClient</code>, en SQL natif… <strong>ou en JPQL</strong> (<code>entityManager.createQuery("… '" + name + "'")</code>)</td><td class="bad">❌ oui : JPQL aussi s'injecte</td></tr>
+            <tr><td>Un nom de colonne ou un sens de tri choisi par l'utilisateur</td><td>⚠️ un paramètre ne peut remplacer qu'une <strong>valeur</strong>, jamais un nom de colonne. Utilise <code>Sort</code> de Spring Data, qui vérifie que l'attribut existe, ou une liste blanche</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout rule">
+        <div class="callout-title">La règle, sans exception</div>
+        <p>Une donnée qui vient de l'extérieur (formulaire, URL, fichier) ne se concatène <strong>jamais</strong> dans une requête.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="tests">
+      <h2><span class="num">7</span> Lire les tests de cette étape</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Test</th><th>Ce qu'il prouve</th></tr></thead>
+          <tbody>
+            <tr><td><code>SessionRepositoryTest.findsSetsOfOneExerciseAcrossSessions</code></td><td>la requête JPQL renvoie les séries d'un exercice, dans toutes les séances, et seulement celles-là</td></tr>
+            <tr><td><code>ExerciseRepositoryTest.searchesByNameIgnoringCase</code></td><td>la recherche trouve « Développé couché » et « Développé incliné » avec <code>développé</code>, et le squat avec <code>SQUAT</code></td></tr>
+            <tr><td><code>ExerciseRepositoryTest.searchTreatsInputAsPlainText</code></td><td>une tentative d'injection et le joker <code>%</code> sont cherchés comme du simple texte : aucun résultat</td></tr>
+            <tr><td><code>RecordDetectionIntegrationTest.comparesWithPreviousSessions</code></td><td>avec la vraie base, refaire 95 × 3 d'une séance précédente n'est <strong>pas</strong> un record, mais 100 × 3 en est un</td></tr>
+            <tr><td><code>RecordDetectionIntegrationTest.ignoresOtherExercises</code></td><td>un gros squat n'empêche pas un record au développé couché</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p><code>RecordDetectionIntegrationTest</code> remplace le notificateur par <strong><code>FakeRecordNotifier</code></strong>, le faux des tests unitaires, grâce à <code>@TestBean</code> (étape 2). Le contexte Spring est partagé entre les tests de la classe : le faux est donc <strong>vidé avant chaque test</strong> (<code>clear()</code>).</p>
+
+      <div class="callout ok">
+        <div class="callout-title">Le test du record fantôme</div>
+        <p><code>comparesWithPreviousSessions</code> échouerait avec le <code>MAX</code> calculé en SQL, puisque 95 × 3 y serait annoncé deux fois.</p>
+      </div>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="../02-agregat-seance/cours.md">← Étape 2 : l'agrégat séance</a>
+      <a class="btn primary" href="tp.html">Le TP de cette étape →</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

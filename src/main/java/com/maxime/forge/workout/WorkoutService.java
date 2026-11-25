@@ -4,12 +4,14 @@ import com.maxime.forge.exercise.Exercise;
 import com.maxime.forge.exercise.ExerciseRepository;
 import com.maxime.forge.notification.RecordNotifier;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 
 @Service
+@Transactional
 public class WorkoutService {
 
     private final SessionRepository sessionRepository;
@@ -23,7 +25,6 @@ public class WorkoutService {
     ) {
 
         this.sessionRepository = Objects.requireNonNull(sessionRepository, "sessionRepository est obligatoire");
-        ;
         this.exerciseRepository = Objects.requireNonNull(exerciseRepository, "exerciseRepository est obligatoire");
         this.recordNotifier = Objects.requireNonNull(recordNotifier, "recordNotifier est obligatoire");
 
@@ -31,8 +32,7 @@ public class WorkoutService {
 
     public WorkoutSession startSession(LocalDate date, SessionType type) {
         WorkoutSession session = new WorkoutSession(date, type);
-        sessionRepository.save(session);
-        return session;
+        return sessionRepository.save(session);
     }
 
     public void logSet(UUID sessionId, UUID exerciseId, int reps, double weightKg, double rpe) {
@@ -74,14 +74,10 @@ public class WorkoutService {
     private double findBestOneRepMax(UUID exerciseId) {
         double bestOneRepMax = 0;
 
-        for (WorkoutSession session : sessionRepository.findAll()) {
-            for (SetEntry set : session.getSets()) {
-                if (set.exercise().getId().equals(exerciseId)) {
-                    double setOneRepMax = set.estimatedOneRepMax();
-                    if (setOneRepMax > bestOneRepMax) {
-                        bestOneRepMax = setOneRepMax;
-                    }
-                }
+        for (SetEntry set : sessionRepository.findSetsByExerciseId(exerciseId)) {
+            double setOneRepMax = set.estimatedOneRepMax();
+            if (setOneRepMax > bestOneRepMax) {
+                bestOneRepMax = setOneRepMax;
             }
         }
 

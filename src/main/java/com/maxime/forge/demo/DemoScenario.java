@@ -30,17 +30,21 @@ public class DemoScenario implements CommandLineRunner {
         List<Exercise> exercises = exerciseService.listExercises();
         System.out.println("Exercices en base : " + exercises.stream().map(Exercise::getName).toList());
 
-        UUID benchId = exercises.stream()
-                .filter(exercise -> exercise.getName().equals("Développé couché"))
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Exercice introuvable en base : Développé couché"))
-                .getId();
+        List<Exercise> exercisesToSearch = exerciseService.searchExercises("Développé");
+
+        for (Exercise exercise : exercisesToSearch) {
+            System.out.println("Recherche « développé » : [" + exercise.getName() + "]");
+        }
+
+        Exercise bench = exerciseService.findByName("Développé couché").orElseThrow(() -> new IllegalStateException("Exercice introuvable en base : Développé couché"));
+
+        UUID benchId = bench.getId();
 
         UUID sessionId = workoutService.startSession(LocalDate.now(), SessionType.PUSH).getId();
 
         workoutService.logSet(sessionId, benchId, 8, 80, 7);
         workoutService.logSet(sessionId, benchId, 6, 85, 8);
-        workoutService.logSet(sessionId, benchId, 3, 90, 9);
+        workoutService.logSet(sessionId, benchId, 3, 95, 9);
 
         workoutService.finishSession(sessionId);
 

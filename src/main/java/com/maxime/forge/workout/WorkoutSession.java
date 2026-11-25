@@ -1,18 +1,49 @@
 package com.maxime.forge.workout;
 
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
+import jakarta.persistence.Table;
+import org.hibernate.annotations.ListIndexBase;
+
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+@Entity
+@Table(name = "workout_sessions")
 public class WorkoutSession {
 
-    private final UUID id;
-    private final LocalDate date;
-    private final SessionType type;
+    @Id
+    private UUID id;
+
+    @Column(name = "session_date")
+    private LocalDate date;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "session_type")
+    private SessionType type;
+
+    @Enumerated(EnumType.STRING)
     private SessionStatus status;
-    private final List<SetEntry> sets = new ArrayList<>();
+
+    @ElementCollection
+    @CollectionTable(name = "set_entries",
+            joinColumns = @JoinColumn(name = "session_id"))
+    @OrderColumn(name = "set_number")
+    @ListIndexBase(1)
+    private List<SetEntry> sets = new ArrayList<>();
+
+    protected WorkoutSession() {
+    }
 
     public WorkoutSession(LocalDate date, SessionType type) {
         this.id = UUID.randomUUID();

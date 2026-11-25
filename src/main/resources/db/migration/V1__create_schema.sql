@@ -1,7 +1,3 @@
-DROP TABLE IF EXISTS set_entries;
-DROP TABLE IF EXISTS workout_sessions;
-DROP TABLE IF EXISTS exercises;
-
 CREATE TABLE exercises (
     id uuid PRIMARY KEY,
     name text NOT NULL UNIQUE,

@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 @Service
 public class ExerciseService {
@@ -17,11 +18,19 @@ public class ExerciseService {
 
     public Exercise createExercise(String name, MuscleGroup muscleGroup) {
         Exercise exercise = new Exercise(name, muscleGroup);
-        exerciseRepository.save(exercise);
-        return exercise;
+        return exerciseRepository.save(exercise);
     }
 
     public List<Exercise> listExercises() {
-        return exerciseRepository.findAll();
+        return exerciseRepository.findAllByOrderByNameAsc();
     }
+
+    public Optional<Exercise> findByName(String name) {
+        return exerciseRepository.findByName(name);
+    }
+
+    public List<Exercise> searchExercises(String text) {
+        return exerciseRepository.findByNameContainingIgnoreCaseOrderByNameAsc(text);
+    }
+
 }

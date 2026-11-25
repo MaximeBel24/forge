@@ -1,12 +1,29 @@
 package com.maxime.forge.exercise;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
 import java.util.Objects;
 import java.util.UUID;
 
+@Entity
+@Table(name = "exercises")
 public class Exercise {
-    private final UUID id;
-    private final String name;
-    private final MuscleGroup muscleGroup;
+
+    @Id
+    private UUID id;
+
+    private String name;
+
+    @Enumerated(EnumType.STRING)
+    private MuscleGroup muscleGroup;
+
+    protected Exercise() {
+
+    }
 
     public Exercise(String name, MuscleGroup muscleGroup) {
         this(UUID.randomUUID(), name, muscleGroup);
