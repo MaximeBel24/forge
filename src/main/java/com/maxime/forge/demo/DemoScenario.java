@@ -30,6 +30,12 @@ public class DemoScenario implements CommandLineRunner {
         List<Exercise> exercises = exerciseService.listExercises();
         System.out.println("Exercices en base : " + exercises.stream().map(Exercise::getName).toList());
 
+        List<Exercise> exercisesToSearch = exerciseService.searchExercises("Développé");
+
+        for (Exercise exercise : exercisesToSearch) {
+            System.out.println("Recherche « développé » : [" + exercise.getName() + "]");
+        }
+
         Exercise bench = exerciseService.findByName("Développé couché").orElseThrow(() -> new IllegalStateException("Exercice introuvable en base : Développé couché"));
 
         UUID benchId = bench.getId();

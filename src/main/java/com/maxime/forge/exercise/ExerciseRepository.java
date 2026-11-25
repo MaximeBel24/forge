@@ -16,4 +16,7 @@ public interface ExerciseRepository extends Repository<Exercise, UUID> {
 
     List<Exercise> findAllByOrderByNameAsc();
 
+    List<Exercise> findByNameContainingIgnoreCaseOrderByNameAsc(String text);
+
+
 }

@@ -28,4 +28,9 @@ public class ExerciseService {
     public Optional<Exercise> findByName(String name) {
         return exerciseRepository.findByName(name);
     }
+
+    public List<Exercise> searchExercises(String text) {
+        return exerciseRepository.findByNameContainingIgnoreCaseOrderByNameAsc(text);
+    }
+
 }

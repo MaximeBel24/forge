@@ -113,4 +113,27 @@ public class ExerciseRepositoryTest {
 
         assertEquals(1, applied);
     }
+
+    @Test
+    void searchesByNameIgnoringCase() {
+        repository.save(new Exercise("Développé incliné", MuscleGroup.CHEST));
+        repository.save(new Exercise("Squat", MuscleGroup.LEGS));
+        repository.save(new Exercise("Développé couché", MuscleGroup.CHEST));
+
+        List<String> found = repository.findByNameContainingIgnoreCaseOrderByNameAsc("développé").stream()
+                .map(Exercise::getName)
+                .toList();
+
+        assertEquals(List.of("Développé couché", "Développé incliné"), found);
+        assertEquals(1, repository.findByNameContainingIgnoreCaseOrderByNameAsc("SQUAT").size());
+    }
+
+    @Test
+    void searchTreatsInputAsPlainText() {
+        repository.save(new Exercise("Squat", MuscleGroup.LEGS));
+
+        // Une tentative d'injection SQL, puis le joker de LIKE : tous deux cherchés comme du simple texte.
+        assertTrue(repository.findByNameContainingIgnoreCaseOrderByNameAsc("' OR '1'='1").isEmpty());
+        assertTrue(repository.findByNameContainingIgnoreCaseOrderByNameAsc("%").isEmpty());
+    }
 }
