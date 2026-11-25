@@ -23,8 +23,17 @@ public class InMemorySessionRepository implements SessionRepository {
         return Optional.ofNullable(sessions.get(sessionId));
     }
 
+    // Ce que fait la requête JPQL, mais en Java : les séries de toutes les séances, filtrées par exercice.
     @Override
-    public List<WorkoutSession> findAll() {
-        return new ArrayList<>(sessions.values());
+    public List<SetEntry> findSetsByExerciseId(UUID exerciseId) {
+        List<SetEntry> sets = new ArrayList<>();
+        for (WorkoutSession session : sessions.values()) {
+            for (SetEntry set : session.getSets()) {
+                if (set.exercise().getId().equals(exerciseId)) {
+                    sets.add(set);
+                }
+            }
+        }
+        return sets;
     }
 }

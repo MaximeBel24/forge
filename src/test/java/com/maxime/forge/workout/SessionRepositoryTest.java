@@ -111,4 +111,27 @@ class SessionRepositoryTest {
     void returnsEmptyForUnknownId() {
         assertTrue(sessionRepository.findById(UUID.randomUUID()).isEmpty());
     }
+
+    @Test
+    void findsSetsOfOneExerciseAcrossSessions() {
+        Exercise benchPress = exerciseRepository.save(new Exercise("Développé couché", MuscleGroup.CHEST));
+
+        WorkoutSession monday = new WorkoutSession(LocalDate.of(2026, 11, 23), SessionType.LEGS);
+        monday.addSet(new SetEntry(squat, 5, 100, 7));
+        monday.addSet(new SetEntry(benchPress, 8, 80, 7));
+        sessionRepository.save(monday);
+
+        WorkoutSession thursday = new WorkoutSession(LocalDate.of(2026, 11, 26), SessionType.LEGS);
+        thursday.addSet(new SetEntry(squat, 3, 110, 9));
+        sessionRepository.save(thursday);
+        flushAndClear();
+
+        List<Double> squatWeights = sessionRepository.findSetsByExerciseId(squat.getId()).stream()
+                .map(SetEntry::weightKg)
+                .sorted()
+                .toList();
+
+        assertEquals(List.of(100.0, 110.0), squatWeights);      // les deux séances, mais pas le développé couché
+        assertTrue(sessionRepository.findSetsByExerciseId(UUID.randomUUID()).isEmpty());
+    }
 }

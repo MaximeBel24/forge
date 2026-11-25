@@ -17,4 +17,8 @@ public class FakeRecordNotifier implements RecordNotifier {
     public List<Double> reportedOneRepMaxesCopy() {
         return List.copyOf(reportedOneRepMaxes);
     }
+
+    public void clear() {
+        reportedOneRepMaxes.clear();
+    }
 }

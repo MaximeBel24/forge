@@ -74,14 +74,10 @@ public class WorkoutService {
     private double findBestOneRepMax(UUID exerciseId) {
         double bestOneRepMax = 0;
 
-        for (WorkoutSession session : sessionRepository.findAll()) {
-            for (SetEntry set : session.getSets()) {
-                if (set.exercise().getId().equals(exerciseId)) {
-                    double setOneRepMax = set.estimatedOneRepMax();
-                    if (setOneRepMax > bestOneRepMax) {
-                        bestOneRepMax = setOneRepMax;
-                    }
-                }
+        for (SetEntry set : sessionRepository.findSetsByExerciseId(exerciseId)) {
+            double setOneRepMax = set.estimatedOneRepMax();
+            if (setOneRepMax > bestOneRepMax) {
+                bestOneRepMax = setOneRepMax;
             }
         }
 
