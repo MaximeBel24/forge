@@ -462,6 +462,61 @@ tr.highlight td { background: var(--accent-soft); }
 .versus .side .how { font-size: .88rem; color: var(--muted); margin: 0; }
 @media (max-width: 640px) { .versus { grid-template-columns: 1fr; } }
 
+/* Un trajet en plusieurs étapes (requête HTTP, appels successifs…) */
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: .5rem;
+  margin: 1.4rem 0;
+  padding: 1.2rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  counter-reset: flow;
+}
+.flow .stage {
+  flex: 1 1 100px;
+  min-width: 0;
+  position: relative;
+  padding: .75rem .8rem .7rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: .85rem;
+  line-height: 1.45;
+}
+.flow .stage::before {
+  counter-increment: flow;
+  content: counter(flow);
+  display: inline-grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  margin-right: .35rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: .72rem;
+  font-weight: 700;
+}
+.flow .stage strong { display: inline; font-size: .9rem; }
+.flow .stage span { display: block; margin-top: .3rem; color: var(--muted); }
+.flow .stage.yours { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.flow .arrow { align-self: center; color: var(--muted); font-weight: 700; }
+@media (max-width: 640px) { .flow .arrow { display: none; } }
+
+/* Les morceaux d'une requête ou d'une réponse HTTP brute */
+.http-part { border-radius: 4px; padding: 0 .2em; }
+.http-part.line { background: rgba(255, 123, 61, .22); color: #ffc29e; }
+.http-part.head { background: rgba(116, 169, 230, .2); color: #b9d6f5; }
+.http-part.body { background: rgba(92, 199, 119, .18); color: #b5e8c2; }
+.legend { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; font-size: .85rem; color: var(--muted); margin: -.4rem 0 1.2rem; }
+.legend i { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; margin-right: .35rem; vertical-align: -1px; }
+.legend i.line { background: #ff7b3d; }
+.legend i.head { background: #74a9e6; }
+.legend i.body { background: #5cc777; }
+
 /* ---------- Éléments des TP ---------- */
 
 .task {

@@ -11,29 +11,30 @@ Les décisions du projet et les supports de formation sont rangés séparément.
 ```
 docs/
 ├── README.md                                  ← ce fichier : la feuille de route
+├── assets/                                    ← le style commun des pages HTML (CSS et JS)
 ├── decisions/                                 ← les ADR : les choix techniques du projet
 └── formation/                                 ← les supports de formation, un dossier par module
-    └── module-01-objets-et-dependances/
+    └── module-05-api-rest/
         ├── README.md                          ← le sommaire du module : objectifs, étapes, bilan, lexique
-        ├── 01-modele/
-        │   ├── cours.md
-        │   └── tp.md
-        ├── 02-services/
-        │   ├── cours.md
-        │   └── tp.md
+        ├── 01-premiers-endpoints/
+        │   ├── cours.html
+        │   └── tp.html
+        ├── 02-…/
+        │   ├── cours.html
+        │   └── tp.html
         └── …
 ```
 
 | Fichier | Contenu | Quand l'ouvrir |
 |---|---|---|
 | `formation/module-XX/README.md` | Les objectifs du module, la liste des étapes avec leurs liens, le bilan et le lexique | Au début et à la fin d'un module |
-| `formation/module-XX/NN-étape/cours.md` | Les notions de l'étape : l'image d'abord (🍳), la technique ensuite (⚙️), avec des exemples qui portent volontairement sur d'autres sujets que Forge | Avant l'étape, puis comme référence |
-| `formation/module-XX/NN-étape/tp.md` | Les consignes de l'étape, les critères de validation et les commits attendus | Pendant que tu codes |
+| `formation/module-XX/NN-étape/cours.html` | Les notions de l'étape : l'image d'abord (🍳), la technique ensuite (⚙️), avec des exemples qui portent volontairement sur d'autres sujets que Forge | Avant l'étape, puis comme référence |
+| `formation/module-XX/NN-étape/tp.html` | Les consignes de l'étape, les critères de validation et les commits attendus | Pendant que tu codes |
 | [`decisions/`](decisions) | Les ADR : une page courte par choix technique (contexte, options, décision, conséquences). Elles décrivent le projet, pas la formation | Chaque fois qu'on choisit une techno ou une architecture |
 
-Le dossier d'une étape peut aussi accueillir ses fichiers annexes : un schéma, des exemples de requêtes, une capture.
+Jusqu'à l'étape 2 du module 4, les cours et les TP sont en Markdown (`cours.md`, `tp.md`). Depuis l'étape 3 du module 4, ce sont des pages HTML. Le dossier d'une étape peut aussi accueillir ses fichiers annexes : un schéma, des exemples de requêtes, une capture.
 
-**Astuce IntelliJ** : clic droit sur l'onglet du TP → **Split Right**. Tu as ainsi le TP à droite et ton code à gauche. Le bouton **Preview**, en haut à droite d'un fichier `.md`, affiche le rendu mis en forme.
+**Astuce IntelliJ** : clic droit sur une page HTML → **Open In** → **Browser** pour l'ouvrir dans ton navigateur, à côté de ton code. Pour un ancien support `.md`, le bouton **Preview**, en haut à droite du fichier, affiche le rendu mis en forme.
 
 ## Progression
 
@@ -44,7 +45,7 @@ Le dossier d'une étape peut aussi accueillir ses fichiers annexes : un schéma,
 | 2. PostgreSQL et JDBC : Docker Compose, bases du SQL, un repository JDBC | [Sommaire du module](formation/module-02-postgresql-et-jdbc/README.md) | ✅ Terminé (version raccourcie) |
 | 3. Spring Boot : le projet, le conteneur IoC, la configuration, la connexion à PostgreSQL | [Sommaire du module](formation/module-03-spring-boot/README.md) | ✅ Terminé |
 | 4. JPA, Hibernate, Spring Data et migrations Flyway : les entités, les transactions | [Sommaire du module](formation/module-04-jpa-et-flyway/README.md) | ✅ Terminé |
-| 5. L'API REST avec Spring MVC : controllers, DTO, validation, erreurs | | ⏳ |
+| 5. L'API REST avec Spring MVC : controllers, DTO, validation, erreurs | [Sommaire du module](formation/module-05-api-rest/README.md) | 🔄 Étape 1 en cours |
 | 6. L'API complète : règles métier, statistiques en SQL avancé, tests avec Testcontainers, sécurité | | ⏳ |
 | 7. Mise en production : image Docker, CI/CD GitHub Actions, AWS avec CloudFormation | | ⏳ |
 | 🏁 **Jalon 1 (`v0.1.0`) : l'API tourne sur AWS, je saisis mes séances pour de vrai** | | |

@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Premiers endpoints · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../README.md"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 5 › Étape 1 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#http">1. HTTP sous le capot</a></li>
+      <li><a href="#rest">2. REST : des ressources et des verbes</a></li>
+      <li><a href="#spring-mvc">3. Spring MVC : le trajet d'une requête</a></li>
+      <li><a href="#controller">4. Le controller</a></li>
+      <li><a href="#dto">5. Les DTO de réponse</a></li>
+      <li><a href="#open-in-view">6. <code>open-in-view</code> et le carton fermé</a></li>
+      <li><a href="#tests">7. Tester une API</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 5 · L'API REST avec Spring MVC · Étape 1</p>
+      <h1>HTTP et les premiers endpoints</h1>
+      <p class="lead">Ce qui circule vraiment sur le réseau, comment Spring MVC transforme une requête HTTP en appel de méthode, et pourquoi tes entités ne sortent jamais telles quelles de l'API.</p>
+      <div class="meta">
+        <span class="chip accent">Exemples : la bibliothèque (Book, Genre, Loan, Member)</span>
+        <span class="chip">Spring Boot 4.1.2</span>
+        <span class="chip">Tomcat embarqué</span>
+        <span class="chip">Jackson 3</span>
+      </div>
+    </section>
+
+    <p>Les requêtes, réponses et messages cités ont été obtenus sur Forge. Les exemples de code portent sur la <strong>bibliothèque</strong> : à toi de les transposer.</p>
+
+    <!-- ============================================================ -->
+    <section id="http">
+      <h2><span class="num">1</span> HTTP sous le capot</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>HTTP, c'est un <strong>courrier recommandé</strong>. Sur l'enveloppe, une ligne dit ce que tu veux et à quel service (« LIRE, service des exercices »). En dessous, des mentions pratiques (« je lis le français », « réponse en JSON, merci »). Puis, éventuellement, une lettre dans l'enveloppe. La réponse revient de la même façon : un tampon (« traité », « destinataire inconnu »), des mentions, et une lettre.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique</div>
+        <p>Une requête et une réponse HTTP sont <strong>du texte</strong>, envoyé à travers une connexion réseau. Chacune a trois parties : une <strong>première ligne</strong>, des <strong>en-têtes</strong>, une ligne vide, puis un <strong>corps</strong>, qui peut être vide.</p>
+      </div>
+
+      <p>Voici un vrai échange avec Forge, vu par <code>curl -v</code>. Les lignes <code>&gt;</code> partent vers le serveur, les lignes <code>&lt;</code> en reviennent :</p>
+
+      <figure class="code terminal">
+        <figcaption>curl -v http://localhost:8080/api/exercises</figcaption>
+<pre><code>&gt; <span class="http-part line">GET /api/exercises HTTP/1.1</span>
+&gt; <span class="http-part head">Host: localhost:8080</span>
+&gt; <span class="http-part head">User-Agent: curl/8.14.1</span>
+&gt; <span class="http-part head">Accept: */*</span>
+&gt;
+&lt; <span class="http-part line">HTTP/1.1 200</span>
+&lt; <span class="http-part head">Content-Type: application/json</span>
+&lt; <span class="http-part head">Content-Length: 180</span>
+&lt; <span class="http-part head">Date: Wed, 25 Nov 2026 15:33:41 GMT</span>
+&lt;
+<span class="http-part body">[{"id":"11111111-1111-1111-1111-111111111111","name":"Développé couché","muscleGroup":"CHEST"},</span>
+<span class="http-part body"> {"id":"22222222-2222-2222-2222-222222222222","name":"Squat","muscleGroup":"LEGS"}]</span></code></pre>
+      </figure>
+      <div class="legend"><span><i class="line"></i>première ligne</span><span><i class="head"></i>en-têtes</span><span><i class="body"></i>corps</span></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Morceau</th><th>Dans la requête</th><th>Dans la réponse</th></tr></thead>
+          <tbody>
+            <tr><td>Première ligne</td><td><code>GET</code> (le verbe), <code>/api/exercises</code> (le chemin), <code>HTTP/1.1</code></td><td><code>HTTP/1.1</code>, puis <code>200</code> : le <strong>code de statut</strong></td></tr>
+            <tr><td>En-têtes</td><td><code>Host</code> (le serveur visé), <code>Accept</code> (les formats acceptés : <code>*/*</code>, tous)</td><td><code>Content-Type</code> (le format du corps), <code>Content-Length</code> (sa taille en octets)</td></tr>
+            <tr><td>Corps</td><td>vide, pour un <code>GET</code></td><td>le JSON des exercices</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Tomcat n'envoie que le nombre (<code>200</code>), sans le texte qui l'accompagne d'habitude (<code>200 OK</code>) : HTTP/1.1 rend ce texte facultatif.</p>
+
+      <h3>Les verbes</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Verbe</th><th>Sens</th><th>Corps de requête</th><th>Dans Forge</th></tr></thead>
+          <tbody>
+            <tr><td><code>GET</code></td><td>lire, sans rien modifier</td><td>non</td><td>cette étape</td></tr>
+            <tr><td><code>POST</code></td><td>créer, ou déclencher une action</td><td>oui</td><td>étape 2</td></tr>
+            <tr><td><code>PUT</code> / <code>PATCH</code></td><td>remplacer / modifier en partie</td><td>oui</td><td>plus tard</td></tr>
+            <tr><td><code>DELETE</code></td><td>supprimer</td><td>non</td><td>plus tard</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Les codes de statut</h3>
+      <p>Le premier chiffre donne la famille : <strong>2</strong> ça a marché, <strong>4</strong> le client s'est trompé, <strong>5</strong> le serveur a planté. Tous ceux-ci ont été obtenus sur Forge :</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Code</th><th>Sens</th><th>Obtenu avec</th></tr></thead>
+          <tbody>
+            <tr><td class="good">200</td><td>OK : la réponse contient ce que tu as demandé</td><td><code>GET /api/exercises</code></td></tr>
+            <tr><td class="bad">400</td><td>Bad Request : la requête est mal formée</td><td><code>GET /api/exercises/abc</code> : <code>abc</code> n'est pas un UUID</td></tr>
+            <tr><td class="bad">404</td><td>Not Found : cette ressource n'existe pas</td><td><code>GET /api/exercises/0000…</code>, ou une faute dans l'URL (<code>/api/exercices</code>)</td></tr>
+            <tr><td class="bad">405</td><td>Method Not Allowed : ce verbe n'est pas accepté ici</td><td><code>DELETE /api/exercises</code>, avec l'en-tête <code>Allow: GET</code> en réponse</td></tr>
+            <tr><td class="bad">406</td><td>Not Acceptable : le serveur ne sait pas répondre dans le format demandé</td><td><code>Accept: application/xml</code></td></tr>
+            <tr><td class="bad">500</td><td>Internal Server Error : une exception dans le code du serveur</td><td>la section 6 de ce cours</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ curl sous Windows</div>
+        <p>Dans Git Bash, <code>curl</code> est le vrai curl. Dans Windows PowerShell, <code>curl</code> est un alias vers une autre commande (<code>Invoke-WebRequest</code>) : tape <code>curl.exe</code>.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="rest">
+      <h2><span class="num">2</span> REST : des ressources et des verbes</h2>
+
+      <p><strong>REST</strong> est un style d'API, pas une bibliothèque. Son idée : l'URL désigne <strong>une chose</strong> (une ressource), et le verbe dit <strong>ce qu'on en fait</strong>.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requête</th><th>Sens</th></tr></thead>
+          <tbody>
+            <tr><td><code>GET /api/books</code></td><td>tous les livres</td></tr>
+            <tr><td><code>GET /api/books?author=herbert</code></td><td>les livres filtrés : un filtre va dans les <strong>paramètres</strong>, après le <code>?</code></td></tr>
+            <tr><td><code>GET /api/books/7a1c…</code></td><td><strong>un</strong> livre : son identifiant va dans le <strong>chemin</strong></td></tr>
+            <tr><td><code>POST /api/books</code></td><td>créer un livre (étape 2)</td></tr>
+            <tr><td><code>DELETE /api/books/7a1c…</code></td><td>supprimer ce livre</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout rule">
+        <div class="callout-title">Les conventions</div>
+        <ul>
+          <li>Des <strong>noms au pluriel</strong> (<code>/books</code>), jamais de verbe dans l'URL (<code>/getBooks</code>) : le verbe HTTP est là pour ça.</li>
+          <li>Un préfixe commun, <code>/api</code>, pour distinguer l'API du reste.</li>
+          <li>Les noms d'URL en anglais, comme le code.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="spring-mvc">
+      <h2><span class="num">3</span> Spring MVC : le trajet d'une requête</h2>
+
+      <p>Une seule dépendance suffit : <code>spring-boot-starter-webmvc</code>. Elle apporte trois choses :</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Brique</th><th>Rôle</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Tomcat</strong>, embarqué</td><td>le serveur web : il écoute le port 8080, reçoit le texte HTTP et le découpe</td></tr>
+            <tr><td><strong>Spring MVC</strong></td><td>l'aiguillage : il trouve la méthode Java qui correspond au verbe et à l'URL</td></tr>
+            <tr><td><strong>Jackson</strong></td><td>la traduction : objet Java ↔ JSON</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="flow" aria-label="Le trajet d'une requête">
+        <div class="stage"><strong>Tomcat</strong><span>reçoit <code>GET /api/exercises/1111…</code> sur le port 8080</span></div>
+        <div class="arrow">→</div>
+        <div class="stage"><strong>DispatcherServlet</strong><span>l'aiguilleur : quelle méthode gère <code>GET /api/exercises/{id}</code> ?</span></div>
+        <div class="arrow">→</div>
+        <div class="stage yours"><strong>Ton controller</strong><span>reçoit l'UUID déjà converti, appelle le service, renvoie un DTO</span></div>
+        <div class="arrow">→</div>
+        <div class="stage"><strong>Jackson</strong><span>transforme le DTO en JSON</span></div>
+        <div class="arrow">→</div>
+        <div class="stage"><strong>Tomcat</strong><span>envoie la réponse : <code>200</code>, les en-têtes, le JSON</span></div>
+      </div>
+
+      <p>Tu n'écris que la case orange. Tout le reste, c'est le code que tu aurais écrit à la main avec le <code>HttpServer</code> du JDK (le parcours approfondi) : lire la première ligne, découper l'URL, convertir les paramètres, écrire le JSON, choisir le code de statut.</p>
+
+      <h3>Ce qui change au démarrage</h3>
+
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Log réel</figcaption>
+<pre><code>Tomcat started on port 8080 (http) with context path '/'
+Started ForgeApplication in 4.343 seconds</code></pre>
+      </figure>
+
+      <p><strong>L'application ne s'arrête plus</strong> : elle attend des requêtes. Pour l'arrêter, <code>Ctrl+C</code> dans le terminal. Si tu en lances une deuxième sans arrêter la première, le port est déjà pris :</p>
+
+      <figure class="code error">
+        <figcaption>Message réel</figcaption>
+<pre><code>APPLICATION FAILED TO START
+
+Description:
+
+Web server failed to start. Port 8080 was already in use.</code></pre>
+      </figure>
+
+      <h3 id="port">Choisir le port</h3>
+      <p>Par défaut, Tomcat écoute le port <strong>8080</strong>. Un seul programme à la fois peut écouter un port donné : si un autre outil l'utilise déjà, ou si tu veux le laisser libre, la propriété <code>server.port</code> change le port.</p>
+
+      <figure class="code">
+        <figcaption>YAML · application.yml</figcaption>
+<pre><code class="language-yaml">server:            # au même niveau que spring:
+  port: 8090</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Port</th><th>Qui l'utilise</th></tr></thead>
+          <tbody>
+            <tr><td><code>8080</code></td><td>le port par défaut de Tomcat, et de beaucoup d'autres outils Java</td></tr>
+            <tr><td><code>8081</code></td><td>Metro, le serveur de développement de React Native : <strong>à laisser libre</strong> pour le module 8</td></tr>
+            <tr class="highlight"><td><code>8090</code></td><td><strong>l'API de Forge</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Comme toute propriété (module 3), elle se surcharge sans toucher au fichier : <code>./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=9000</code>, ou la variable d'environnement <code>SERVER_PORT</code>. Les tests MockMvc, eux, n'ouvrent aucun port : ils ne sont pas concernés.</p>
+      <p>Les logs et les échanges cités dans ce cours ont été capturés avant ce choix, sur le port 8080.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="controller">
+      <h2><span class="num">4</span> Le controller</h2>
+
+      <figure class="code">
+        <figcaption>Java · BookController</figcaption>
+<pre><code class="language-java">@RestController                                   // ses méthodes répondent à des requêtes HTTP, en JSON
+@RequestMapping("/api/books")                     // le début commun de toutes ses URL
+public class BookController {
+
+    private final BookService bookService;
+
+    public BookController(BookService bookService) {                  // un bean comme un autre
+        this.bookService = Objects.requireNonNull(bookService, "bookService est obligatoire");
+    }
+
+    @GetMapping                                                       // GET /api/books
+    public List&lt;BookResponse&gt; listBooks(@RequestParam(required = false) String author) {
+        List&lt;Book&gt; books = (author == null)                          // ?author=… est facultatif
+                ? bookService.listBooks()
+                : bookService.findByAuthor(author);
+        return books.stream().map(BookResponse::from).toList();
+    }
+
+    @GetMapping("/{bookId}")                                          // GET /api/books/7a1c…
+    public ResponseEntity&lt;BookResponse&gt; getBook(@PathVariable UUID bookId) {
+        return bookService.findBook(bookId)                           // Optional&lt;Book&gt;
+                .map(BookResponse::from)                              // Optional&lt;BookResponse&gt;
+                .map(ResponseEntity::ok)                              // trouvé : 200 et le JSON
+                .orElse(ResponseEntity.notFound().build());           // absent : 404, sans corps
+    }
+}</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Annotation</th><th>Ce qu'elle fait</th></tr></thead>
+          <tbody>
+            <tr><td><code>@RestController</code></td><td>un bean dont les méthodes répondent à des requêtes. Ce qu'elles renvoient est écrit en JSON dans le corps de la réponse</td></tr>
+            <tr><td><code>@RequestMapping("/api/books")</code></td><td>le préfixe de toutes les URL de la classe</td></tr>
+            <tr><td><code>@GetMapping</code>, <code>@GetMapping("/{bookId}")</code></td><td>la méthode répond à un <code>GET</code> sur cette URL. Existent aussi <code>@PostMapping</code>, <code>@DeleteMapping</code>…</td></tr>
+            <tr><td><code>@PathVariable UUID bookId</code></td><td>lit <code>{bookId}</code> dans le chemin, et le <strong>convertit</strong> en <code>UUID</code></td></tr>
+            <tr><td><code>@RequestParam(required = false) String author</code></td><td>lit <code>?author=…</code>. Sans <code>required = false</code>, un appel sans ce paramètre répond <code>400</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3><code>ResponseEntity</code> : choisir le code de statut</h3>
+      <p>Quand une méthode renvoie directement un objet, Spring répond toujours <code>200</code>. <code>ResponseEntity</code> te laisse choisir le code, les en-têtes et le corps. Le trio <code>Optional</code> → <code>map</code> → <code>orElse</code> ci-dessus est la façon la plus courte de répondre <code>200</code> ou <code>404</code>. L'étape 3 centralisera la gestion des erreurs.</p>
+
+      <h3>La conversion est automatique… et vérifiée</h3>
+      <p>Spring convertit <code>{bookId}</code> en <code>UUID</code> avant d'appeler ta méthode. Si la conversion échoue, ta méthode n'est jamais appelée, et Spring répond lui-même :</p>
+
+      <figure class="code terminal" data-no-copy>
+        <figcaption>curl -i http://localhost:8080/api/exercises/abc</figcaption>
+<pre><code>HTTP/1.1 400
+Content-Type: application/json
+
+{"timestamp":"2026-11-25T15:33:41.517Z","status":400,"error":"Bad Request","path":"/api/exercises/abc"}</code></pre>
+      </figure>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="dto">
+      <h2><span class="num">5</span> Les DTO de réponse</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Un restaurant ne sert pas la cuisine en salle : il sert <strong>des assiettes dressées</strong>. Le chef peut réorganiser sa cuisine, changer de fournisseur ou de casseroles, l'assiette du client reste la même.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique</div>
+        <p>Un <strong>DTO</strong> (<em>Data Transfer Object</em>) est un objet fait pour voyager : le <strong>contrat</strong> de l'API. Le controller convertit l'entité en DTO, et seul le DTO devient du JSON.</p>
+      </div>
+
+      <figure class="code">
+        <figcaption>Java · BookResponse</figcaption>
+<pre><code class="language-java">public record BookResponse(UUID id, String title, Genre genre, LocalDate publicationDate) {
+
+    public static BookResponse from(Book book) {                       // la conversion, au même endroit que le contrat
+        return new BookResponse(book.getId(), book.getTitle(), book.getGenre(), book.getPublicationDate());
+    }
+}</code></pre>
+      </figure>
+
+      <h3>Pourquoi ne pas renvoyer l'entité ?</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Renvoyer l'entité</th><th>Renvoyer un DTO</th></tr></thead>
+          <tbody>
+            <tr><td>Le JSON suit les getters de l'entité : renommer un attribut <strong>casse l'application mobile</strong></td><td>le contrat ne change que si tu changes le DTO</td></tr>
+            <tr><td>Jackson parcourt les collections paresseuses <strong>pendant l'écriture du JSON</strong>, hors de toute transaction</td><td>le DTO ne contient que des valeurs déjà chargées</td></tr>
+            <tr><td>Tout ce qui a un getter sort, y compris ce qui devrait rester interne (un mot de passe, un jour)</td><td>tu choisis ce qui sort</td></tr>
+            <tr><td>Une valeur calculée (le volume d'une séance) n'apparaît que si elle a un getter</td><td>tu ajoutes les valeurs calculées utiles au client</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Ce que Jackson fait d'un <code>record</code></h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>En Java</th><th>En JSON</th></tr></thead>
+          <tbody>
+            <tr><td>les composants du <code>record</code></td><td>les clés, avec les mêmes noms : <code>"publicationDate"</code></td></tr>
+            <tr><td><code>UUID</code></td><td>un texte : <code>"11111111-1111-1111-1111-111111111111"</code></td></tr>
+            <tr><td>un enum</td><td>son nom : <code>"CHEST"</code></td></tr>
+            <tr><td><code>LocalDate</code></td><td>une date ISO : <code>"2026-11-25"</code></td></tr>
+            <tr><td><code>double</code></td><td>un nombre : <code>1420.0</code></td></tr>
+            <tr><td><code>List</code></td><td>un tableau : <code>[ … ]</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Arrondir pour l'affichage, pas pour le calcul</h3>
+      <p>Tu te souviens du record fantôme ? En Java, le 1RM de 95 kg × 3 vaut <code>104.50000000000001</code>. Sans précaution, c'est exactement ce que l'application mobile recevrait. Le DTO est le bon endroit pour arrondir : c'est de la <strong>présentation</strong>. Le domaine, lui, garde la valeur complète pour ses comparaisons.</p>
+
+      <figure class="code">
+        <figcaption>Java · arrondir au dixième</figcaption>
+<pre><code class="language-java">Math.round(value * 10) / 10.0      // 104.50000000000001 → 1045 → 104.5</code></pre>
+      </figure>
+
+      <h3>Un DTO qui contient une liste de DTO</h3>
+      <p>Quand l'entité contient une collection, le DTO ne la recopie pas telle quelle : il <strong>fabrique une nouvelle liste de DTO</strong>, élément par élément, puis la passe à son constructeur. Sinon, les valeurs du domaine (et les entités qu'elles contiennent) sortiraient dans le JSON.</p>
+      <p>Une difficulté de plus quand les éléments sont <strong>numérotés</strong> : un élément de la liste ne connaît pas sa position. C'est donc l'appelant qui la lui donne, en paramètre de <code>from</code>. Exemple avec l'agrégat de l'étape 2 du module 4, la commande et ses lignes :</p>
+
+      <figure class="code">
+        <figcaption>Java · OrderLineResponse</figcaption>
+<pre><code class="language-java">// La position arrive EN PARAMÈTRE : une OrderLine ne la connaît pas
+public record OrderLineResponse(int lineNumber, UUID productId, String productName, int quantity) {
+
+    public static OrderLineResponse from(int lineNumber, OrderLine line) {
+        return new OrderLineResponse(
+                lineNumber,                        // reçu de l'appelant
+                line.product().getId(),
+                line.product().getName(),
+                line.quantity()
+        );
+    }
+}</code></pre>
+      </figure>
+
+      <figure class="code">
+        <figcaption>Java · OrderResponse</figcaption>
+<pre><code class="language-java">// Sa liste contient des DTO de lignes, plus des OrderLine
+public record OrderResponse(UUID id, LocalDate date, OrderStatus status, List&lt;OrderLineResponse&gt; lines) {
+
+    public static OrderResponse from(Order order) {
+        List&lt;OrderLine&gt; lines = order.getLines();                    // 1. la liste du domaine
+        List&lt;OrderLineResponse&gt; lineResponses = new ArrayList&lt;&gt;();   // 2. une liste de DTO, vide au départ
+
+        for (int i = 0; i &lt; lines.size(); i++) {                     // 3. une boucle avec un indice : 0, 1, 2…
+            OrderLine line = lines.get(i);                           //    la ligne à cet indice
+            lineResponses.add(OrderLineResponse.from(i + 1, line));  //    sa position = indice + 1
+        }
+
+        return new OrderResponse(                                    // 4. on passe la NOUVELLE liste
+                order.getId(),
+                order.getDate(),
+                order.getStatus(),
+                lineResponses
+        );
+    }
+}</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tour de boucle</th><th><code>i</code></th><th><code>lines.get(i)</code></th><th>Ajouté à <code>lineResponses</code></th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>0</td><td>2 × Clavier</td><td><code>OrderLineResponse(1, …, "Clavier", 2)</code></td></tr>
+            <tr><td>2</td><td>1</td><td>1 × Souris</td><td><code>OrderLineResponse(2, …, "Souris", 1)</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p><strong>Pourquoi une boucle <code>for</code> avec un indice ?</strong> Ni <code>for (OrderLine line : lines)</code> ni <code>lines.stream().map(…)</code> ne donnent la position de l'élément. Une liste Java commence à 0, alors qu'un humain numérote à partir de 1 : la position vaut <code>i + 1</code>, exactement comme <code>@ListIndexBase(1)</code> au module 4.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="open-in-view">
+      <h2><span class="num">6</span> <code>open-in-view</code> et le carton fermé</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Au module 4, le livreur (la session Hibernate) partait à la fin de la transaction, et le carton des séries restait fermé. Spring Boot propose un arrangement : <strong>garder le livreur sur place pendant toute la requête HTTP</strong>, jusqu'à ce que la réponse soit écrite. Pratique… mais il fait des allers-retours au dépôt en plein service, sans que personne ne s'en rende compte.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique</div>
+        <p><code>spring.jpa.open-in-view</code> (<em>Open Session In View</em>) garde la session Hibernate ouverte jusqu'à la fin de la requête HTTP. Il est <strong>activé par défaut</strong>, et Spring Boot l'annonce au démarrage :</p>
+      </div>
+
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Avertissement réel (sans réglage explicite)</figcaption>
+<pre><code>spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering.
+Explicitly configure spring.jpa.open-in-view to disable this warning</code></pre>
+      </figure>
+
+      <p>Avec <code>open-in-view</code>, les cartons s'ouvrent n'importe où : dans le controller, pendant l'écriture du JSON… Chaque ouverture est une requête SQL <strong>hors de toute transaction</strong>, et un N+1 peut s'y cacher sans jamais provoquer d'erreur. <strong>Forge le désactive</strong> :</p>
+
+      <figure class="code">
+        <figcaption>YAML · application.yml</figcaption>
+<pre><code class="language-yaml">spring:
+  jpa:
+    open-in-view: false</code></pre>
+      </figure>
+
+      <h3>La conséquence : charger avant de sortir du service</h3>
+      <p>Désormais, ce que le controller reçoit est <strong>détaché</strong> : la transaction du service est terminée. Si le service lit la séance avec un simple <code>findById</code>, le controller ouvre le carton trop tard, et l'API répond <code>500</code> :</p>
+
+      <figure class="code error">
+        <figcaption>Log réel du serveur</figcaption>
+<pre><code>Servlet.service() for servlet [dispatcherServlet] … threw exception [Request processing failed:
+org.hibernate.LazyInitializationException: Cannot lazily initialize collection of role
+'com.maxime.forge.workout.WorkoutSession.sets' with key 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' (no session)]
+    at com.maxime.forge.workout.WorkoutSession.getSets(WorkoutSession.java:97)
+    at com.maxime.forge.workout.SessionResponse.from(SessionResponse.java:18)
+    at com.maxime.forge.workout.SessionController.getSession(SessionController.java:25)</code></pre>
+      </figure>
+
+      <p>Le client, lui, ne voit qu'une réponse générique, sans aucun détail sur l'erreur. C'est volontaire : un détail technique n'a rien à faire chez le client.</p>
+
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Réponse réelle</figcaption>
+<pre><code>HTTP/1.1 500
+{"timestamp":"2026-11-25T15:34:57.163Z","status":500,"error":"Internal Server Error","path":"/api/sessions/aaaaaaaa-…"}</code></pre>
+      </figure>
+
+      <h3>Les solutions</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Solution</th><th>Verdict</th></tr></thead>
+          <tbody>
+            <tr><td>Réactiver <code>open-in-view</code></td><td class="bad">l'erreur disparaît, le problème reste caché</td></tr>
+            <tr><td><code>FetchType.EAGER</code> sur la collection</td><td class="bad">charge les séries à chaque lecture d'une séance, même pour un calcul qui n'en a pas besoin</td></tr>
+            <tr><td>Construire le DTO dans le service, pendant la transaction</td><td>possible, mais le service connaît alors le contrat JSON</td></tr>
+            <tr class="highlight"><td><strong>Une requête dédiée, avec <code>JOIN FETCH</code></strong>, appelée par le service</td><td class="good">le service renvoie une séance complète, en une requête. Le controller convertit sans risque</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="code">
+        <figcaption>Java · LoanRepository et LoanService</figcaption>
+<pre><code class="language-java">// Le repository : un emprunt et ses livres, en une seule requête
+@Query("SELECT l FROM Loan l LEFT JOIN FETCH l.books WHERE l.id = :loanId")
+Optional&lt;Loan&gt; findWithBooksById(UUID loanId);
+
+// Le service : une lecture seule (module 4), qui renvoie un emprunt complet
+@Transactional(readOnly = true)
+public Optional&lt;Loan&gt; findLoan(UUID loanId) {
+    return loanRepository.findWithBooksById(loanId);
+}</code></pre>
+      </figure>
+
+      <div class="callout rule">
+        <div class="callout-title">À retenir</div>
+        <p>Le service décide <strong>ce qui est chargé</strong>, selon ce dont l'appelant a besoin. Le controller ne fait que <strong>convertir</strong> ce qu'il reçoit.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="tests">
+      <h2><span class="num">7</span> Tester une API</h2>
+
+      <p>Les tests sont écrits pour toi. Ils utilisent <strong>MockMvc</strong> : des requêtes HTTP <strong>simulées</strong>, qui traversent tout Spring MVC (aiguillage, conversion, JSON), sans vrai réseau ni port 8080.</p>
+
+      <figure class="code">
+        <figcaption>Java · un test de controller</figcaption>
+<pre><code class="language-java">@SpringBootTest
+@AutoConfigureMockMvc                            // org.springframework.boot.webmvc.test.autoconfigure
+@ActiveProfiles("test")
+class BookControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void returns404ForUnknownBook() throws Exception {
+        mockMvc.perform(get("/api/books/{id}", UUID.randomUUID()))      // la requête simulée
+                .andExpect(status().isNotFound());                     // le code attendu
+    }
+
+    @Test
+    void listsBooks() throws Exception {
+        mockMvc.perform(get("/api/books"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Dune"));      // une valeur du JSON
+    }
+}</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Expression <code>jsonPath</code></th><th>Désigne</th></tr></thead>
+          <tbody>
+            <tr><td><code>$</code></td><td>tout le JSON</td></tr>
+            <tr><td><code>$.title</code></td><td>la clé <code>title</code> de l'objet</td></tr>
+            <tr><td><code>$[0].title</code></td><td>la clé <code>title</code> du premier élément du tableau</td></tr>
+            <tr><td><code>$.books[1].title</code></td><td>le titre du deuxième livre de la liste <code>books</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Avec Spring Boot 4, ces outils de test viennent d'une dépendance dédiée, <code>spring-boot-starter-webmvc-test</code>. Comme au module 4, les tests du controller de séances ne sont <strong>pas</strong> <code>@Transactional</code> : une transaction de test garderait la session ouverte, et cacherait exactement l'erreur de la section 6.</p>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="../README.md">← Sommaire du module</a>
+      <a class="btn primary" href="tp.html">Le TP de cette étape →</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>
