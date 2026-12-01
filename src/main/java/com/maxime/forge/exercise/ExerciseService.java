@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class ExerciseService {
@@ -24,6 +25,8 @@ public class ExerciseService {
     public List<Exercise> listExercises() {
         return exerciseRepository.findAllByOrderByNameAsc();
     }
+
+    public Optional<Exercise> findExercise(UUID exerciseId) { return exerciseRepository.findById(exerciseId); }
 
     public Optional<Exercise> findByName(String name) {
         return exerciseRepository.findByName(name);

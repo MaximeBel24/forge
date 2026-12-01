@@ -1,0 +1,79 @@
+package com.maxime.forge.exercise;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.UUID;
+
+import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// Des requêtes HTTP simulées (MockMvc) sur l'application complète, avec la vraie base de test.
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class ExerciseControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcClient jdbcClient;
+
+    @Autowired
+    private ExerciseService exerciseService;
+
+    private UUID squatId;
+
+    @BeforeEach
+    void cleanDatabase() {
+        String database = jdbcClient.sql("SELECT current_database()").query(String.class).single();
+        assertEquals("forge_test", database);
+
+        jdbcClient.sql("TRUNCATE set_entries, workout_sessions, exercises").update();
+
+        squatId = exerciseService.createExercise("Squat", MuscleGroup.LEGS).getId();
+        exerciseService.createExercise("Développé couché", MuscleGroup.CHEST);
+    }
+
+    @Test
+    void listsExercisesSortedByName() throws Exception {
+        mockMvc.perform(get("/api/exercises"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].name").value("Développé couché"))
+                .andExpect(jsonPath("$[1].name").value("Squat"))
+                .andExpect(jsonPath("$[1].muscleGroup").value("LEGS"));
+    }
+
+    @Test
+    void searchesExercisesByName() throws Exception {
+        mockMvc.perform(get("/api/exercises").param("search", "squ"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].name").value("Squat"));
+    }
+
+    @Test
+    void returnsOneExercise() throws Exception {
+        mockMvc.perform(get("/api/exercises/{id}", squatId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(squatId.toString()))
+                .andExpect(jsonPath("$.name").value("Squat"));
+    }
+
+    @Test
+    void returns404ForUnknownExercise() throws Exception {
+        mockMvc.perform(get("/api/exercises/{id}", UUID.randomUUID()))
+                .andExpect(status().isNotFound());
+    }
+}
