@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -12,8 +13,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -43,6 +47,10 @@ class ExerciseControllerTest {
 
         squatId = exerciseService.createExercise("Squat", MuscleGroup.LEGS).getId();
         exerciseService.createExercise("Développé couché", MuscleGroup.CHEST);
+    }
+
+    private int exercisesInDatabase() {
+        return jdbcClient.sql("SELECT count(*) FROM exercises").query(Integer.class).single();
     }
 
     @Test
@@ -75,5 +83,44 @@ class ExerciseControllerTest {
     void returns404ForUnknownExercise() throws Exception {
         mockMvc.perform(get("/api/exercises/{id}", UUID.randomUUID()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void createsExercise() throws Exception {
+        mockMvc.perform(post("/api/exercises")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name": "Traction", "muscleGroup": "BACK"}
+                                """))
+                .andExpect(status().isCreated())                                    // 201
+                .andExpect(header().string("Location", startsWith("/api/exercises/")))
+                .andExpect(jsonPath("$.name").value("Traction"))
+                .andExpect(jsonPath("$.muscleGroup").value("BACK"));
+
+        assertEquals(3, exercisesInDatabase());
+    }
+
+    @Test
+    void refusesBlankName() throws Exception {
+        mockMvc.perform(post("/api/exercises")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name": "   ", "muscleGroup": "BACK"}
+                                """))
+                .andExpect(status().isBadRequest());                                // 400, avant même le service
+
+        assertEquals(2, exercisesInDatabase());
+    }
+
+    @Test
+    void refusesMissingMuscleGroup() throws Exception {
+        mockMvc.perform(post("/api/exercises")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name": "Traction"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(2, exercisesInDatabase());
     }
 }
