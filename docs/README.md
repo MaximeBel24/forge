@@ -48,7 +48,7 @@ Jusqu'à l'étape 2 du module 4, les cours et les TP sont en Markdown (`cours.md
 | 2. PostgreSQL et JDBC : Docker Compose, bases du SQL, un repository JDBC | [Sommaire du module](formation/module-02-postgresql-et-jdbc/README.md) | ✅ Terminé (version raccourcie) |
 | 3. Spring Boot : le projet, le conteneur IoC, la configuration, la connexion à PostgreSQL | [Sommaire du module](formation/module-03-spring-boot/README.md) | ✅ Terminé |
 | 4. JPA, Hibernate, Spring Data et migrations Flyway : les entités, les transactions | [Sommaire du module](formation/module-04-jpa-et-flyway/README.md) | ✅ Terminé |
-| 5. L'API REST avec Spring MVC : controllers, DTO, validation, erreurs | [Sommaire du module](formation/module-05-api-rest/README.md) | 🔄 Étapes 1 et 2 ✅, étape 3 en cours |
+| 5. L'API REST avec Spring MVC : controllers, DTO, validation, erreurs | [Sommaire du module](formation/module-05-api-rest/README.md) | ✅ Terminé |
 | 6. L'API complète : règles métier, statistiques en SQL avancé, tests avec Testcontainers, sécurité | | ⏳ |
 | 7. Mise en production : image Docker, CI/CD GitHub Actions, AWS avec CloudFormation | | ⏳ |
 | 🏁 **Jalon 1 (`v0.1.0`) : l'API tourne sur AWS, je saisis mes séances pour de vrai** | | |

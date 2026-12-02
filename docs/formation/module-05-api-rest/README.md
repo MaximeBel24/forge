@@ -1,7 +1,7 @@
 # Module 5 : l'API REST avec Spring MVC
 
 > **Objectif** : ouvrir Forge au monde extérieur. Une API REST en JSON, que tu peux appeler avec `curl` aujourd'hui, et que l'application mobile appellera demain. Tu sauras ce qui circule vraiment sur le réseau, et ce que Spring MVC fait à ta place entre la requête HTTP et ton service.
-> **État** : 🔄 étape 3 en cours
+> **État** : ✅ terminé
 
 ## Objectifs pédagogiques
 
@@ -19,11 +19,25 @@
 |---|---|---|---|
 | 1. HTTP et les premiers endpoints : Spring MVC, les controllers en lecture, les DTO de réponse | [Cours](01-premiers-endpoints/cours.html) | [TP](01-premiers-endpoints/tp.html) | ✅ |
 | 2. Écrire par l'API : `POST`, les DTO de requête, la validation | [Cours](02-ecrire-par-l-api/cours.html) | [TP](02-ecrire-par-l-api/tp.html) | ✅ |
-| 3. Les erreurs : les codes HTTP, `ProblemDetail` et `@RestControllerAdvice` | [Cours](03-gestion-des-erreurs/cours.html) | [TP](03-gestion-des-erreurs/tp.html) | 🔄 |
+| 3. Les erreurs : les codes HTTP, `ProblemDetail` et `@RestControllerAdvice` | [Cours](03-gestion-des-erreurs/cours.html) | [TP](03-gestion-des-erreurs/tp.html) | ✅ |
 
 Tout le travail se fait sur la branche `module-05-api-rest`, et le module se termine par une pull request. Le choix de l'API REST est expliqué dans l'[ADR 0003](../../decisions/0003-api-rest-avec-spring-mvc.md).
 
 Les supports de ce module sont des pages HTML : ouvre-les dans ton navigateur (dans IntelliJ, clic droit sur le fichier → **Open In** → **Browser**).
+
+## Bilan
+
+**Ce que tu as construit :**
+- [x] une API REST de 7 endpoints : lister, chercher, lire et créer des exercices ; lire et démarrer une séance, y noter des séries, la terminer
+- [x] des DTO de réponse et de requête, séparés des entités : aucune entité ne sort de l'API
+- [x] le chargement complet d'une séance par le service (`JOIN FETCH`), avec `open-in-view` désactivé
+- [x] la validation des requêtes (`@Valid`), en plus des règles du domaine
+- [x] le bon code HTTP pour chaque cas : `200`, `201` et `Location`, `400`, `404`, `409`, `500`
+- [x] un guichet central des erreurs, au format `ProblemDetail`, qui désigne les champs fautifs et ne laisse fuir aucun détail technique
+
+**Le code à la fin du module** : 66 tests. Forge se pilote entièrement par HTTP, sur le port 8090 : une séance de salle se démarre, se complète et se termine avec `curl`, sans le scénario de démo.
+
+**Et pour le module 6** : l'API complète. Des règles métier plus riches, des statistiques de progression en SQL avancé, des tests contre un PostgreSQL jetable avec Testcontainers, et la sécurité, avant la mise en ligne du module 7.
 
 ## Lexique
 
