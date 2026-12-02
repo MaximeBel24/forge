@@ -24,11 +24,8 @@ public class SessionController {
     }
 
     @GetMapping("/{sessionId}")
-    public ResponseEntity<SessionResponse> getSession(@PathVariable UUID sessionId) {
-        return workoutService.findSession(sessionId)
-                .map(SessionResponse::from)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    public SessionResponse getSession(@PathVariable UUID sessionId) {
+        return SessionResponse.from(workoutService.getSession(sessionId));
     }
 
     @PostMapping

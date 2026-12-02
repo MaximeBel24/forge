@@ -1,5 +1,6 @@
 package com.maxime.forge.exercise;
 
+import com.maxime.forge.common.NotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -19,6 +20,9 @@ public class ExerciseService {
 
     public Exercise createExercise(String name, MuscleGroup muscleGroup) {
         Exercise exercise = new Exercise(name, muscleGroup);
+        if (exerciseRepository.findByName(name).isPresent()) {
+            throw new IllegalStateException("Un exercice nommé « " + name + " » existe déjà");
+        }
         return exerciseRepository.save(exercise);
     }
 
@@ -26,7 +30,10 @@ public class ExerciseService {
         return exerciseRepository.findAllByOrderByNameAsc();
     }
 
-    public Optional<Exercise> findExercise(UUID exerciseId) { return exerciseRepository.findById(exerciseId); }
+    public Exercise getExercise(UUID exerciseId) {
+        return exerciseRepository.findById(exerciseId)
+                .orElseThrow(() -> new NotFoundException("Exercice introuvable : " + exerciseId));
+    }
 
     public Optional<Exercise> findByName(String name) {
         return exerciseRepository.findByName(name);

@@ -1,5 +1,6 @@
 package com.maxime.forge.exercise;
 
+import com.maxime.forge.common.NotFoundException;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,11 +35,8 @@ public class ExerciseController {
     }
 
     @GetMapping("/{exerciseId}")
-    public ResponseEntity<ExerciseResponse> getExercise(@PathVariable UUID exerciseId) {
-        return exerciseService.findExercise(exerciseId)
-                .map(ExerciseResponse::from)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    public ExerciseResponse getExercise(@PathVariable UUID exerciseId) {
+        return ExerciseResponse.from(exerciseService.getExercise(exerciseId));
     }
 
     @PostMapping

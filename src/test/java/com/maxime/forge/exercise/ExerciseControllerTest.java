@@ -17,6 +17,7 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -82,7 +83,10 @@ class ExerciseControllerTest {
     @Test
     void returns404ForUnknownExercise() throws Exception {
         mockMvc.perform(get("/api/exercises/{id}", UUID.randomUUID()))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))  // le format ProblemDetail
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.detail", startsWith("Exercice introuvable")));
     }
 
     @Test
@@ -107,7 +111,8 @@ class ExerciseControllerTest {
                         .content("""
                                 {"name": "   ", "muscleGroup": "BACK"}
                                 """))
-                .andExpect(status().isBadRequest());                                // 400, avant même le service
+                .andExpect(status().isBadRequest())                                 // 400, avant même le service
+                .andExpect(jsonPath("$.errors.name").exists());                     // le champ fautif est désigné
 
         assertEquals(2, exercisesInDatabase());
     }
@@ -119,8 +124,31 @@ class ExerciseControllerTest {
                         .content("""
                                 {"name": "Traction"}
                                 """))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.muscleGroup").exists());
 
         assertEquals(2, exercisesInDatabase());
+    }
+
+    @Test
+    void refusesDuplicateName() throws Exception {
+        mockMvc.perform(post("/api/exercises")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name": "Squat", "muscleGroup": "LEGS"}
+                                """))
+                .andExpect(status().isConflict())                                   // 409
+                .andExpect(jsonPath("$.detail").value("Un exercice nommé « Squat » existe déjà"));
+
+        assertEquals(2, exercisesInDatabase());
+    }
+
+    @Test
+    void rejectsMalformedJson() throws Exception {
+        mockMvc.perform(post("/api/exercises")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Gainage\", "))                       // un JSON coupé
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
 }

@@ -1,5 +1,6 @@
 package com.maxime.forge.workout;
 
+import com.maxime.forge.common.NotFoundException;
 import com.maxime.forge.exercise.Exercise;
 import com.maxime.forge.exercise.ExerciseRepository;
 import com.maxime.forge.notification.RecordNotifier;
@@ -8,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -38,10 +38,10 @@ public class WorkoutService {
 
     public WorkoutSession logSet(UUID sessionId, UUID exerciseId, int reps, double weightKg, double rpe) {
 
-        WorkoutSession session = findSessionOrThrow(sessionId);
+        WorkoutSession session = getSession(sessionId);
 
         Exercise exercise = exerciseRepository.findById(exerciseId)
-                .orElseThrow(() -> new IllegalArgumentException("Exercice introuvable : " + exerciseId));
+                .orElseThrow(() -> new NotFoundException("Exercice introuvable : " + exerciseId));
 
         SetEntry set = new SetEntry(exercise, reps, weightKg, rpe);
 
@@ -62,7 +62,7 @@ public class WorkoutService {
 
     public WorkoutSession finishSession(UUID sessionId) {
 
-        WorkoutSession session = findSessionOrThrow(sessionId);
+        WorkoutSession session = getSession(sessionId);
 
         session.finish();
 
@@ -70,13 +70,9 @@ public class WorkoutService {
     }
 
     @Transactional(readOnly = true)
-    public Optional<WorkoutSession> findSession(UUID sessionId) {
-        return sessionRepository.findWithSetsById(sessionId);
-    }
-
-    private WorkoutSession findSessionOrThrow(UUID sessionId) {
+    public WorkoutSession getSession(UUID sessionId) {
         return sessionRepository.findWithSetsById(sessionId)
-                .orElseThrow(() -> new IllegalArgumentException("Séance introuvable : " + sessionId));
+                .orElseThrow(() -> new NotFoundException("Séance introuvable : " + sessionId));
     }
 
     private double findBestOneRepMax(UUID exerciseId) {

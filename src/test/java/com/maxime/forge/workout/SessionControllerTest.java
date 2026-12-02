@@ -20,6 +20,7 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -89,7 +90,9 @@ class SessionControllerTest {
     @Test
     void returns404ForUnknownSession() throws Exception {
         mockMvc.perform(get("/api/sessions/{id}", UUID.randomUUID()))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail", startsWith("Séance introuvable")));
     }
 
     @Test
@@ -114,7 +117,8 @@ class SessionControllerTest {
                         .content("""
                                 {"date": "2026-12-02"}
                                 """))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.type").exists());
     }
 
     @Test
@@ -136,23 +140,39 @@ class SessionControllerTest {
     void refusesInvalidSets() throws Exception {
         UUID sessionId = startPushSession();
 
-        // Zéro répétition, un RPE de 11, puis une charge absente : trois 400, et rien en base.
+        // Zéro répétition, un RPE de 11, puis une charge absente : trois 400, chacun désigne son champ.
         mockMvc.perform(post("/api/sessions/{id}/sets", sessionId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(setJson("0", "95", "9")))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.reps").exists());
         mockMvc.perform(post("/api/sessions/{id}/sets", sessionId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(setJson("3", "95", "11")))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.rpe").exists());
         mockMvc.perform(post("/api/sessions/{id}/sets", sessionId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"exerciseId": "%s", "reps": 3, "rpe": 9}
                                 """.formatted(benchPressId)))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.weightKg").exists());
 
         assertEquals(0, setsInDatabase());
+    }
+
+    @Test
+    void refusesSetForUnknownExercise() throws Exception {
+        UUID sessionId = startPushSession();
+
+        mockMvc.perform(post("/api/sessions/{id}/sets", sessionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"exerciseId": "%s", "reps": 3, "weightKg": 95, "rpe": 9}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail", startsWith("Exercice introuvable")));
     }
 
     @Test
@@ -164,5 +184,27 @@ class SessionControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("FINISHED"))
                 .andExpect(jsonPath("$.sets", hasSize(1)));                          // les séries sont chargées
+    }
+
+    @Test
+    void refusesSetOnFinishedSession() throws Exception {
+        UUID sessionId = startPushSession();
+        workoutService.finishSession(sessionId);
+
+        mockMvc.perform(post("/api/sessions/{id}/sets", sessionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(setJson("3", "95", "9")))
+                .andExpect(status().isConflict())                                    // 409 : une règle métier
+                .andExpect(jsonPath("$.detail").value("La séance est terminée, impossible d'ajouter une série"));
+    }
+
+    @Test
+    void refusesFinishingTwice() throws Exception {
+        UUID sessionId = startPushSession();
+        workoutService.finishSession(sessionId);
+
+        mockMvc.perform(post("/api/sessions/{id}/finish", sessionId))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("La séance est déjà terminée."));
     }
 }
