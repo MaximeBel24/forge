@@ -13,7 +13,7 @@
 <body>
 
 <header class="topbar">
-  <a class="brand" href="../../../README.md"><span>▲</span> Forge · Formation</a>
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
   <nav class="crumbs">Module 5 › Étape 1 › <strong>TP</strong></nav>
   <div class="actions">
     <a class="btn" href="cours.html">← Le cours</a>
@@ -45,7 +45,7 @@
       <h1>HTTP et les premiers endpoints</h1>
       <p class="lead">Ouvrir Forge en lecture : la liste des exercices, la recherche, un exercice, et une séance avec ses séries. À la fin, tu interroges ton application avec <code>curl</code>, comme le fera l'application mobile.</p>
       <div class="meta">
-        <span class="chip accent">🔄 En cours</span>
+        <span class="chip accent">✅ Terminé</span>
         <span class="chip">Branche module-05-api-rest</span>
         <span class="chip">Cible : 50 tests</span>
       </div>
@@ -53,7 +53,7 @@
 
     <div class="callout tech">
       <div class="callout-title">Avant de commencer</div>
-      <p>La base doit tourner (<code>docker compose up -d</code>). Le choix de l'API REST est expliqué dans l'<a href="../../../decisions/0003-api-rest-avec-spring-mvc.md">ADR 0003</a>, déjà rédigé.</p>
+      <p>La base doit tourner (<code>docker compose up -d</code>). Le choix de l'API REST est expliqué dans l'<a href="../../../assets/md.html?f=decisions/0003-api-rest-avec-spring-mvc.md">ADR 0003</a>, déjà rédigé.</p>
     </div>
 
     <div class="callout ok">
@@ -292,8 +292,8 @@ curl -i -H "Accept: application/xml" http://localhost:8090/api/exercises</code><
         <li><input type="checkbox" id="c5" checked><label for="c5">La séance est chargée avec ses séries par le service, en une requête</label></li>
         <li><input type="checkbox" id="c6" checked><label for="c6"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 50</code></strong>, <code>BUILD SUCCESS</code></label></li>
         <li><input type="checkbox" id="c7" checked><label for="c7">Les requêtes <code>curl</code> de la section 5 renvoient le JSON attendu</label></li>
-        <li><input type="checkbox" id="c8"><label for="c8">Les 2 expériences du « casse-le exprès » sont faites, et le code est remis en ordre</label></li>
-        <li><input type="checkbox" id="c9"><label for="c9">Les commits sont au format conventionnel, et poussés</label></li>
+        <li><input type="checkbox" id="c8" checked><label for="c8">Les 2 expériences du « casse-le exprès » sont faites, et le code est remis en ordre</label></li>
+        <li><input type="checkbox" id="c9" checked><label for="c9">Les commits sont au format conventionnel, et poussés</label></li>
       </ul>
     </section>
 
@@ -307,7 +307,7 @@ curl -i -H "Accept: application/xml" http://localhost:8090/api/exercises</code><
 
     <nav class="page-nav">
       <a class="btn" href="cours.html">← Le cours de cette étape</a>
-      <a class="btn" href="../README.md">Sommaire du module</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-05-api-rest/README.md">Sommaire du module</a>
     </nav>
 
   </main>

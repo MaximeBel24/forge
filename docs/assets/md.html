@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Liseuse · Forge</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="forge-docs.css">
+</head>
+<body>
+
+<!--
+  La liseuse des anciens supports en Markdown : elle lit le fichier indiqué dans l'adresse
+  (md.html?f=formation/…/cours.md), le met en forme, et réécrit ses liens vers d'autres .md
+  pour qu'ils s'ouvrent aussi ici. Elle a besoin d'un serveur web (IntelliJ → Open In → Browser) :
+  un navigateur refuse de lire un fichier local depuis une page ouverte par double-clic.
+-->
+
+<header class="topbar">
+  <a class="brand" href="../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs" id="crumbs">Support en Markdown</nav>
+  <div class="actions">
+    <a class="btn" id="raw-link" href="#">Fichier brut</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol id="toc"></ol>
+  </aside>
+
+  <main class="content">
+    <article class="md-content" id="content">
+      <p>Chargement…</p>
+    </article>
+    <nav class="page-nav">
+      <a class="btn" href="../index.html">← Le sommaire de la formation</a>
+    </nav>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var file = new URLSearchParams(location.search).get("f") || "";
+  var content = document.getElementById("content");
+  var toc = document.getElementById("toc");
+
+  // Seulement un fichier .md du dossier docs, jamais une adresse externe.
+  if (!/^[\w\-./]+\.md$/.test(file) || file.indexOf("..") >= 0) {
+    content.innerHTML = "<p>Aucun fichier Markdown valide n'est indiqué.</p>";
+    return;
+  }
+
+  var rawUrl = "../" + file;
+  document.getElementById("raw-link").href = rawUrl;
+  document.getElementById("crumbs").textContent = file.replace(/^formation\//, "").replace(/\//g, " › ");
+
+  // Un lien relatif vers un autre .md, résolu depuis le dossier du fichier affiché.
+  function viewerHref(href) {
+    var resolved = new URL(href, "http://docs/" + file);
+    var path = resolved.pathname.slice(1);
+    return /\.md$/.test(path) ? "md.html?f=" + path + resolved.hash : "../" + path + resolved.hash;
+  }
+
+  function slug(text) {
+    return text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  }
+
+  function loadScript(src) {
+    var script = document.createElement("script");
+    script.src = src;
+    document.body.appendChild(script);
+  }
+
+  fetch(rawUrl)
+    .then(function (response) {
+      if (!response.ok) { throw new Error("HTTP " + response.status); }
+      return response.text();
+    })
+    .then(function (markdown) {
+      content.innerHTML = marked.parse(markdown);
+
+      var title = content.querySelector("h1");
+      if (title) { document.title = title.textContent + " · Forge"; }
+
+      // Les titres de niveau 2 deviennent le sommaire de gauche.
+      content.querySelectorAll("h2").forEach(function (h2) {
+        h2.id = slug(h2.textContent);
+        var li = document.createElement("li");
+        var a = document.createElement("a");
+        a.href = "#" + h2.id;
+        a.textContent = h2.textContent;
+        li.appendChild(a);
+        toc.appendChild(li);
+      });
+      if (!toc.children.length) { document.querySelector(".toc").style.display = "none"; }
+
+      // Les liens relatifs restent dans la liseuse, les liens externes s'ouvrent normalement.
+      content.querySelectorAll("a[href]").forEach(function (a) {
+        var href = a.getAttribute("href");
+        if (!/^([a-z]+:|#)/i.test(href)) { a.href = viewerHref(href); }
+      });
+
+      // Les tableaux et les blocs de code prennent le style des pages HTML.
+      content.querySelectorAll("table").forEach(function (table) {
+        var wrap = document.createElement("div");
+        wrap.className = "table-wrap";
+        table.parentNode.insertBefore(wrap, table);
+        wrap.appendChild(table);
+      });
+      content.querySelectorAll("pre").forEach(function (pre) {
+        var code = pre.querySelector("code");
+        var language = code && (code.className.match(/language-(\w+)/) || [])[1];
+        var figure = document.createElement("figure");
+        figure.className = "code";
+        var caption = document.createElement("figcaption");
+        caption.textContent = language || "texte";
+        pre.parentNode.insertBefore(figure, pre);
+        figure.appendChild(caption);
+        figure.appendChild(pre);
+      });
+
+      // Coloration, boutons « Copier », sommaire actif : les comportements communs.
+      loadScript("forge-docs.js");
+    })
+    .catch(function () {
+      content.innerHTML =
+        "<div class='callout warn'><div class='callout-title'>⚠️ Impossible de lire le fichier</div>" +
+        "<p>Le navigateur refuse de lire un fichier local depuis une page ouverte par double-clic. " +
+        "Ouvre le sommaire depuis IntelliJ (clic droit sur <code>docs/index.html</code> → <strong>Open In</strong> → <strong>Browser</strong>), " +
+        "ou lis directement le <a href='" + rawUrl + "'>fichier brut</a>.</p></div>";
+      document.querySelector(".toc").style.display = "none";
+      loadScript("forge-docs.js");
+    });
+})();
+</script>
+</body>
+</html>

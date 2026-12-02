@@ -1,7 +1,7 @@
 # Module 5 : l'API REST avec Spring MVC
 
 > **Objectif** : ouvrir Forge au monde extérieur. Une API REST en JSON, que tu peux appeler avec `curl` aujourd'hui, et que l'application mobile appellera demain. Tu sauras ce qui circule vraiment sur le réseau, et ce que Spring MVC fait à ta place entre la requête HTTP et ton service.
-> **État** : 🔄 étape 1 en cours
+> **État** : 🔄 étape 2 en cours
 
 ## Objectifs pédagogiques
 
@@ -17,8 +17,8 @@
 
 | Étape | Cours | TP | État |
 |---|---|---|---|
-| 1. HTTP et les premiers endpoints : Spring MVC, les controllers en lecture, les DTO de réponse | [Cours](01-premiers-endpoints/cours.html) | [TP](01-premiers-endpoints/tp.html) | 🔄 |
-| 2. Écrire par l'API : `POST`, les DTO de requête, la validation | | | ⏳ |
+| 1. HTTP et les premiers endpoints : Spring MVC, les controllers en lecture, les DTO de réponse | [Cours](01-premiers-endpoints/cours.html) | [TP](01-premiers-endpoints/tp.html) | ✅ |
+| 2. Écrire par l'API : `POST`, les DTO de requête, la validation | [Cours](02-ecrire-par-l-api/cours.html) | [TP](02-ecrire-par-l-api/tp.html) | 🔄 |
 | 3. Les erreurs : les codes HTTP, `ProblemDetail` et `@RestControllerAdvice` | | | ⏳ |
 
 Tout le travail se fait sur la branche `module-05-api-rest`, et le module se termine par une pull request. Le choix de l'API REST est expliqué dans l'[ADR 0003](../../decisions/0003-api-rest-avec-spring-mvc.md).
@@ -46,3 +46,10 @@ Les supports de ce module sont des pages HTML : ouvre-les dans ton navigateur (d
 | Jackson | la bibliothèque qui convertit les objets Java en JSON, et inversement |
 | `open-in-view` | le réglage qui garde la session Hibernate ouverte pendant toute la requête HTTP. Désactivé dans Forge |
 | MockMvc | l'outil de test qui simule des requêtes HTTP sur l'application, sans vrai réseau |
+| `@RequestBody` | le paramètre de controller rempli avec le corps JSON de la requête |
+| `201 Created` et `Location` | le code d'une création réussie, et l'en-tête qui donne l'adresse de la nouvelle ressource |
+| `415 Unsupported Media Type` | le refus d'un corps dont le `Content-Type` n'est pas accepté |
+| Jakarta Validation | la spécification des annotations de validation (`@NotNull`, `@Min`…). Hibernate Validator en est l'implémentation |
+| `@Valid` | l'annotation qui déclenche la validation d'un paramètre avant l'appel de la méthode |
+| `@NotBlank` | refuse un texte `null`, vide ou fait d'espaces |
+| `MethodArgumentNotValidException` | l'exception levée par Spring quand une validation échoue : elle donne un `400` |

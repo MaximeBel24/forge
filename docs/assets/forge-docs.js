@@ -86,6 +86,34 @@
     });
   }
 
+  // ---------- Filtre du sommaire : ne garder que les étapes qui contiennent le texte tapé ----------
+  var filterInput = document.querySelector("[data-filter-input]");
+  if (filterInput) {
+    var normalize = function (text) {
+      return text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");   // sans accents
+    };
+    var groups = Array.prototype.slice.call(document.querySelectorAll("[data-filter-group]"));
+    var empty = document.querySelector(".filter-empty");
+    filterInput.addEventListener("input", function () {
+      var query = normalize(filterInput.value.trim());
+      var anyVisible = false;
+      groups.forEach(function (group) {
+        var groupText = normalize(group.querySelector("header").textContent);
+        var items = Array.prototype.slice.call(group.querySelectorAll("[data-filter-item]"));
+        var visibleItems = 0;
+        items.forEach(function (item) {
+          var match = !query || groupText.indexOf(query) >= 0 || normalize(item.textContent).indexOf(query) >= 0;
+          item.style.display = match ? "" : "none";
+          if (match) { visibleItems++; }
+        });
+        var showGroup = visibleItems > 0 || (!items.length && (!query || groupText.indexOf(query) >= 0));
+        group.style.display = showGroup ? "" : "none";
+        if (showGroup) { anyVisible = true; }
+      });
+      if (empty) { empty.style.display = anyVisible ? "none" : "block"; }
+    });
+  }
+
   // ---------- Critères de validation cochables, mémorisés dans le navigateur ----------
   document.querySelectorAll(".checklist[data-key]").forEach(function (list) {
     var key = "forge-docs-" + list.getAttribute("data-key");

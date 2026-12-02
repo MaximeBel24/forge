@@ -592,6 +592,134 @@ tr.highlight td { background: var(--accent-soft); }
 .commit code { background: none; color: inherit; padding: 0; flex: 1; }
 .commit .copy-btn { position: static; }
 
+/* ---------- Le sommaire général (index.html) ---------- */
+
+.filter {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  margin: 1.5rem 0 .5rem;
+  padding: .55rem .9rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.filter input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: 500 .95rem var(--font);
+}
+.filter-empty { display: none; color: var(--muted); font-size: .9rem; }
+
+.module-card {
+  margin: 1.4rem 0;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.module-card > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .8rem;
+  padding: 1rem 1.2rem;
+  border-bottom: 1px solid var(--border);
+}
+.module-card > header h2 { margin: 0; font-size: 1.15rem; padding: 0; flex: 1 1 260px; }
+.module-card > header .links { display: flex; gap: .4rem; }
+.module-card.current { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+
+.steps { list-style: none; margin: 0; padding: 0; }
+.step-row {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  gap: .4rem .8rem;
+  align-items: center;
+  padding: .65rem 1.2rem;
+  border-top: 1px solid var(--border);
+}
+.steps .step-row:first-child { border-top: 0; }
+.step-row .n {
+  display: inline-grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font: 700 .82rem var(--mono);
+  color: var(--muted);
+}
+.step-row.done .n { background: var(--ok-soft); color: var(--ok); }
+.step-row.doing .n { background: var(--accent); color: #fff; }
+.step-row .title { font-size: .93rem; line-height: 1.45; }
+.step-row .title small { display: block; color: var(--muted); font-size: .78rem; margin-top: .1rem; }
+.step-row .docs { display: flex; gap: .35rem; flex-wrap: wrap; justify-content: flex-end; }
+.step-row.later { color: var(--muted); }
+@media (max-width: 640px) {
+  .step-row { grid-template-columns: 2rem minmax(0, 1fr); }
+  .step-row .docs { grid-column: 2; justify-content: flex-start; }
+}
+
+.doc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .28rem .6rem;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: 600 .8rem var(--font);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.doc-link:hover { border-color: var(--accent); color: var(--accent-strong); }
+.doc-link .fmt {
+  font: 700 .62rem var(--mono);
+  letter-spacing: .04em;
+  padding: .05rem .3rem;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.doc-link .fmt.html { background: var(--accent-soft); color: var(--accent-strong); }
+
+.future { list-style: none; margin: 1rem 0; padding: 0; }
+.future li {
+  display: flex;
+  gap: .8rem;
+  align-items: baseline;
+  padding: .55rem .2rem;
+  border-bottom: 1px dashed var(--border);
+  color: var(--muted);
+  font-size: .93rem;
+}
+.future li .n { font: 700 .85rem var(--mono); min-width: 2rem; }
+.future li.milestone { color: var(--text); font-weight: 600; border-bottom-style: solid; }
+
+/* ---------- La liseuse Markdown (assets/md.html) ---------- */
+
+.md-content h1 { font-size: clamp(1.7rem, 3.5vw, 2.2rem); margin-top: 0; }
+.md-content h2 { font-size: 1.45rem; border-bottom: 1px solid var(--border); padding-bottom: .4rem; }
+.md-content blockquote {
+  margin: 1.2rem 0;
+  padding: .8rem 1.1rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--tech);
+  background: var(--tech-soft);
+}
+.md-content blockquote > :first-child { margin-top: 0; }
+.md-content blockquote > :last-child { margin-bottom: 0; }
+.md-content li input[type=checkbox] { accent-color: var(--ok); margin-right: .4rem; }
+.md-content img { max-width: 100%; border-radius: var(--radius); }
+
 /* ---------- Pied de page ---------- */
 
 .page-nav {
