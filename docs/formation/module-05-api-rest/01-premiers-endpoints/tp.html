@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Premiers endpoints · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 5 › Étape 1 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn" href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#t0">0. La branche du module</a></li>
+      <li><a href="#t1">1. Spring MVC</a></li>
+      <li><a href="#t2">2. Les exercices en lecture</a></li>
+      <li><a href="#t3">3. Une séance en lecture</a></li>
+      <li><a href="#t4">4. Les tests</a></li>
+      <li><a href="#t5">5. Vérifier avec curl</a></li>
+      <li><a href="#casse">🔨 Casse-le exprès</a></li>
+      <li><a href="#criteres">Critères de validation</a></li>
+      <li><a href="#commits">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 5 · Étape 1 · Travaux pratiques</p>
+      <h1>HTTP et les premiers endpoints</h1>
+      <p class="lead">Ouvrir Forge en lecture : la liste des exercices, la recherche, un exercice, et une séance avec ses séries. À la fin, tu interroges ton application avec <code>curl</code>, comme le fera l'application mobile.</p>
+      <div class="meta">
+        <span class="chip accent">✅ Terminé</span>
+        <span class="chip">Branche module-05-api-rest</span>
+        <span class="chip">Cible : 50 tests</span>
+      </div>
+    </section>
+
+    <div class="callout tech">
+      <div class="callout-title">Avant de commencer</div>
+      <p>La base doit tourner (<code>docker compose up -d</code>). Le choix de l'API REST est expliqué dans l'<a href="../../../assets/md.html?f=decisions/0003-api-rest-avec-spring-mvc.md">ADR 0003</a>, déjà rédigé.</p>
+    </div>
+
+    <div class="callout ok">
+      <div class="callout-title">✅ Déjà fait pour toi</div>
+      <p>Les tests et le faux repository de l'étape sont déjà dans ton dossier (<a href="#t4">section 4</a>). Ils ne compilent qu'une fois les sections 1 à 3 terminées : c'est normal.</p>
+    </div>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t0">
+      <h3><span class="step">0</span> La branche du module</h3>
+      <p>À faire <strong>en premier</strong> : les supports et les tests de l'étape sont déjà dans ton dossier, et ils suivront la nouvelle branche.</p>
+      <figure class="code terminal">
+        <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git switch -c module-05-api-rest</code></pre>
+      </figure>
+      <figure class="code terminal">
+        <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git push -u origin module-05-api-rest</code></pre>
+      </figure>
+    </section>
+
+    <section class="task" id="t1">
+      <h3><span class="step">1</span> Spring MVC et <code>open-in-view</code></h3>
+      <div class="files"><span class="chip">pom.xml</span><span class="chip">application.yml</span></div>
+
+      <p>Dans le <code>pom.xml</code>, ajoute ces deux dépendances, sans version, après <code>spring-boot-starter-data-jpa</code>. Puis recharge Maven (<code>Ctrl+Shift+O</code>).</p>
+      <figure class="code">
+        <figcaption>XML · pom.xml</figcaption>
+<pre><code class="language-xml">&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-starter-webmvc&lt;/artifactId&gt;
+&lt;/dependency&gt;
+&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-starter-webmvc-test&lt;/artifactId&gt;
+    &lt;scope&gt;test&lt;/scope&gt;
+&lt;/dependency&gt;</code></pre>
+      </figure>
+
+      <p>Dans <code>application.yml</code>, sous <code>jpa:</code>, au même niveau que <code>hibernate:</code> (<a href="cours.html#open-in-view">cours, section 6</a>) :</p>
+      <figure class="code">
+        <figcaption>YAML · application.yml</figcaption>
+<pre><code class="language-yaml">    open-in-view: false</code></pre>
+      </figure>
+
+      <p>Toujours dans <code>application.yml</code>, choisis le port de Forge (<a href="cours.html#port">cours, section 3</a>). Ajoute ce bloc tout en haut du fichier, au même niveau que <code>spring:</code> :</p>
+      <figure class="code">
+        <figcaption>YAML · application.yml</figcaption>
+<pre><code class="language-yaml">server:
+  port: 8090</code></pre>
+      </figure>
+    </section>
+
+    <section class="task" id="t2">
+      <h3><span class="step">2</span> Les exercices en lecture</h3>
+      <div class="files">
+        <span class="chip">exercise/ExerciseResponse.java</span>
+        <span class="chip">exercise/ExerciseService.java</span>
+        <span class="chip">exercise/ExerciseController.java</span>
+      </div>
+
+      <p>Sur le modèle de <code>BookResponse</code> et <code>BookController</code> (<a href="cours.html#controller">cours, sections 4</a> et <a href="cours.html#dto">5</a>) :</p>
+      <ol>
+        <li><strong><code>ExerciseResponse</code></strong> : un <code>record</code> avec <code>id</code>, <code>name</code> et <code>muscleGroup</code>, et sa méthode statique <code>from(Exercise)</code>.</li>
+        <li><strong><code>ExerciseService</code></strong> : ajoute <code>Optional&lt;Exercise&gt; findExercise(UUID exerciseId)</code>.</li>
+        <li><strong><code>ExerciseController</code></strong>, sur <code>/api/exercises</code> :</li>
+      </ol>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requête</th><th>Réponse</th></tr></thead>
+          <tbody>
+            <tr><td><code>GET /api/exercises</code></td><td><code>200</code> et tous les exercices, triés par nom</td></tr>
+            <tr><td><code>GET /api/exercises?search=squ</code></td><td><code>200</code> et le résultat de <code>searchExercises</code> (le paramètre <code>search</code> est facultatif)</td></tr>
+            <tr><td><code>GET /api/exercises/{exerciseId}</code></td><td><code>200</code> et l'exercice, ou <code>404</code> sans corps s'il n'existe pas</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="task" id="t3">
+      <h3><span class="step">3</span> Une séance en lecture</h3>
+      <div class="files">
+        <span class="chip">workout/SessionRepository.java</span>
+        <span class="chip">workout/WorkoutService.java</span>
+        <span class="chip">workout/SetResponse.java</span>
+        <span class="chip">workout/SessionResponse.java</span>
+        <span class="chip">workout/SessionController.java</span>
+      </div>
+
+      <ol>
+        <li><strong><code>SessionRepository</code></strong> : <code>Optional&lt;WorkoutSession&gt; findWithSetsById(UUID sessionId)</code>, une requête JPQL qui charge la séance <strong>et ses séries</strong> en une fois (<code>LEFT JOIN FETCH</code>, module 4 et <a href="cours.html#open-in-view">cours, section 6</a>).</li>
+        <li><strong><code>WorkoutService</code></strong> : <code>Optional&lt;WorkoutSession&gt; findSession(UUID sessionId)</code>, en lecture seule (<code>@Transactional(readOnly = true)</code>), qui appelle cette requête.</li>
+        <li><strong><code>SetResponse</code></strong> et <strong><code>SessionResponse</code></strong> : deux <code>record</code>, chacun avec sa méthode <code>from</code>, qui produisent exactement ce JSON :</li>
+      </ol>
+
+      <figure class="code" data-no-copy>
+        <figcaption>JSON · le contrat de GET /api/sessions/{sessionId} (une seule série montrée)</figcaption>
+<pre><code class="language-json">{
+  "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  "date": "2026-10-15",
+  "type": "PUSH",
+  "status": "IN_PROGRESS",
+  "totalVolume": 1420.0,
+  "sets": [
+    {
+      "setNumber": 1,
+      "exerciseId": "11111111-1111-1111-1111-111111111111",
+      "exerciseName": "Développé couché",
+      "reps": 8,
+      "weightKg": 80.0,
+      "rpe": 7.0,
+      "estimatedOneRepMax": 101.3
+    }
+  ]
+}</code></pre>
+      </figure>
+
+      <ul>
+        <li><code>setNumber</code> : la position de la série, <strong>à partir de 1</strong>. <code>SetResponse.from</code> reçoit donc la position en plus de la série.</li>
+        <li><code>estimatedOneRepMax</code> : <strong>arrondi au dixième</strong> (<a href="cours.html#dto">cours, section 5</a>).</li>
+        <li><code>totalVolume</code> : ce que renvoie <code>totalVolume()</code>.</li>
+      </ul>
+
+      <ol start="4">
+        <li><strong><code>SessionController</code></strong>, sur <code>/api/sessions</code> : <code>GET /api/sessions/{sessionId}</code> répond <code>200</code> et la séance, ou <code>404</code>.</li>
+      </ol>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="t4">
+      <h2><span class="num">4</span> Les tests</h2>
+
+      <div class="callout ok">
+        <div class="callout-title">✅ Écrits pour toi</div>
+        <p>Ils simulent de vraies requêtes HTTP avec MockMvc (<a href="cours.html#tests">cours, section 7</a>), sur la base <code>forge_test</code>. Le faux <code>InMemorySessionRepository</code> implémente déjà <code>findWithSetsById</code>.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Classe</th><th>Test</th><th>Ce qu'il prouve</th></tr></thead>
+          <tbody>
+            <tr><td rowspan="4"><code>ExerciseControllerTest</code></td><td><code>listsExercisesSortedByName</code></td><td><code>GET /api/exercises</code> renvoie les exercices triés, avec leur groupe musculaire</td></tr>
+            <tr><td><code>searchesExercisesByName</code></td><td><code>?search=squ</code> ne renvoie que le squat</td></tr>
+            <tr><td><code>returnsOneExercise</code></td><td>un exercice est renvoyé par son identifiant</td></tr>
+            <tr><td><code>returns404ForUnknownExercise</code></td><td>un identifiant inconnu donne <code>404</code></td></tr>
+            <tr><td rowspan="2"><code>SessionControllerTest</code></td><td><code>returnsSessionWithItsSets</code></td><td>la séance arrive avec sa date, son volume total et ses séries numérotées, et le 1RM de 95 × 3 vaut 104,5</td></tr>
+            <tr><td><code>returns404ForUnknownSession</code></td><td>une séance inconnue donne <code>404</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="code terminal">
+        <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw clean test</code></pre>
+      </figure>
+      <p>✅ Attendu : <strong><code>Tests run: 50</code></strong>, <code>BUILD SUCCESS</code>.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="t5">
+      <h2><span class="num">5</span> Vérifier avec curl</h2>
+
+      <p>Lance l'application. Cette fois, <strong>elle ne s'arrête plus</strong> : elle attend des requêtes. Tu l'arrêteras avec <code>Ctrl+C</code>.</p>
+      <figure class="code terminal">
+        <figcaption>Terminal 1</figcaption>
+<pre><code class="language-bash">./mvnw spring-boot:run</code></pre>
+      </figure>
+      <p>Attends la ligne <code>Tomcat started on port 8090</code>, puis ouvre un <strong>deuxième onglet de terminal</strong> (le <code>+</code> du terminal d'IntelliJ). Dans Git Bash :</p>
+
+      <figure class="code terminal">
+        <figcaption>Terminal 2 · la liste, puis une recherche</figcaption>
+<pre><code class="language-bash">curl http://localhost:8090/api/exercises
+curl "http://localhost:8090/api/exercises?search=couch"</code></pre>
+      </figure>
+
+      <figure class="code terminal">
+        <figcaption>Terminal 2 · la séance du seed, avec ses séries</figcaption>
+<pre><code class="language-bash">curl http://localhost:8090/api/sessions/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa</code></pre>
+      </figure>
+      <p><strong>Attendu</strong> : le JSON de la section 3, avec trois séries (101,3, 102,0 et 99,0 kg de 1RM estimé) et un volume total de <code>1420.0</code>.</p>
+
+      <h3>Regarde l'échange brut</h3>
+      <figure class="code terminal">
+        <figcaption>Terminal 2</figcaption>
+<pre><code class="language-bash">curl -v http://localhost:8090/api/exercises/11111111-1111-1111-1111-111111111111</code></pre>
+      </figure>
+      <p>Repère la première ligne de la requête, l'en-tête <code>Accept</code>, le code de statut de la réponse et son <code>Content-Type</code> (<a href="cours.html#http">cours, section 1</a>).</p>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Dans PowerShell</div>
+        <p>Tape <code>curl.exe</code> au lieu de <code>curl</code>.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="casse">
+      <h2><span class="num">🔨</span> Casse-le exprès</h2>
+
+      <div class="breaker">
+        <h3>1. Le carton fermé, version web</h3>
+        <ol>
+          <li>Dans <code>findSession</code>, remplace <code>findWithSetsById</code> par <code>findById</code>. Relance l'application, puis redemande la séance du seed avec <code>curl -i</code>.</li>
+          <li>Quel code reçoit le client, et que dit-il de l'erreur ? Et que dit le log du serveur, dans le terminal 1 ?</li>
+          <li>Supprime maintenant la ligne <code>open-in-view: false</code>, relance, et redemande la séance. Que se passe-t-il ? Quel avertissement est apparu au démarrage ?</li>
+          <li>Remets la ligne <code>open-in-view: false</code>, et <code>findWithSetsById</code> dans le service.</li>
+        </ol>
+        <p class="question">❓ Pourquoi la séance marche-t-elle avec <code>open-in-view</code>, et pourquoi Forge le désactive-t-il quand même ? (<a href="cours.html#open-in-view">cours, section 6</a>)</p>
+      </div>
+
+      <div class="breaker">
+        <h3>2. Les codes HTTP, à la main</h3>
+        <p>L'application tourne. Pour chaque requête, note le code de statut, et devine la raison avant de lire le corps :</p>
+        <figure class="code terminal">
+          <figcaption>Terminal 2</figcaption>
+<pre><code class="language-bash">curl -i http://localhost:8090/api/exercices
+curl -i http://localhost:8090/api/exercises/abc
+curl -i http://localhost:8090/api/exercises/00000000-0000-0000-0000-000000000000
+curl -i -X DELETE http://localhost:8090/api/exercises
+curl -i -H "Accept: application/xml" http://localhost:8090/api/exercises</code></pre>
+        </figure>
+        <p class="question">❓ Deux de ces réponses sont des <code>404</code> : laquelle vient de ton code, et laquelle de Spring ? Quel en-tête de la réponse au <code>DELETE</code> dit ce qui est permis ? (<a href="cours.html#http">cours, section 1</a>)</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="criteres">
+      <h2><span class="num">✓</span> Critères de validation</h2>
+      <div class="progress"><div data-progress-for="m05-e01"></div></div>
+      <p class="progress-label" data-progress-label-for="m05-e01"></p>
+      <ul class="checklist" data-key="m05-e01">
+        <li><input type="checkbox" id="c1" checked><label for="c1">Le travail est sur la branche <code>module-05-api-rest</code>, poussée sur GitHub</label></li>
+        <li><input type="checkbox" id="c2" checked><label for="c2"><code>spring-boot-starter-webmvc</code> est dans le <code>pom.xml</code>, et <code>open-in-view</code> vaut <code>false</code></label></li>
+        <li><input type="checkbox" id="c3" checked><label for="c3">Les controllers ne renvoient que des DTO, jamais une entité</label></li>
+        <li><input type="checkbox" id="c4" checked><label for="c4">Une ressource introuvable répond <code>404</code></label></li>
+        <li><input type="checkbox" id="c5" checked><label for="c5">La séance est chargée avec ses séries par le service, en une requête</label></li>
+        <li><input type="checkbox" id="c6" checked><label for="c6"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 50</code></strong>, <code>BUILD SUCCESS</code></label></li>
+        <li><input type="checkbox" id="c7" checked><label for="c7">Les requêtes <code>curl</code> de la section 5 renvoient le JSON attendu</label></li>
+        <li><input type="checkbox" id="c8" checked><label for="c8">Les 2 expériences du « casse-le exprès » sont faites, et le code est remis en ordre</label></li>
+        <li><input type="checkbox" id="c9" checked><label for="c9">Les commits sont au format conventionnel, et poussés</label></li>
+      </ul>
+    </section>
+
+    <section id="commits">
+      <h2><span class="num">⎇</span> Commits proposés</h2>
+      <div class="commit"><code>build: ajoute Spring MVC et désactive open-in-view</code></div>
+      <div class="commit"><code>feat(exercise): expose les exercices en lecture dans l'API</code></div>
+      <div class="commit"><code>feat(workout): expose une séance et ses séries dans l'API</code></div>
+      <div class="commit"><code>docs(module-05): ajoute l'ADR 0003, le cours et le TP de l'étape 1</code></div>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-05-api-rest/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

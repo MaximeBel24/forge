@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Forge · Formation</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="assets/forge-docs.css">
+</head>
+<body>
+
+<!--
+  Le sommaire de toute la formation. À mettre à jour à chaque nouvelle étape :
+  - une étape terminée : classe "done" sur sa ligne ; l'étape en cours : classe "doing",
+  - un support en HTML : lien direct vers cours.html / tp.html, badge "HTML",
+  - un support en Markdown : lien vers la liseuse (assets/md.html?f=…), badge "MD".
+-->
+
+<header class="topbar">
+  <a class="brand" href="index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs"><strong>Sommaire</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="#a-venir">Prochain : module 6 →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Modules</p>
+    <ol>
+      <li><a href="#m0">0. Les fondations</a></li>
+      <li><a href="#m1">1. Objets et dépendances</a></li>
+      <li><a href="#m2">2. PostgreSQL et JDBC</a></li>
+      <li><a href="#m3">3. Spring Boot</a></li>
+      <li><a href="#m4">4. JPA et Flyway</a></li>
+      <li><a href="#m5">5. L'API REST</a></li>
+      <li><a href="#a-venir">La suite</a></li>
+      <li><a href="#decisions">Les décisions (ADR)</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Suivi de musculation · Java, Spring, React Native, IA</p>
+      <h1>Le sommaire de la formation</h1>
+      <p class="lead">Tous les cours et tous les TP de Forge, module par module. Les supports récents sont des pages HTML. Les plus anciens, en Markdown, s'ouvrent dans une liseuse qui leur donne le même style.</p>
+      <div class="meta">
+        <span class="chip accent">Modules 0 à 5 terminés</span>
+        <span class="chip">Module 6 à venir</span>
+        <span class="chip">22 étapes terminées</span>
+        <span class="chip"><a href="assets/md.html?f=README.md">La feuille de route complète</a></span>
+      </div>
+    </section>
+
+    <div class="callout tech">
+      <div class="callout-title">Pour lire les supports en Markdown</div>
+      <p>Ouvre ce sommaire depuis IntelliJ : clic droit sur <code>docs/index.html</code> → <strong>Open In</strong> → <strong>Browser</strong>. Ouvert par double-clic, le navigateur refuse que la liseuse lise les fichiers <code>.md</code> (les pages HTML, elles, marchent dans les deux cas).</p>
+    </div>
+
+    <label class="filter">
+      <span aria-hidden="true">🔎</span>
+      <input type="search" data-filter-input placeholder="Filtrer : SQL, Docker, transaction, DTO, injection…" aria-label="Filtrer les étapes">
+    </label>
+    <p class="filter-empty">Aucune étape ne correspond à ce filtre.</p>
+
+    <!-- ============================================================ -->
+    <section class="module-card" id="m0" data-filter-group>
+      <header>
+        <h2>Module 0 · Les fondations</h2>
+        <span class="chip">✅ Terminé</span>
+        <div class="links"><a class="doc-link" href="assets/md.html?f=formation/module-00-fondations/README.md">Sommaire <span class="fmt">MD</span></a></div>
+      </header>
+      <ul class="steps">
+        <li class="step-row done" data-filter-item><span class="n">1</span><span class="title">Maven et le <code>pom.xml</code></span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-00-fondations/01-maven/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-00-fondations/01-maven/tp.md">TP <span class="fmt">MD</span></a></span></li>
+        <li class="step-row done" data-filter-item><span class="n">2</span><span class="title">L'environnement Java <small>JDK, PATH, JAVA_HOME</small></span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-00-fondations/02-environnement-java/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-00-fondations/02-environnement-java/tp.md">TP <span class="fmt">MD</span></a></span></li>
+        <li class="step-row done" data-filter-item><span class="n">3</span><span class="title">La structure du projet et les tests <small>JUnit</small></span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-00-fondations/03-structure-et-tests/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-00-fondations/03-structure-et-tests/tp.md">TP <span class="fmt">MD</span></a></span></li>
+        <li class="step-row done" data-filter-item><span class="n">4</span><span class="title">Git</span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-00-fondations/04-git/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-00-fondations/04-git/tp.md">TP <span class="fmt">MD</span></a></span></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="module-card" id="m1" data-filter-group>
+      <header>
+        <h2>Module 1 · Objets et dépendances</h2>
+        <span class="chip">✅ Terminé</span>
+        <div class="links"><a class="doc-link" href="assets/md.html?f=formation/module-01-objets-et-dependances/README.md">Sommaire <span class="fmt">MD</span></a></div>
+      </header>
+      <ul class="steps">
+        <li class="step-row done" data-filter-item><span class="n">1</span><span class="title">Le modèle <small>exercices, séances, séries, 1RM</small></span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-01-objets-et-dependances/01-modele/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-01-objets-et-dependances/01-modele/tp.md">TP <span class="fmt">MD</span></a></span></li>
+        <li class="step-row done" data-filter-item><span class="n">2</span><span class="title">Les services, version naïve</span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-01-objets-et-dependances/02-services/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-01-objets-et-dependances/02-services/tp.md">TP <span class="fmt">MD</span></a></span></li>
+        <li class="step-row done" data-filter-item><span class="n">3</span><span class="title">L'injection de dépendances <small>interfaces, point d'assemblage, faux pour les tests</small></span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-01-objets-et-dependances/03-injection-de-dependances/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-01-objets-et-dependances/03-injection-de-dependances/tp.md">TP <span class="fmt">MD</span></a></span></li>
+        <li class="step-row done" data-filter-item><span class="n">4</span><span class="title">Casse-le exprès : ce que l'injection de dépendances a changé</span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-01-objets-et-dependances/04-casse-le-expres/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-01-objets-et-dependances/04-casse-le-expres/tp.md">TP <span class="fmt">MD</span></a></span></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="module-card" id="m2" data-filter-group>
+      <header>
+        <h2>Module 2 · PostgreSQL et JDBC</h2>
+        <span class="chip">✅ Terminé (version raccourcie)</span>
+        <div class="links"><a class="doc-link" href="assets/md.html?f=formation/module-02-postgresql-et-jdbc/README.md">Sommaire <span class="fmt">MD</span></a></div>
+      </header>
+      <ul class="steps">
+        <li class="step-row done" data-filter-item><span class="n">1</span><span class="title">Le nouveau flux Git <small>GitHub, branche du module, commits conventionnels</small></span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-02-postgresql-et-jdbc/01-flux-git/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-02-postgresql-et-jdbc/01-flux-git/tp.md">TP <span class="fmt">MD</span></a></span></li>
+        <li class="step-row done" data-filter-item><span class="n">2</span><span class="title">PostgreSQL avec Docker Compose, et ton premier ADR</span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-02-postgresql-et-jdbc/02-docker-et-postgresql/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-02-postgresql-et-jdbc/02-docker-et-postgresql/tp.md">TP <span class="fmt">MD</span></a></span></li>
+        <li class="step-row done" data-filter-item><span class="n">3</span><span class="title">Les bases du SQL <small>tables, clés, insertions, requêtes, jointures, GROUP BY</small></span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-02-postgresql-et-jdbc/03-bases-du-sql/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-02-postgresql-et-jdbc/03-bases-du-sql/tp.md">TP <span class="fmt">MD</span></a></span></li>
+        <li class="step-row done" data-filter-item><span class="n">4</span><span class="title">JDBC : se connecter et lire <small>PreparedStatement, try-with-resources</small></span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-02-postgresql-et-jdbc/04-jdbc/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-02-postgresql-et-jdbc/04-jdbc/tp.md">TP <span class="fmt">MD</span></a></span></li>
+        <li class="step-row done" data-filter-item><span class="n">5</span><span class="title"><code>JdbcExerciseRepository</code> <small>upsert, tests d'intégration sur forge_test</small></span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-02-postgresql-et-jdbc/05-jdbc-exercise-repository/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-02-postgresql-et-jdbc/05-jdbc-exercise-repository/tp.md">TP <span class="fmt">MD</span></a></span></li>
+        <li class="step-row later" data-filter-item><span class="n">6</span><span class="title"><code>JdbcSessionRepository</code> : séances, séries et transactions <small>mis de côté sur la branche <code>parcours-approfondi</code></small></span><span class="docs"><span class="chip">⏸️ Mis de côté</span></span></li>
+        <li class="step-row later" data-filter-item><span class="n">7</span><span class="title">La bascule en une ligne, l'injection SQL, puis la pull request <small>mis de côté sur la branche <code>parcours-approfondi</code></small></span><span class="docs"><span class="chip">⏸️ Mis de côté</span></span></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="module-card" id="m3" data-filter-group>
+      <header>
+        <h2>Module 3 · Spring Boot</h2>
+        <span class="chip">✅ Terminé</span>
+        <div class="links"><a class="doc-link" href="assets/md.html?f=formation/module-03-spring-boot/README.md">Sommaire <span class="fmt">MD</span></a></div>
+      </header>
+      <ul class="steps">
+        <li class="step-row done" data-filter-item><span class="n">1</span><span class="title">Le projet Spring Boot <small>Initializr, <code>pom.xml</code>, démarrage, organisation par fonctionnalité</small></span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-03-spring-boot/01-projet-spring-boot/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-03-spring-boot/01-projet-spring-boot/tp.md">TP <span class="fmt">MD</span></a></span></li>
+        <li class="step-row done" data-filter-item><span class="n">2</span><span class="title">Le conteneur IoC <small>beans, injection par constructeur, <code>@Primary</code>, <code>@Qualifier</code>, <code>CommandLineRunner</code></small></span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-03-spring-boot/02-conteneur-ioc/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-03-spring-boot/02-conteneur-ioc/tp.md">TP <span class="fmt">MD</span></a></span></li>
+        <li class="step-row done" data-filter-item><span class="n">3</span><span class="title">La configuration et la base <small><code>application.yml</code>, profils, <code>DataSource</code>, <code>JdbcClient</code></small></span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-03-spring-boot/03-configuration-et-base/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-03-spring-boot/03-configuration-et-base/tp.md">TP <span class="fmt">MD</span></a></span></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="module-card" id="m4" data-filter-group>
+      <header>
+        <h2>Module 4 · JPA, Hibernate, Spring Data et Flyway</h2>
+        <span class="chip">✅ Terminé</span>
+        <div class="links"><a class="doc-link" href="assets/md.html?f=formation/module-04-jpa-et-flyway/README.md">Sommaire <span class="fmt">MD</span></a></div>
+      </header>
+      <ul class="steps">
+        <li class="step-row done" data-filter-item><span class="n">1</span><span class="title">Flyway et la première entité <small>migrations, <code>Exercise</code> en JPA, repository Spring Data</small></span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-04-jpa-et-flyway/01-flyway-et-premiere-entite/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-04-jpa-et-flyway/01-flyway-et-premiere-entite/tp.md">TP <span class="fmt">MD</span></a></span></li>
+        <li class="step-row done" data-filter-item><span class="n">2</span><span class="title">L'agrégat séance <small><code>@Embeddable</code>, <code>@ElementCollection</code>, lazy loading, transaction, <code>@Transactional</code></small></span><span class="docs"><a class="doc-link" href="assets/md.html?f=formation/module-04-jpa-et-flyway/02-agregat-seance/cours.md">Cours <span class="fmt">MD</span></a><a class="doc-link" href="assets/md.html?f=formation/module-04-jpa-et-flyway/02-agregat-seance/tp.md">TP <span class="fmt">MD</span></a></span></li>
+        <li class="step-row done" data-filter-item><span class="n">3</span><span class="title">Les requêtes sur mesure <small>problème N+1, <code>@Query</code> en JPQL, recherche, injection SQL</small></span><span class="docs"><a class="doc-link" href="formation/module-04-jpa-et-flyway/03-requetes-sur-mesure/cours.html">Cours <span class="fmt html">HTML</span></a><a class="doc-link" href="formation/module-04-jpa-et-flyway/03-requetes-sur-mesure/tp.html">TP <span class="fmt html">HTML</span></a></span></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="module-card" id="m5" data-filter-group>
+      <header>
+        <h2>Module 5 · L'API REST avec Spring MVC</h2>
+        <span class="chip">✅ Terminé</span>
+        <div class="links"><a class="doc-link" href="assets/md.html?f=formation/module-05-api-rest/README.md">Sommaire <span class="fmt">MD</span></a></div>
+      </header>
+      <ul class="steps">
+        <li class="step-row done" data-filter-item><span class="n">1</span><span class="title">HTTP et les premiers endpoints <small>Spring MVC, controllers en lecture, DTO de réponse, <code>open-in-view</code></small></span><span class="docs"><a class="doc-link" href="formation/module-05-api-rest/01-premiers-endpoints/cours.html">Cours <span class="fmt html">HTML</span></a><a class="doc-link" href="formation/module-05-api-rest/01-premiers-endpoints/tp.html">TP <span class="fmt html">HTML</span></a></span></li>
+        <li class="step-row done" data-filter-item><span class="n">2</span><span class="title">Écrire par l'API <small><code>POST</code>, DTO de requête, validation</small></span><span class="docs"><a class="doc-link" href="formation/module-05-api-rest/02-ecrire-par-l-api/cours.html">Cours <span class="fmt html">HTML</span></a><a class="doc-link" href="formation/module-05-api-rest/02-ecrire-par-l-api/tp.html">TP <span class="fmt html">HTML</span></a></span></li>
+        <li class="step-row done" data-filter-item><span class="n">3</span><span class="title">Les erreurs <small>codes HTTP, <code>ProblemDetail</code>, <code>@RestControllerAdvice</code>, logs</small></span><span class="docs"><a class="doc-link" href="formation/module-05-api-rest/03-gestion-des-erreurs/cours.html">Cours <span class="fmt html">HTML</span></a><a class="doc-link" href="formation/module-05-api-rest/03-gestion-des-erreurs/tp.html">TP <span class="fmt html">HTML</span></a></span></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="a-venir">
+      <h2><span class="num">→</span> La suite</h2>
+      <ul class="future">
+        <li><span class="n">6</span>L'API complète : règles métier, statistiques en SQL avancé, tests avec Testcontainers, sécurité</li>
+        <li><span class="n">7</span>Mise en production : image Docker, CI/CD GitHub Actions, AWS avec CloudFormation</li>
+        <li class="milestone"><span class="n">🏁</span>Jalon 1 (<code>v0.1.0</code>) : l'API tourne sur AWS, je saisis mes séances pour de vrai</li>
+        <li><span class="n">8</span>L'application React Native : saisie en salle, graphiques</li>
+        <li class="milestone"><span class="n">🏁</span>Jalon 2 (<code>v1.0.0</code>) : V1 de l'app mobile, utilisée à chaque séance</li>
+        <li><span class="n">9</span>Appeler un LLM à la main : HTTP brut, tokens, température, coût</li>
+        <li><span class="n">10</span>Spring AI et sorties structurées : saisir une séance en langage naturel</li>
+        <li><span class="n">11</span>Les evals : tester une IA comme on teste du code</li>
+        <li><span class="n">12</span>Le coach en streaming dans l'app React Native</li>
+        <li><span class="n">13</span>Tool calling : le coach interroge tes statistiques</li>
+        <li><span class="n">14</span>Embeddings et RAG avec pgvector : chercher dans tes notes de séances</li>
+        <li><span class="n">15</span>L'IA en production : coûts, cache, injection de prompt, observabilité</li>
+        <li><span class="n">16</span>Forge en serveur MCP : tes données accessibles depuis Claude</li>
+        <li class="milestone"><span class="n">🏁</span>Jalon 3 (<code>v2.0.0</code>) : V2 avec le coach IA</li>
+      </ul>
+      <p>Le parcours « tout à la main » mis de côté (la fin du module 2 et un serveur HTTP écrit avec le JDK) attend sur la branche <code>parcours-approfondi</code>, décrit dans son fichier <code>docs/parcours-approfondi.md</code>.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="decisions">
+      <h2><span class="num">⚖</span> Les décisions (ADR)</h2>
+      <ul class="steps module-card">
+        <li class="step-row"><span class="n">1</span><span class="title">PostgreSQL avec Docker Compose</span><span class="docs"><a class="doc-link" href="assets/md.html?f=decisions/0001-postgresql-avec-docker-compose.md">Lire <span class="fmt">MD</span></a></span></li>
+        <li class="step-row"><span class="n">2</span><span class="title">Passer à Spring Boot en transformant le projet en place</span><span class="docs"><a class="doc-link" href="assets/md.html?f=decisions/0002-passer-a-spring-boot.md">Lire <span class="fmt">MD</span></a></span></li>
+        <li class="step-row"><span class="n">3</span><span class="title">Exposer Forge par une API REST, avec Spring MVC</span><span class="docs"><a class="doc-link" href="assets/md.html?f=decisions/0003-api-rest-avec-spring-mvc.md">Lire <span class="fmt">MD</span></a></span></li>
+      </ul>
+    </section>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/forge-docs.js"></script>
+</body>
+</html>

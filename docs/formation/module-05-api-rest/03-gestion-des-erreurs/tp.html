@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Les erreurs · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 5 › Étape 3 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn" href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#t1">1. NotFoundException</a></li>
+      <li><a href="#t2">2. Les services</a></li>
+      <li><a href="#t3">3. Les controllers s'allègent</a></li>
+      <li><a href="#t4">4. Le guichet des erreurs</a></li>
+      <li><a href="#t5">5. Les tests</a></li>
+      <li><a href="#t6">6. Vérifier avec curl</a></li>
+      <li><a href="#casse">🔨 Casse-le exprès</a></li>
+      <li><a href="#criteres">Critères de validation</a></li>
+      <li><a href="#commits">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 5 · Étape 3 · Travaux pratiques</p>
+      <h1>Les erreurs</h1>
+      <p class="lead">Un guichet central qui transforme chaque exception en réponse <code>ProblemDetail</code>, avec le bon code HTTP : <code>400</code> avec les champs fautifs, <code>404</code>, <code>409</code>, et un <code>500</code> qui ne dit rien de technique.</p>
+      <div class="meta">
+        <span class="chip accent">✅ Terminé</span>
+        <span class="chip">Branche module-05-api-rest</span>
+        <span class="chip">Cible : 66 tests</span>
+      </div>
+    </section>
+
+    <div class="callout tech">
+      <div class="callout-title">Avant de commencer</div>
+      <p>La base doit tourner (<code>docker compose up -d</code>). Ni dépendance ni configuration : tout ce qu'il faut est déjà dans Spring MVC.</p>
+    </div>
+
+    <div class="callout ok">
+      <div class="callout-title">✅ Déjà fait pour toi</div>
+      <p>Les tests de l'étape sont déjà dans ton dossier (<a href="#t5">section 5</a>). Ils ne compilent qu'une fois les sections 1 à 4 terminées : c'est normal.</p>
+    </div>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t1">
+      <h3><span class="step">1</span> <code>NotFoundException</code></h3>
+      <div class="files"><span class="chip">common/NotFoundException.java</span></div>
+      <p>Dans un <strong>nouveau package <code>com.maxime.forge.common</code></strong>, une exception non vérifiée qui reçoit son message dans son constructeur (<a href="cours.html#exceptions">cours, section 5</a>).</p>
+    </section>
+
+    <section class="task" id="t2">
+      <h3><span class="step">2</span> Les services disent ce qui se passe</h3>
+      <div class="files"><span class="chip">exercise/ExerciseService.java</span><span class="chip">workout/WorkoutService.java</span></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Méthode</th><th>Changement</th></tr></thead>
+          <tbody>
+            <tr><td><code>ExerciseService.findExercise</code></td><td>devient <code>Exercise getExercise(UUID exerciseId)</code> : l'exercice, ou une <code>NotFoundException</code> avec le message <code>Exercice introuvable : &lt;id&gt;</code></td></tr>
+            <tr><td><code>ExerciseService.createExercise</code></td><td>si le nom est déjà pris : une <code>IllegalStateException</code> avec le message exact <code>Un exercice nommé « &lt;nom&gt; » existe déjà</code> (sur le modèle de <code>MemberService.register</code>)</td></tr>
+            <tr><td><code>WorkoutService.logSet</code> et <code>findSessionOrThrow</code></td><td>« Exercice introuvable » et « Séance introuvable » deviennent des <code>NotFoundException</code>, avec les mêmes messages</td></tr>
+            <tr><td><code>WorkoutService.findSession</code></td><td>devient <code>WorkoutSession getSession(UUID sessionId)</code>, toujours en lecture seule : la séance avec ses séries, ou une <code>NotFoundException</code>. Elle fait alors le même travail que <code>findSessionOrThrow</code> : <strong>garde <code>getSession</code></strong>, supprime <code>findSessionOrThrow</code>, et appelle <code>getSession</code> dans <code>logSet</code> et <code>finishSession</code> (<a href="cours.html#exceptions">cours, section 5</a>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>Les repositories ne changent pas</strong> : ils gardent leurs <code>Optional</code>, et c'est le service qui ouvre la boîte (<a href="cours.html#exceptions">cours, section 5, « Et le repository ? »</a>).</p>
+      <p><code>WorkoutSession</code> ne change pas : ses <code>IllegalStateException</code> restent telles quelles (le domaine ne parle pas HTTP, <a href="cours.html#exceptions">cours, section 5</a>).</p>
+    </section>
+
+    <section class="task" id="t3">
+      <h3><span class="step">3</span> Les controllers s'allègent</h3>
+      <div class="files"><span class="chip">exercise/ExerciseController.java</span><span class="chip">workout/SessionController.java</span></div>
+      <p><code>GET /api/exercises/{exerciseId}</code> et <code>GET /api/sessions/{sessionId}</code> renvoient directement le DTO, construit à partir de <code>getExercise</code> et <code>getSession</code>. Plus de <code>Optional</code> ni de <code>ResponseEntity</code> dans ces deux méthodes (<a href="cours.html#exceptions">cours, section 5, « Les controllers s'allègent »</a>).</p>
+    </section>
+
+    <section class="task" id="t4">
+      <h3><span class="step">4</span> Le guichet des erreurs</h3>
+      <div class="files"><span class="chip">common/ForgeExceptionHandler.java</span></div>
+
+      <p>Sur le modèle de <code>LibraryExceptionHandler</code> (<a href="cours.html#advice">cours, sections 4</a> et <a href="cours.html#filet">6</a>) : une classe <code>@RestControllerAdvice</code> qui hérite de <code>ResponseEntityExceptionHandler</code>, et qui renvoie des <code>ProblemDetail</code>.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Exception</th><th>Code</th><th><code>detail</code></th></tr></thead>
+          <tbody>
+            <tr><td><code>NotFoundException</code></td><td><code>404</code></td><td>le message de l'exception</td></tr>
+            <tr><td><code>IllegalStateException</code></td><td><code>409</code></td><td>le message de l'exception</td></tr>
+            <tr><td><code>IllegalArgumentException</code></td><td><code>400</code></td><td>le message de l'exception</td></tr>
+            <tr><td><code>DataIntegrityViolationException</code></td><td><code>409</code></td><td><code>La requête entre en conflit avec des données existantes.</code></td></tr>
+            <tr><td><code>Exception</code> (tout le reste)</td><td><code>500</code></td><td><code>Une erreur inattendue est survenue.</code>, et l'exception complète dans le log, au niveau <code>error</code></td></tr>
+            <tr><td><code>MethodArgumentNotValidException</code> (en remplaçant <code>handleMethodArgumentNotValid</code>)</td><td><code>400</code></td><td><code>La requête contient des champs invalides.</code>, avec l'extension <code>errors</code> : champ → message</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Le logger : <code>org.slf4j.Logger</code> et <code>org.slf4j.LoggerFactory</code>.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="t5">
+      <h2><span class="num">5</span> Les tests</h2>
+
+      <div class="callout ok">
+        <div class="callout-title">✅ Écrits pour toi</div>
+        <p>Les tests de controllers vérifient maintenant le format <code>ProblemDetail</code>, et <code>WorkoutServiceTest</code> attend une <code>NotFoundException</code> pour un exercice inconnu (<a href="cours.html#tests">cours, section 7</a>).</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Classe</th><th>Test</th><th>Ce qu'il prouve</th></tr></thead>
+          <tbody>
+            <tr><td rowspan="2"><code>ExerciseControllerTest</code></td><td><code>refusesDuplicateName</code></td><td>un nom déjà pris donne <code>409</code> et le message exact</td></tr>
+            <tr><td><code>rejectsMalformedJson</code></td><td>un JSON coupé donne un <code>400</code> au format <code>ProblemDetail</code></td></tr>
+            <tr><td rowspan="3"><code>SessionControllerTest</code></td><td><code>refusesSetForUnknownExercise</code></td><td>un exercice inconnu donne <code>404</code></td></tr>
+            <tr><td><code>refusesSetOnFinishedSession</code></td><td>une série dans une séance terminée donne <code>409</code></td></tr>
+            <tr><td><code>refusesFinishingTwice</code></td><td>terminer deux fois donne <code>409</code></td></tr>
+            <tr><td rowspan="3"><code>ApiErrorHandlingTest</code></td><td><code>hidesUnexpectedErrors</code></td><td>une panne donne <code>500</code> et le message générique, sans aucun détail technique</td></tr>
+            <tr><td><code>unknownUrlIsAProblemDetail</code></td><td>une URL inconnue donne un <code>404</code> au format <code>ProblemDetail</code></td></tr>
+            <tr><td><code>wrongMethodIsAProblemDetail</code></td><td>un verbe refusé donne <code>405</code>, avec l'en-tête <code>Allow</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Les tests d'erreur existants vérifient en plus le format : <code>application/problem+json</code>, le <code>detail</code>, et les champs désignés dans <code>errors</code>.</p>
+
+      <figure class="code terminal">
+        <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw clean test</code></pre>
+      </figure>
+      <p>✅ Attendu : <strong><code>Tests run: 66</code></strong>, <code>BUILD SUCCESS</code>. Une pile d'appels <code>connexion au serveur de mails perdue</code> s'affiche en route : c'est le log volontaire de <code>hidesUnexpectedErrors</code>.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="t6">
+      <h2><span class="num">6</span> Vérifier avec curl</h2>
+
+      <p>Lance l'application, puis, dans Git Bash :</p>
+
+      <figure class="code terminal">
+        <figcaption>Git Bash · des champs invalides</figcaption>
+<pre><code class="language-bash">curl -i -X POST http://localhost:8090/api/exercises -H "Content-Type: application/json" -d '{"name": "   "}'</code></pre>
+      </figure>
+      <p><strong>Attendu</strong> : <code>400</code>, <code>Content-Type: application/problem+json</code>, et <code>"errors":{"muscleGroup":"ne doit pas être nul","name":"ne doit pas être vide"}</code>.</p>
+
+      <figure class="code terminal">
+        <figcaption>Git Bash · un nom déjà pris</figcaption>
+<pre><code class="language-bash">curl -i -X POST http://localhost:8090/api/exercises -H "Content-Type: application/json" -d '{"name": "Squat", "muscleGroup": "LEGS"}'</code></pre>
+      </figure>
+      <p><strong>Attendu</strong> : <code>409</code> et <code>"detail":"Un exercice nommé « Squat » existe déjà"</code>.</p>
+
+      <figure class="code terminal">
+        <figcaption>Git Bash · des ressources introuvables</figcaption>
+<pre><code class="language-bash">curl -i http://localhost:8090/api/sessions/00000000-0000-0000-0000-000000000000
+curl -i http://localhost:8090/api/exercices</code></pre>
+      </figure>
+      <p><strong>Attendu</strong> : deux <code>404</code> au même format. Le premier vient de ton code (<code>Séance introuvable : …</code>), le second de Spring (<code>No static resource api/exercices.</code>).</p>
+
+      <p>Enfin, démarre une nouvelle séance (<code>POST /api/sessions</code>, comme à l'étape 2), puis termine-la deux fois de suite (<code>POST /api/sessions/{id}/finish</code>) : le second appel doit répondre <code>409</code> et <code>"detail":"La séance est déjà terminée."</code></p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="casse">
+      <h2><span class="num">🔨</span> Casse-le exprès</h2>
+
+      <div class="breaker">
+        <h3>1. Le guichet qui manque</h3>
+        <ol>
+          <li>Dans <code>ForgeExceptionHandler</code>, supprime (ou commente) la méthode qui traite <code>IllegalStateException</code>, puis relance l'application.</li>
+          <li>Termine deux fois la même séance. Quel code reçoit le client, et avec quel <code>detail</code> ?</li>
+          <li>Regarde le log du serveur : quelle exception y apparaît, et à quelle ligne de ton domaine ?</li>
+          <li>Remets la méthode.</li>
+        </ol>
+        <p class="question">❓ Pourquoi n'obtiens-tu pas la réponse brute de l'étape 2 ? Et pourquoi un <code>500</code> est-il faux pour ce cas ? (<a href="cours.html#codes">cours, sections 2</a> et <a href="cours.html#filet">6</a>)</p>
+      </div>
+
+      <div class="breaker">
+        <h3>2. Coupe la base</h3>
+        <ol>
+          <li>L'application tourne. Arrête la base : <code>docker compose stop db</code>.</li>
+          <li>Demande la liste des exercices avec <code>curl -i</code>, et chronomètre. Combien de temps attends-tu, et que reçois-tu ?</li>
+          <li>Lis le log du serveur : quelle est la vraie cause ?</li>
+          <li>Relance la base (<code>docker compose start db</code>), et redemande la liste, <strong>sans redémarrer l'application</strong>.</li>
+        </ol>
+        <p class="question">❓ D'où viennent les 30 secondes d'attente ? Qu'aurait appris un attaquant si le client avait reçu le message du log ? (<a href="cours.html#filet">cours, section 6</a>)</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="criteres">
+      <h2><span class="num">✓</span> Critères de validation</h2>
+      <div class="progress"><div data-progress-for="m05-e03"></div></div>
+      <p class="progress-label" data-progress-label-for="m05-e03"></p>
+      <ul class="checklist" data-key="m05-e03">
+        <li><input type="checkbox" id="c1" checked><label for="c1"><code>NotFoundException</code> existe dans <code>common</code>, et les services l'utilisent pour toute ressource introuvable</label></li>
+        <li><input type="checkbox" id="c2" checked><label for="c2">Un nom d'exercice déjà pris est refusé par le service, avec un message clair</label></li>
+        <li><input type="checkbox" id="c3" checked><label for="c3">Les deux <code>GET</code> par identifiant renvoient directement le DTO</label></li>
+        <li><input type="checkbox" id="c4" checked><label for="c4"><code>ForgeExceptionHandler</code> traduit chaque exception en <code>ProblemDetail</code>, avec le bon code</label></li>
+        <li><input type="checkbox" id="c5" checked><label for="c5">Une erreur de validation liste les champs fautifs dans <code>errors</code></label></li>
+        <li><input type="checkbox" id="c6" checked><label for="c6">Une erreur inattendue donne un <code>500</code> générique, et son détail complet dans le log</label></li>
+        <li><input type="checkbox" id="c7" checked><label for="c7"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 66</code></strong>, <code>BUILD SUCCESS</code></label></li>
+        <li><input type="checkbox" id="c8"><label for="c8">Les vérifications <code>curl</code> de la section 6 donnent les réponses attendues</label></li>
+        <li><input type="checkbox" id="c9"><label for="c9">Les 2 expériences du « casse-le exprès » sont faites, et le code est remis en ordre</label></li>
+        <li><input type="checkbox" id="c10" checked><label for="c10">Les commits sont au format conventionnel, et poussés</label></li>
+      </ul>
+    </section>
+
+    <section id="commits">
+      <h2><span class="num">⎇</span> Commits proposés</h2>
+      <div class="commit"><code>feat(api): traduit les erreurs en réponses ProblemDetail</code></div>
+      <div class="commit"><code>docs(module-05): valide l'étape 2 et ajoute le cours et le TP de l'étape 3</code></div>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-05-api-rest/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Écrire par l'API · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 5 › Étape 2 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#post">1. Écrire avec HTTP</a></li>
+      <li><a href="#request-body">2. <code>@RequestBody</code> et les DTO de requête</a></li>
+      <li><a href="#validation">3. La validation</a></li>
+      <li><a href="#deux-barrieres">4. Deux barrières, pas une</a></li>
+      <li><a href="#action">5. Ce que renvoie une action</a></li>
+      <li><a href="#erreurs">6. Les erreurs métier, pour l'instant</a></li>
+      <li><a href="#tests">7. Lire les tests</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 5 · L'API REST avec Spring MVC · Étape 2</p>
+      <h1>Écrire par l'API</h1>
+      <p class="lead">Recevoir des données du client : le verbe <code>POST</code> et le corps de la requête, les DTO de requête, et la validation, qui refuse une donnée invalide avant qu'elle n'atteigne ton domaine.</p>
+      <div class="meta">
+        <span class="chip accent">Exemples : la bibliothèque (Book, Genre, Loan, Member)</span>
+        <span class="chip">Spring Boot 4.1.2</span>
+        <span class="chip">Jakarta Validation</span>
+        <span class="chip">Jackson 3</span>
+      </div>
+    </section>
+
+    <p>Les requêtes, réponses et messages cités ont été obtenus sur Forge. Les exemples de code portent sur la <strong>bibliothèque</strong> : à toi de les transposer.</p>
+
+    <!-- ============================================================ -->
+    <section id="post">
+      <h2><span class="num">1</span> Écrire avec HTTP</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Jusqu'ici, tu envoyais des enveloppes vides : « envoie-moi la fiche n° 1111 ». Pour <strong>créer</strong> quelque chose, il faut glisser une lettre dans l'enveloppe, et écrire dessus dans quelle langue elle est rédigée. En retour, on te répond : « c'est enregistré, voici son numéro de dossier ».</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique</div>
+        <p>Un <code>POST</code> transporte un <strong>corps</strong> : ici, du JSON. L'en-tête <code>Content-Type: application/json</code> dit au serveur comment le lire. La réponse <code>201 Created</code> indique qu'une ressource a été créée, et l'en-tête <code>Location</code> donne son adresse.</p>
+      </div>
+
+      <figure class="code terminal">
+        <figcaption>Terminal · Git Bash</figcaption>
+<pre><code class="language-bash">curl -i -X POST http://localhost:8090/api/exercises \
+     -H "Content-Type: application/json" \
+     -d '{"name": "Traction", "muscleGroup": "BACK"}'</code></pre>
+      </figure>
+
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Réponse réelle</figcaption>
+<pre><code><span class="http-part line">HTTP/1.1 201</span>
+<span class="http-part head">Location: /api/exercises/6a81b9e5-ebce-4153-bf7c-004454972db6</span>
+<span class="http-part head">Content-Type: application/json</span>
+
+<span class="http-part body">{"id":"6a81b9e5-ebce-4153-bf7c-004454972db6","name":"Traction","muscleGroup":"BACK"}</span></code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Option de curl</th><th>Effet</th></tr></thead>
+          <tbody>
+            <tr><td><code>-X POST</code></td><td>le verbe</td></tr>
+            <tr><td><code>-H "Content-Type: application/json"</code></td><td>un en-tête : le corps est du JSON</td></tr>
+            <tr><td><code>-d '…'</code></td><td>le corps de la requête</td></tr>
+            <tr><td><code>\</code> en fin de ligne</td><td>la commande continue à la ligne suivante</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p><strong>Sans le <code>Content-Type</code></strong>, curl annonce un formulaire web, et Spring refuse de lire le corps :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Réponse réelle</figcaption>
+<pre><code>HTTP/1.1 415
+Accept: application/json, application/*+json
+{"timestamp":"…","status":415,"error":"Unsupported Media Type","path":"/api/exercises"}</code></pre>
+      </figure>
+
+      <h3>Quel code renvoyer ?</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Code</th><th>Quand</th><th>Dans Forge</th></tr></thead>
+          <tbody>
+            <tr><td class="good">201 Created</td><td>une ressource <strong>adressable</strong> a été créée : <code>Location</code> donne son URL, le corps la décrit</td><td>créer un exercice, démarrer une séance</td></tr>
+            <tr><td class="good">200 OK</td><td>une action a modifié une ressource existante, et la réponse la renvoie à jour</td><td>noter une série, terminer une séance : la séance revient à jour</td></tr>
+            <tr><td class="good">204 No Content</td><td>l'action a réussi, et il n'y a rien à renvoyer</td><td>une suppression, plus tard</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p><strong>Pourquoi pas 201 pour une série ?</strong> Une série n'a pas d'adresse à elle : c'est une valeur de la séance (module 4). Il n'y a pas de <code>GET /api/sessions/{id}/sets/2</code> à mettre dans <code>Location</code>. Noter une série, c'est <strong>modifier la séance</strong> : <code>200</code>, et la séance à jour, que l'application mobile pourra afficher directement.</p>
+
+      <h3>Les URL d'action</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requête</th><th>Sens</th></tr></thead>
+          <tbody>
+            <tr><td><code>POST /api/books</code></td><td>créer un livre</td></tr>
+            <tr><td><code>POST /api/loans/{loanId}/books</code></td><td>ajouter un livre à un emprunt : une sous-collection</td></tr>
+            <tr><td><code>POST /api/loans/{loanId}/return</code></td><td>une <strong>action</strong> qui n'est ni une création ni une modification de champ : rendre l'emprunt</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Une action métier (« terminer », « rendre », « valider ») se modélise souvent par un <code>POST</code> sur une URL qui porte son nom. C'est plus clair qu'un <code>PATCH</code> qui modifierait le champ <code>status</code> à la main, et la règle métier (on ne termine pas deux fois une séance) reste dans le domaine.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="request-body">
+      <h2><span class="num">2</span> <code>@RequestBody</code> et les DTO de requête</h2>
+
+      <figure class="code">
+        <figcaption>Java · CreateBookRequest</figcaption>
+<pre><code class="language-java">public record CreateBookRequest(String title, Genre genre, LocalDate publicationDate) {
+}</code></pre>
+      </figure>
+
+      <figure class="code">
+        <figcaption>Java · BookController</figcaption>
+<pre><code class="language-java">@PostMapping                                                          // POST /api/books
+public ResponseEntity&lt;BookResponse&gt; createBook(@RequestBody CreateBookRequest request) {   // le JSON → un record
+    Book book = bookService.addBook(request.title(), request.genre(), request.publicationDate());
+    URI location = URI.create("/api/books/" + book.getId());           // l'adresse de la nouvelle ressource
+    return ResponseEntity.created(location)                            // 201 et l'en-tête Location
+            .body(BookResponse.from(book));                            // le corps : le livre créé
+}</code></pre>
+      </figure>
+
+      <ul>
+        <li><strong><code>@RequestBody</code></strong> : Jackson lit le corps de la requête et le transforme en <code>CreateBookRequest</code>. C'est le chemin inverse de la réponse.</li>
+        <li><strong><code>ResponseEntity.created(location)</code></strong> : le code <code>201</code> et l'en-tête <code>Location</code>. Un chemin relatif (<code>/api/books/…</code>) est valide en HTTP.</li>
+      </ul>
+
+      <h3>À quoi sert la ligne <code>URI location = …</code> ?</h3>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Tu déposes ton manteau au vestiaire. On ne te répond pas seulement « c'est rangé » : on te donne <strong>un ticket avec le numéro du cintre</strong>. Pour le récupérer, tu n'as pas besoin de savoir comment le vestiaire est organisé, tu tends le ticket.</p>
+      </div>
+
+      <p>L'en-tête <code>Location</code> est ce ticket : <strong>l'adresse où lire la ressource qui vient d'être créée</strong>. La ligne <code>URI location = URI.create("/api/books/" + book.getId())</code> fabrique cette adresse, et <code>ResponseEntity.created(location)</code> la place dans la réponse.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Morceau</th><th>Rôle</th></tr></thead>
+          <tbody>
+            <tr><td><code>"/api/books/" + book.getId()</code></td><td>l'adresse du nouveau livre, sous forme de texte. L'identifiant n'existe qu'<strong>après</strong> la création : seul le serveur peut la construire</td></tr>
+            <tr><td><code>URI.create(…)</code></td><td>transforme ce texte en objet <code>java.net.URI</code>, le type qu'attend <code>created(…)</code>, et vérifie au passage que c'est une adresse bien formée</td></tr>
+            <tr><td><code>ResponseEntity.created(location)</code></td><td>le code <code>201</code>, et l'en-tête <code>Location: /api/books/7a1c…</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p><strong>Pourquoi le client en a besoin, alors que le corps contient déjà l'identifiant ?</strong></p>
+      <ul>
+        <li><strong>Le client n'a pas à connaître la forme des URL.</strong> Avec <code>Location</code>, l'application mobile suit l'adresse qu'on lui donne, sans la recomposer à partir de l'<code>id</code>. Si un jour les adresses changent (<code>/api/v2/books/…</code>), seul le serveur change.</li>
+        <li><strong>C'est la convention de HTTP</strong> : une réponse <code>201</code> désigne la ressource créée par l'en-tête <code>Location</code>. Les outils et les bibliothèques HTTP la connaissent, et certains clients s'en servent pour enchaîner directement un <code>GET</code>.</li>
+        <li><strong>La création fonctionne aussi sans corps.</strong> Certaines API répondent <code>201</code> avec seulement <code>Location</code> : le client lit la ressource s'il en a besoin.</li>
+      </ul>
+
+      <p><strong>Sans cette ligne</strong>, on peut répondre <code>ResponseEntity.status(HttpStatus.CREATED).body(…)</code> : un <code>201</code> valide, mais sans adresse. La création marche, le client doit simplement deviner où lire la ressource. Dans Forge, le test <code>createsExercise</code> vérifie justement la présence de <code>Location</code>.</p>
+
+      <h3>Pourquoi un DTO de requête, et pas l'entité ?</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Recevoir l'entité <code>Book</code></th><th>Recevoir un <code>CreateBookRequest</code></th></tr></thead>
+          <tbody>
+            <tr><td>le client pourrait envoyer l'<code>id</code>, un statut, n'importe quel champ</td><td>le client n'envoie <strong>que</strong> ce qu'il a le droit de choisir</td></tr>
+            <tr><td>Jackson devrait construire une entité, avec un constructeur vide et sans tes <code>requireNonNull</code></td><td>l'entité est créée par ton service, avec ses règles</td></tr>
+            <tr><td>un seul objet pour la création, la modification et la réponse</td><td>un DTO par usage : ce que demande chaque endpoint est explicite</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Ce que Jackson fait d'un corps inattendu</h3>
+      <p>Tous ces cas ont été essayés sur Forge :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Le client envoie</th><th>Réponse</th><th>La raison, dans le log du serveur</th></tr></thead>
+          <tbody>
+            <tr><td>un champ en trop : <code>"color": "red"</code></td><td class="good">201</td><td>rien : un champ inconnu est <strong>ignoré</strong></td></tr>
+            <tr><td>un enum inconnu : <code>"muscleGroup": "ABS"</code></td><td class="bad">400</td><td><code>Cannot deserialize value of type `MuscleGroup` from String "ABS": not one of the values accepted for Enum class: [CHEST, SHOULDERS, LEGS, ARMS, BACK]</code></td></tr>
+            <tr><td>un JSON coupé : <code>{"name": "Gainage", </code></td><td class="bad">400</td><td><code>JSON parse error: Unexpected end-of-input within/between Object entries</code></td></tr>
+            <tr><td>un nombre absent, dans un attribut <code>double</code></td><td class="bad">400</td><td><code>Cannot map `null` into type `double` (set `DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES` to 'false' to allow)</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Jackson 2 ou Jackson 3</div>
+        <p>Le dernier cas a changé avec Jackson 3, utilisé par Spring Boot 4. Avec Jackson 2, un nombre absent devenait <strong>silencieusement 0</strong> : une série à 0 kg pouvait être enregistrée sans aucune erreur. Beaucoup de tutoriels décrivent encore cet ancien comportement.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="validation">
+      <h2><span class="num">3</span> La validation</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>À l'accueil de la bibliothèque, on vérifie que le formulaire d'inscription est rempli : un nom, une date de naissance plausible. Un formulaire incomplet est rendu <strong>tout de suite</strong>, avec la case qui pose problème. Il ne remonte jamais jusqu'au bureau du directeur.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique</div>
+        <p><strong>Jakarta Validation</strong> (anciennement <em>Bean Validation</em>) est une spécification : des annotations posées sur les champs. <strong>Hibernate Validator</strong> en est l'implémentation, apportée par <code>spring-boot-starter-validation</code>. <code>@Valid</code>, sur le paramètre du controller, déclenche la vérification <strong>avant</strong> l'appel de ta méthode.</p>
+      </div>
+
+      <figure class="code">
+        <figcaption>Java · CreateBookRequest, avec ses règles</figcaption>
+<pre><code class="language-java">public record CreateBookRequest(
+        @NotBlank @Size(max = 200) String title,       // ni null, ni vide, ni que des espaces ; 200 caractères au plus
+        @NotNull Genre genre,
+        @NotNull @PastOrPresent LocalDate publicationDate
+) {
+}</code></pre>
+      </figure>
+
+      <figure class="code">
+        <figcaption>Java · BookController</figcaption>
+<pre><code class="language-java">public ResponseEntity&lt;BookResponse&gt; createBook(@Valid @RequestBody CreateBookRequest request) {
+    …                                                  // si une règle échoue, on n'arrive jamais ici
+}</code></pre>
+      </figure>
+
+      <h3>Les annotations les plus utiles</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Annotation</th><th>Refuse</th></tr></thead>
+          <tbody>
+            <tr><td><code>@NotNull</code></td><td><code>null</code> (un champ absent du JSON arrive à <code>null</code>)</td></tr>
+            <tr><td><code>@NotEmpty</code></td><td><code>null</code> et <code>""</code> (ou une liste vide)</td></tr>
+            <tr><td><code>@NotBlank</code></td><td><code>null</code>, <code>""</code> et <code>"   "</code> : <strong>le bon choix pour un texte</strong></td></tr>
+            <tr><td><code>@Size(min = …, max = …)</code></td><td>un texte ou une liste trop court ou trop long</td></tr>
+            <tr><td><code>@Min(1)</code> / <code>@Max(…)</code></td><td>un entier hors bornes</td></tr>
+            <tr><td><code>@DecimalMin("1.0")</code> / <code>@DecimalMax("10.0")</code></td><td>un décimal hors bornes (la borne s'écrit en texte, pour rester exacte)</td></tr>
+            <tr><td><code>@Positive</code>, <code>@PositiveOrZero</code></td><td>un nombre négatif (ou nul)</td></tr>
+            <tr><td><code>@Past</code>, <code>@PastOrPresent</code>, <code>@Future</code></td><td>une date du mauvais côté d'aujourd'hui</td></tr>
+            <tr><td><code>@Email</code>, <code>@Pattern(regexp = …)</code></td><td>un texte qui n'a pas la bonne forme</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Ce qui se passe quand une règle échoue</h3>
+      <p>Spring lève une <code>MethodArgumentNotValidException</code>, et répond <code>400</code>. Le log du serveur donne le détail, en français, puisque Hibernate Validator suit la langue de la machine :</p>
+
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Log réel du serveur (abrégé)</figcaption>
+<pre><code>Resolved [MethodArgumentNotValidException: Validation failed for argument [0] in public ResponseEntity&lt;ExerciseResponse&gt;
+ExerciseController.createExercise(CreateExerciseRequest): [Field error in object 'createExerciseRequest' on field 'name':
+rejected value [   ]; … default message [ne doit pas être vide]]</code></pre>
+      </figure>
+
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Ce que reçoit le client</figcaption>
+<pre><code>HTTP/1.1 400
+{"timestamp":"2026-12-02T00:01:24.077Z","status":400,"error":"Bad Request","path":"/api/exercises"}</code></pre>
+      </figure>
+
+      <p>Le client sait que sa requête est refusée, mais pas <strong>pourquoi</strong>. Pour une application mobile, il faudra dire quel champ pose problème : ce sera l'étape 3.</p>
+
+      <h3>Des types objets, et <code>@NotNull</code></h3>
+      <p>Pour un nombre obligatoire, préfère <code>Integer</code> ou <code>Double</code>, avec <code>@NotNull</code>, plutôt que <code>int</code> ou <code>double</code> :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Champ absent du JSON</th><th>L'erreur</th><th>Ce qu'on peut en dire au client</th></tr></thead>
+          <tbody>
+            <tr><td><code>double weightKg</code></td><td>une erreur de <strong>lecture du JSON</strong> (<code>HttpMessageNotReadableException</code>)</td><td>« JSON illisible » : aucun champ désigné</td></tr>
+            <tr class="highlight"><td><code>@NotNull Double weightKg</code></td><td>une erreur de <strong>validation</strong>, sur le champ <code>weightKg</code></td><td>« weightKg : ne doit pas être nul » : le champ exact</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="deux-barrieres">
+      <h2><span class="num">4</span> Deux barrières, pas une</h2>
+
+      <p>Ton domaine se protège déjà : le constructeur compact de <code>SetEntry</code> refuse 0 répétition. Pourquoi valider aussi dans l'API ?</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th></th><th>La validation de l'API (<code>@Valid</code>)</th><th>Les règles du domaine</th></tr></thead>
+          <tbody>
+            <tr><td>Où</td><td>à l'entrée, sur le DTO de requête</td><td>dans les entités et les valeurs</td></tr>
+            <tr><td>Rôle</td><td>refuser tôt, avec un <code>400</code> et le champ fautif</td><td>garantir qu'un objet invalide n'existe <strong>jamais</strong>, quel que soit l'appelant : l'API, la démo, un test, un futur import</td></tr>
+            <tr><td>Si elle manque</td><td>le domaine refuse quand même… mais avec une exception, donc un <code>500</code></td><td>un objet invalide peut être enregistré</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Sans <code>@Valid</code>, une série à 0 répétition traverse le controller, atteint <code>SetEntry</code>, qui lève son exception. Le client reçoit une <strong>erreur 500</strong>, comme si le serveur avait planté :</p>
+
+      <figure class="code error">
+        <figcaption>Log réel du serveur, sans @Valid</figcaption>
+<pre><code>Servlet.service() for servlet [dispatcherServlet] … threw exception [Request processing failed:
+java.lang.IllegalArgumentException: le nombre de répétitions doit être supérieur ou égal à 1 : 0]</code></pre>
+      </figure>
+
+      <div class="callout rule">
+        <div class="callout-title">À retenir</div>
+        <p>La validation de l'API sert le <strong>client</strong> : un refus clair, au bon endroit. Les règles du domaine servent la <strong>cohérence des données</strong> : elles ne disparaissent jamais. Les deux se répètent un peu, et c'est normal.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="action">
+      <h2><span class="num">5</span> Ce que renvoie une action</h2>
+
+      <p>Pour renvoyer la séance à jour après « noter une série » ou « terminer la séance », le service doit <strong>renvoyer la séance</strong>, au lieu de <code>void</code>. Et comme <code>open-in-view</code> est désactivé (étape 1), cette séance doit sortir du service <strong>avec ses séries déjà chargées</strong>.</p>
+
+      <figure class="code">
+        <figcaption>Java · LoanService</figcaption>
+<pre><code class="language-java">public Loan returnLoan(UUID loanId) {
+    Loan loan = findLoanOrThrow(loanId);       // chargé avec ses livres (JOIN FETCH)
+    loan.markReturned();                       // la règle métier, dans l'entité
+    return loanRepository.save(loan);          // l'emprunt à jour, complet, pour le controller
+}
+
+private Loan findLoanOrThrow(UUID loanId) {
+    return loanRepository.findWithBooksById(loanId)
+            .orElseThrow(() -&gt; new IllegalArgumentException("Emprunt introuvable : " + loanId));
+}</code></pre>
+      </figure>
+
+      <p><strong>Pourquoi charger les livres, alors que <code>markReturned</code> n'y touche pas ?</strong> Parce que le controller, lui, va les afficher dans la réponse, <strong>après</strong> la fin de la transaction. Avec un simple <code>findById</code>, le carton resterait fermé, et la conversion en DTO lèverait une <code>LazyInitializationException</code>.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="erreurs">
+      <h2><span class="num">6</span> Les erreurs métier, pour l'instant</h2>
+
+      <p>La validation ne voit que la <strong>forme</strong> des données. Certaines erreurs ne se découvrent que dans le service, ou dans la base. Pour l'instant, elles répondent toutes <code>500</code> :</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requête</th><th>L'exception (log réel)</th><th>Aujourd'hui</th><th>Le bon code</th></tr></thead>
+          <tbody>
+            <tr><td>créer un exercice dont le nom existe déjà</td><td><code>DataIntegrityViolationException</code> : <code>duplicate key value violates unique constraint "exercises_name_key"</code></td><td class="bad">500</td><td><code>409 Conflict</code></td></tr>
+            <tr><td>noter une série d'un exercice inconnu</td><td><code>IllegalArgumentException: Exercice introuvable : 9999…</code></td><td class="bad">500</td><td><code>404 Not Found</code></td></tr>
+            <tr><td>noter une série dans une séance terminée</td><td><code>IllegalStateException: La séance est terminée, impossible d'ajouter une série</code></td><td class="bad">500</td><td><code>409 Conflict</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Un <code>500</code> dit « le serveur a planté », alors que c'est le client qui demande quelque chose d'impossible. Traduire chaque exception en bon code HTTP, avec un message utile, c'est l'objet de l'étape 3.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="tests">
+      <h2><span class="num">7</span> Lire les tests de cette étape</h2>
+
+      <figure class="code">
+        <figcaption>Java · un POST simulé avec MockMvc</figcaption>
+<pre><code class="language-java">mockMvc.perform(post("/api/books")
+                .contentType(MediaType.APPLICATION_JSON)                // l'en-tête Content-Type
+                .content("""
+                        {"title": "Dune", "genre": "NOVEL", "publicationDate": "1965-08-01"}
+                        """))                                            // le corps : un bloc de texte Java
+        .andExpect(status().isCreated())                                // 201
+        .andExpect(header().string("Location", startsWith("/api/books/")))
+        .andExpect(jsonPath("$.title").value("Dune"));</code></pre>
+      </figure>
+
+      <ul>
+        <li><strong><code>"""…"""</code></strong> : un bloc de texte Java, pratique pour écrire du JSON sans échapper les guillemets.</li>
+        <li><strong><code>startsWith(…)</code></strong> : l'identifiant est aléatoire, on vérifie seulement le début de l'adresse.</li>
+        <li><strong>Après un refus</strong>, les tests comptent les lignes en base avec <code>JdbcClient</code> : un <code>400</code> ne doit rien avoir enregistré.</li>
+      </ul>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="../01-premiers-endpoints/cours.html">← Étape 1 : les premiers endpoints</a>
+      <a class="btn primary" href="tp.html">Le TP de cette étape →</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

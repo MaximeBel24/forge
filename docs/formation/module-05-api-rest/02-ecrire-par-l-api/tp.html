@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Écrire par l'API · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 5 › Étape 2 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn" href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#t1">1. La validation</a></li>
+      <li><a href="#t2">2. Les DTO de requête</a></li>
+      <li><a href="#t3">3. Le service renvoie la séance</a></li>
+      <li><a href="#t4">4. Les endpoints d'écriture</a></li>
+      <li><a href="#t5">5. Les tests</a></li>
+      <li><a href="#t6">6. Vérifier avec curl</a></li>
+      <li><a href="#casse">🔨 Casse-le exprès</a></li>
+      <li><a href="#criteres">Critères de validation</a></li>
+      <li><a href="#commits">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 5 · Étape 2 · Travaux pratiques</p>
+      <h1>Écrire par l'API</h1>
+      <p class="lead">Créer un exercice, démarrer une séance, noter des séries, terminer la séance : toute une séance de salle, pilotée par HTTP. Et refuser en <code>400</code> ce qui est invalide, avant que ça n'atteigne ton domaine.</p>
+      <div class="meta">
+        <span class="chip accent">✅ Terminé</span>
+        <span class="chip">Branche module-05-api-rest</span>
+        <span class="chip">Cible : 58 tests</span>
+      </div>
+    </section>
+
+    <div class="callout tech">
+      <div class="callout-title">Avant de commencer</div>
+      <p>La base doit tourner (<code>docker compose up -d</code>). Pour les commandes <code>curl</code> avec un corps JSON, utilise <strong>Git Bash</strong> : les guillemets y sont bien plus simples que dans PowerShell.</p>
+    </div>
+
+    <div class="callout ok">
+      <div class="callout-title">✅ Déjà fait pour toi</div>
+      <p>Les tests de l'étape sont déjà dans ton dossier (<a href="#t5">section 5</a>). Ils ne compilent qu'une fois les sections 1 à 4 terminées : c'est normal.</p>
+    </div>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t1">
+      <h3><span class="step">1</span> La validation</h3>
+      <div class="files"><span class="chip">pom.xml</span></div>
+      <p>Ajoute cette dépendance, sans version, après <code>spring-boot-starter-webmvc</code>. Puis recharge Maven (<code>Ctrl+Shift+O</code>).</p>
+      <figure class="code">
+        <figcaption>XML · pom.xml</figcaption>
+<pre><code class="language-xml">&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-starter-validation&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+      </figure>
+    </section>
+
+    <section class="task" id="t2">
+      <h3><span class="step">2</span> Les DTO de requête</h3>
+      <div class="files">
+        <span class="chip">exercise/CreateExerciseRequest.java</span>
+        <span class="chip">workout/StartSessionRequest.java</span>
+        <span class="chip">workout/LogSetRequest.java</span>
+      </div>
+
+      <p>Trois <code>record</code>, sur le modèle de <code>CreateBookRequest</code> (<a href="cours.html#validation">cours, section 3</a>). Les annotations viennent de <code>jakarta.validation.constraints</code>.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Record</th><th>Champ</th><th>Type</th><th>Règle</th></tr></thead>
+          <tbody>
+            <tr><td rowspan="2"><code>CreateExerciseRequest</code></td><td><code>name</code></td><td><code>String</code></td><td>pas vide ni que des espaces, 100 caractères au plus</td></tr>
+            <tr><td><code>muscleGroup</code></td><td><code>MuscleGroup</code></td><td>obligatoire</td></tr>
+            <tr><td rowspan="2"><code>StartSessionRequest</code></td><td><code>date</code></td><td><code>LocalDate</code></td><td>obligatoire</td></tr>
+            <tr><td><code>type</code></td><td><code>SessionType</code></td><td>obligatoire</td></tr>
+            <tr><td rowspan="4"><code>LogSetRequest</code></td><td><code>exerciseId</code></td><td><code>UUID</code></td><td>obligatoire</td></tr>
+            <tr><td><code>reps</code></td><td><code>Integer</code></td><td>obligatoire, au moins 1</td></tr>
+            <tr><td><code>weightKg</code></td><td><code>Double</code></td><td>obligatoire, au moins 0</td></tr>
+            <tr><td><code>rpe</code></td><td><code>Double</code></td><td>obligatoire, entre 1 et 10</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Pourquoi <code>Integer</code> et <code>Double</code>, et pas <code>int</code> et <code>double</code> ? Le <a href="cours.html#validation">cours (section 3, « Des types objets »)</a> l'explique.</p>
+    </section>
+
+    <section class="task" id="t3">
+      <h3><span class="step">3</span> Le service renvoie la séance</h3>
+      <div class="files"><span class="chip">workout/WorkoutService.java</span></div>
+
+      <p>Sur le modèle de <code>LoanService.returnLoan</code> (<a href="cours.html#action">cours, section 5</a>) :</p>
+      <ul>
+        <li><strong><code>logSet</code></strong> et <strong><code>finishSession</code></strong> renvoient la séance (<code>WorkoutSession</code>) au lieu de <code>void</code>.</li>
+        <li><strong><code>findSessionOrThrow</code></strong> utilise <code>findWithSetsById</code> au lieu de <code>findById</code> : la séance renvoyée doit avoir ses séries chargées.</li>
+      </ul>
+      <p>Les tests unitaires existants (<code>WorkoutServiceTest</code>) ne changent pas : ils ignorent simplement la valeur renvoyée.</p>
+    </section>
+
+    <section class="task" id="t4">
+      <h3><span class="step">4</span> Les endpoints d'écriture</h3>
+      <div class="files">
+        <span class="chip">exercise/ExerciseController.java</span>
+        <span class="chip">workout/SessionController.java</span>
+      </div>
+
+      <p>Sur le modèle de <code>createBook</code> (<a href="cours.html#request-body">cours, sections 2</a> et <a href="cours.html#validation">3</a>). Chaque corps de requête est lu avec <code>@RequestBody</code> et vérifié avec <code>@Valid</code>.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requête</th><th>Corps</th><th>Réponse</th></tr></thead>
+          <tbody>
+            <tr><td><code>POST /api/exercises</code></td><td><code>CreateExerciseRequest</code></td><td><code>201</code>, <code>Location: /api/exercises/{id}</code>, et l'exercice créé</td></tr>
+            <tr><td><code>POST /api/sessions</code></td><td><code>StartSessionRequest</code></td><td><code>201</code>, <code>Location: /api/sessions/{id}</code>, et la séance créée</td></tr>
+            <tr><td><code>POST /api/sessions/{sessionId}/sets</code></td><td><code>LogSetRequest</code></td><td><code>200</code> et la séance à jour</td></tr>
+            <tr><td><code>POST /api/sessions/{sessionId}/finish</code></td><td>aucun</td><td><code>200</code> et la séance à jour</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Les réponses réutilisent <code>ExerciseResponse</code> et <code>SessionResponse</code> de l'étape 1.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="t5">
+      <h2><span class="num">5</span> Les tests</h2>
+
+      <div class="callout ok">
+        <div class="callout-title">✅ Écrits pour toi</div>
+        <p>Les deux classes de tests de controllers ont été complétées (<a href="cours.html#tests">cours, section 7</a>).</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Classe</th><th>Test</th><th>Ce qu'il prouve</th></tr></thead>
+          <tbody>
+            <tr><td rowspan="3"><code>ExerciseControllerTest</code></td><td><code>createsExercise</code></td><td><code>201</code>, un <code>Location</code> en <code>/api/exercises/…</code>, et l'exercice est en base</td></tr>
+            <tr><td><code>refusesBlankName</code></td><td>un nom fait d'espaces donne <code>400</code>, et rien n'est enregistré</td></tr>
+            <tr><td><code>refusesMissingMuscleGroup</code></td><td>un groupe musculaire absent donne <code>400</code></td></tr>
+            <tr><td rowspan="5"><code>SessionControllerTest</code></td><td><code>startsSession</code></td><td><code>201</code>, un <code>Location</code>, une séance en cours, sans série</td></tr>
+            <tr><td><code>refusesSessionWithoutType</code></td><td>un type absent donne <code>400</code></td></tr>
+            <tr><td><code>logsSet</code></td><td><code>200</code>, la séance à jour avec sa série n° 1 et son 1RM arrondi</td></tr>
+            <tr><td><code>refusesInvalidSets</code></td><td>0 répétition, un RPE de 11 ou une charge absente donnent <code>400</code>, et aucune série n'est enregistrée</td></tr>
+            <tr><td><code>finishesSession</code></td><td><code>200</code>, une séance terminée, avec ses séries chargées</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="code terminal">
+        <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw clean test</code></pre>
+      </figure>
+      <p>✅ Attendu : <strong><code>Tests run: 58</code></strong>, <code>BUILD SUCCESS</code>.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="t6">
+      <h2><span class="num">6</span> Vérifier avec curl</h2>
+
+      <p>Lance l'application (<code>./mvnw spring-boot:run</code>), puis, dans un deuxième onglet Git Bash, joue une séance complète.</p>
+
+      <figure class="code terminal">
+        <figcaption>Git Bash · 1. démarrer une séance</figcaption>
+<pre><code class="language-bash">curl -i -X POST http://localhost:8090/api/sessions \
+     -H "Content-Type: application/json" \
+     -d '{"date": "2026-12-02", "type": "PUSH"}'</code></pre>
+      </figure>
+      <p>Repère le code <code>201</code>, l'en-tête <code>Location</code>, et copie l'<code>id</code> de la séance.</p>
+
+      <figure class="code terminal">
+        <figcaption>Git Bash · 2. noter une série (remplace ID_SEANCE)</figcaption>
+<pre><code class="language-bash">curl -X POST http://localhost:8090/api/sessions/ID_SEANCE/sets \
+     -H "Content-Type: application/json" \
+     -d '{"exerciseId": "11111111-1111-1111-1111-111111111111", "reps": 5, "weightKg": 90, "rpe": 8}'</code></pre>
+      </figure>
+      <p><strong>Attendu</strong> : la séance, avec une série n° 1, <code>"weightKg":90.0</code> et <code>"estimatedOneRepMax":105.0</code>. Note-en une deuxième, puis :</p>
+
+      <figure class="code terminal">
+        <figcaption>Git Bash · 3. terminer la séance</figcaption>
+<pre><code class="language-bash">curl -X POST http://localhost:8090/api/sessions/ID_SEANCE/finish</code></pre>
+      </figure>
+      <p><strong>Attendu</strong> : <code>"status":"FINISHED"</code>, avec les deux séries.</p>
+
+      <figure class="code terminal">
+        <figcaption>Git Bash · 4. créer un exercice</figcaption>
+<pre><code class="language-bash">curl -i -X POST http://localhost:8090/api/exercises \
+     -H "Content-Type: application/json" \
+     -d '{"name": "Traction", "muscleGroup": "BACK"}'</code></pre>
+      </figure>
+      <p>Relance exactement la même commande : quel code obtiens-tu, cette fois ? (<a href="cours.html#erreurs">cours, section 6</a>)</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="casse">
+      <h2><span class="num">🔨</span> Casse-le exprès</h2>
+
+      <div class="breaker">
+        <h3>1. Le domaine seul face au client</h3>
+        <ol>
+          <li>Dans <code>SessionController</code>, retire <code>@Valid</code> devant le corps de <code>logSet</code>, puis relance l'application.</li>
+          <li>Note une série avec <code>"reps": 0</code>. Quel code reçoit le client ? Que dit le log du serveur ?</li>
+          <li>Remets <code>@Valid</code>, relance, et refais la même requête.</li>
+        </ol>
+        <p class="question">❓ Le domaine a refusé la série dans les deux cas : qu'est-ce qui change pour le client ? Pourquoi garder les deux barrières ? (<a href="cours.html#deux-barrieres">cours, section 4</a>)</p>
+      </div>
+
+      <div class="breaker">
+        <h3>2. Le client à l'aveugle</h3>
+        <p>Envoie ces quatre requêtes refusées. Pour chacune, compare ce que reçoit le client avec ce qu'écrit le log du serveur (le <code>Resolved […]</code> dans le terminal 1) :</p>
+        <figure class="code terminal">
+          <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">curl -i -X POST http://localhost:8090/api/exercises -H "Content-Type: application/json" -d '{"name": "   ", "muscleGroup": "BACK"}'
+curl -i -X POST http://localhost:8090/api/exercises -H "Content-Type: application/json" -d '{"name": "Gainage", "muscleGroup": "ABS"}'
+curl -i -X POST http://localhost:8090/api/exercises -H "Content-Type: application/json" -d '{"name": "Gainage", '
+curl -i -X POST http://localhost:8090/api/exercises -d '{"name": "Gainage", "muscleGroup": "CHEST"}'</code></pre>
+        </figure>
+        <p class="question">❓ Avec seulement ce que reçoit le client, l'application mobile pourrait-elle dire à l'utilisateur quel champ corriger ? C'est le problème que règle l'étape 3. (<a href="cours.html#validation">cours, section 3</a>)</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="criteres">
+      <h2><span class="num">✓</span> Critères de validation</h2>
+      <div class="progress"><div data-progress-for="m05-e02"></div></div>
+      <p class="progress-label" data-progress-label-for="m05-e02"></p>
+      <ul class="checklist" data-key="m05-e02">
+        <li><input type="checkbox" id="c1" checked><label for="c1"><code>spring-boot-starter-validation</code> est dans le <code>pom.xml</code></label></li>
+        <li><input type="checkbox" id="c2" checked><label for="c2">Les trois DTO de requête portent leurs règles, avec des types objets pour les nombres</label></li>
+        <li><input type="checkbox" id="c3" checked><label for="c3">Chaque corps de requête est vérifié avec <code>@Valid</code></label></li>
+        <li><input type="checkbox" id="c4" checked><label for="c4">Une création répond <code>201</code> avec un <code>Location</code>, une action répond <code>200</code> avec la séance à jour</label></li>
+        <li><input type="checkbox" id="c5" checked><label for="c5"><code>logSet</code> et <code>finishSession</code> renvoient une séance avec ses séries chargées</label></li>
+        <li><input type="checkbox" id="c6" checked><label for="c6"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 58</code></strong>, <code>BUILD SUCCESS</code></label></li>
+        <li><input type="checkbox" id="c7"><label for="c7">Une séance complète a été jouée avec <code>curl</code> : démarrer, noter, terminer</label></li>
+        <li><input type="checkbox" id="c8" checked><label for="c8">Les 2 expériences du « casse-le exprès » sont faites, et le code est remis en ordre</label></li>
+        <li><input type="checkbox" id="c9" checked><label for="c9">Les commits sont au format conventionnel, et poussés</label></li>
+      </ul>
+    </section>
+
+    <section id="commits">
+      <h2><span class="num">⎇</span> Commits proposés</h2>
+      <div class="commit"><code>build: ajoute la validation des requêtes</code></div>
+      <div class="commit"><code>feat(exercise): crée un exercice par l'API</code></div>
+      <div class="commit"><code>feat(workout): démarre, complète et termine une séance par l'API</code></div>
+      <div class="commit"><code>docs(module-05): valide l'étape 1 et ajoute le cours et le TP de l'étape 2</code></div>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-05-api-rest/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

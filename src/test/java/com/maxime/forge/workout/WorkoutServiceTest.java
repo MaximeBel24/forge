@@ -1,5 +1,6 @@
 package com.maxime.forge.workout;
 
+import com.maxime.forge.common.NotFoundException;
 import com.maxime.forge.notification.FakeRecordNotifier;
 import com.maxime.forge.exercise.Exercise;
 import com.maxime.forge.exercise.ExerciseRepository;
@@ -79,7 +80,7 @@ public class WorkoutServiceTest {
 
         UUID unknowsExerciseId = UUID.randomUUID();
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        NotFoundException e = assertThrows(NotFoundException.class,
                 () -> workoutService.logSet(sessionId, unknowsExerciseId, 6, 60, 7));
         assertTrue(e.getMessage().contains("Exercice introuvable"));
     }

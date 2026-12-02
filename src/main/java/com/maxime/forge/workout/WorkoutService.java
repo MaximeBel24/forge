@@ -1,5 +1,6 @@
 package com.maxime.forge.workout;
 
+import com.maxime.forge.common.NotFoundException;
 import com.maxime.forge.exercise.Exercise;
 import com.maxime.forge.exercise.ExerciseRepository;
 import com.maxime.forge.notification.RecordNotifier;
@@ -35,19 +36,19 @@ public class WorkoutService {
         return sessionRepository.save(session);
     }
 
-    public void logSet(UUID sessionId, UUID exerciseId, int reps, double weightKg, double rpe) {
+    public WorkoutSession logSet(UUID sessionId, UUID exerciseId, int reps, double weightKg, double rpe) {
 
-        WorkoutSession session = findSessionOrThrow(sessionId);
+        WorkoutSession session = getSession(sessionId);
 
         Exercise exercise = exerciseRepository.findById(exerciseId)
-                .orElseThrow(() -> new IllegalArgumentException("Exercice introuvable : " + exerciseId));
+                .orElseThrow(() -> new NotFoundException("Exercice introuvable : " + exerciseId));
 
         SetEntry set = new SetEntry(exercise, reps, weightKg, rpe);
 
         double bestOneRepMax = findBestOneRepMax(exerciseId);
 
         session.addSet(set);
-        sessionRepository.save(session);
+        WorkoutSession savedSession = sessionRepository.save(session);
 
         double setOneRepMax = set.estimatedOneRepMax();
 
@@ -55,20 +56,23 @@ public class WorkoutService {
             recordNotifier.notifyRecord(exercise, setOneRepMax);
         }
 
+        return savedSession;
+
     }
 
-    public void finishSession(UUID sessionId) {
+    public WorkoutSession finishSession(UUID sessionId) {
 
-        WorkoutSession session = findSessionOrThrow(sessionId);
+        WorkoutSession session = getSession(sessionId);
 
         session.finish();
 
-        sessionRepository.save(session);
+        return sessionRepository.save(session);
     }
 
-    private WorkoutSession findSessionOrThrow(UUID sessionId) {
-        return sessionRepository.findById(sessionId)
-                .orElseThrow(() -> new IllegalArgumentException("Séance introuvable : " + sessionId));
+    @Transactional(readOnly = true)
+    public WorkoutSession getSession(UUID sessionId) {
+        return sessionRepository.findWithSetsById(sessionId)
+                .orElseThrow(() -> new NotFoundException("Séance introuvable : " + sessionId));
     }
 
     private double findBestOneRepMax(UUID exerciseId) {

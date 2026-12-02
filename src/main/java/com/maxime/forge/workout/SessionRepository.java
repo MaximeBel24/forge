@@ -16,4 +16,7 @@ public interface SessionRepository extends Repository<WorkoutSession, UUID> {
 
     @Query("SELECT s FROM WorkoutSession ws JOIN ws.sets s WHERE s.exercise.id = :exerciseId")
     List<SetEntry> findSetsByExerciseId(UUID exerciseId);
+
+    @Query("SELECT ws From WorkoutSession ws LEFT JOIN FETCH ws.sets WHERE ws.id = :sessionId")
+    Optional<WorkoutSession> findWithSetsById(UUID sessionId);
 }
