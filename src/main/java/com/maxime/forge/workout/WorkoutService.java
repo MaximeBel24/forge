@@ -36,7 +36,7 @@ public class WorkoutService {
         return sessionRepository.save(session);
     }
 
-    public void logSet(UUID sessionId, UUID exerciseId, int reps, double weightKg, double rpe) {
+    public WorkoutSession logSet(UUID sessionId, UUID exerciseId, int reps, double weightKg, double rpe) {
 
         WorkoutSession session = findSessionOrThrow(sessionId);
 
@@ -48,7 +48,7 @@ public class WorkoutService {
         double bestOneRepMax = findBestOneRepMax(exerciseId);
 
         session.addSet(set);
-        sessionRepository.save(session);
+        WorkoutSession savedSession = sessionRepository.save(session);
 
         double setOneRepMax = set.estimatedOneRepMax();
 
@@ -56,15 +56,17 @@ public class WorkoutService {
             recordNotifier.notifyRecord(exercise, setOneRepMax);
         }
 
+        return savedSession;
+
     }
 
-    public void finishSession(UUID sessionId) {
+    public WorkoutSession finishSession(UUID sessionId) {
 
         WorkoutSession session = findSessionOrThrow(sessionId);
 
         session.finish();
 
-        sessionRepository.save(session);
+        return sessionRepository.save(session);
     }
 
     @Transactional(readOnly = true)
@@ -73,7 +75,7 @@ public class WorkoutService {
     }
 
     private WorkoutSession findSessionOrThrow(UUID sessionId) {
-        return sessionRepository.findById(sessionId)
+        return sessionRepository.findWithSetsById(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("Séance introuvable : " + sessionId));
     }
 

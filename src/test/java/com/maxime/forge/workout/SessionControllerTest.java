@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -15,8 +16,11 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -38,18 +42,35 @@ class SessionControllerTest {
     @Autowired
     private WorkoutService workoutService;
 
+    private UUID benchPressId;
+
     @BeforeEach
     void cleanDatabase() {
         String database = jdbcClient.sql("SELECT current_database()").query(String.class).single();
         assertEquals("forge_test", database);
 
         jdbcClient.sql("TRUNCATE set_entries, workout_sessions, exercises").update();
+
+        benchPressId = exerciseService.createExercise("Développé couché", MuscleGroup.CHEST).getId();
+    }
+
+    private UUID startPushSession() {
+        return workoutService.startSession(LocalDate.of(2026, 11, 26), SessionType.PUSH).getId();
+    }
+
+    private String setJson(String reps, String weightKg, String rpe) {
+        return """
+                {"exerciseId": "%s", "reps": %s, "weightKg": %s, "rpe": %s}
+                """.formatted(benchPressId, reps, weightKg, rpe);
+    }
+
+    private int setsInDatabase() {
+        return jdbcClient.sql("SELECT count(*) FROM set_entries").query(Integer.class).single();
     }
 
     @Test
     void returnsSessionWithItsSets() throws Exception {
-        UUID benchPressId = exerciseService.createExercise("Développé couché", MuscleGroup.CHEST).getId();
-        UUID sessionId = workoutService.startSession(LocalDate.of(2026, 11, 26), SessionType.PUSH).getId();
+        UUID sessionId = startPushSession();
         workoutService.logSet(sessionId, benchPressId, 8, 80, 7);
         workoutService.logSet(sessionId, benchPressId, 3, 95, 9);
 
@@ -69,5 +90,79 @@ class SessionControllerTest {
     void returns404ForUnknownSession() throws Exception {
         mockMvc.perform(get("/api/sessions/{id}", UUID.randomUUID()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void startsSession() throws Exception {
+        mockMvc.perform(post("/api/sessions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"date": "2026-12-02", "type": "PULL"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", startsWith("/api/sessions/")))
+                .andExpect(jsonPath("$.date").value("2026-12-02"))
+                .andExpect(jsonPath("$.type").value("PULL"))
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.sets", hasSize(0)));
+    }
+
+    @Test
+    void refusesSessionWithoutType() throws Exception {
+        mockMvc.perform(post("/api/sessions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"date": "2026-12-02"}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void logsSet() throws Exception {
+        UUID sessionId = startPushSession();
+
+        mockMvc.perform(post("/api/sessions/{id}/sets", sessionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(setJson("3", "95", "9")))
+                .andExpect(status().isOk())                                          // la séance à jour
+                .andExpect(jsonPath("$.sets", hasSize(1)))
+                .andExpect(jsonPath("$.sets[0].setNumber").value(1))
+                .andExpect(jsonPath("$.sets[0].estimatedOneRepMax").value(104.5));
+
+        assertEquals(1, setsInDatabase());
+    }
+
+    @Test
+    void refusesInvalidSets() throws Exception {
+        UUID sessionId = startPushSession();
+
+        // Zéro répétition, un RPE de 11, puis une charge absente : trois 400, et rien en base.
+        mockMvc.perform(post("/api/sessions/{id}/sets", sessionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(setJson("0", "95", "9")))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/sessions/{id}/sets", sessionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(setJson("3", "95", "11")))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/sessions/{id}/sets", sessionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"exerciseId": "%s", "reps": 3, "rpe": 9}
+                                """.formatted(benchPressId)))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(0, setsInDatabase());
+    }
+
+    @Test
+    void finishesSession() throws Exception {
+        UUID sessionId = startPushSession();
+        workoutService.logSet(sessionId, benchPressId, 8, 80, 7);
+
+        mockMvc.perform(post("/api/sessions/{id}/finish", sessionId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("FINISHED"))
+                .andExpect(jsonPath("$.sets", hasSize(1)));                          // les séries sont chargées
     }
 }
