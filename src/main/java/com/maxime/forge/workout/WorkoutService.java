@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -64,6 +65,11 @@ public class WorkoutService {
         session.finish();
 
         sessionRepository.save(session);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<WorkoutSession> findSession(UUID sessionId) {
+        return sessionRepository.findWithSetsById(sessionId);
     }
 
     private WorkoutSession findSessionOrThrow(UUID sessionId) {
