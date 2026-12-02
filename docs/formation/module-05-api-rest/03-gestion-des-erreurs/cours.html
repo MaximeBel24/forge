@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Les erreurs · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 5 › Étape 3 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#probleme">1. Le problème</a></li>
+      <li><a href="#codes">2. Le bon code, selon le fautif</a></li>
+      <li><a href="#problem-detail">3. Un format unique : <code>ProblemDetail</code></a></li>
+      <li><a href="#advice">4. Un guichet central : <code>@RestControllerAdvice</code></a></li>
+      <li><a href="#exceptions">5. Des exceptions qui disent ce qui se passe</a></li>
+      <li><a href="#filet">6. Le filet de sécurité et les logs</a></li>
+      <li><a href="#tests">7. Lire les tests</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 5 · L'API REST avec Spring MVC · Étape 3</p>
+      <h1>Les erreurs</h1>
+      <p class="lead">Transformer chaque erreur en une réponse claire : le bon code HTTP, un format unique que l'application mobile sait lire, le champ fautif quand il y en a un, et jamais un détail technique qui fuit.</p>
+      <div class="meta">
+        <span class="chip accent">Exemples : la bibliothèque (Book, Genre, Loan, Member)</span>
+        <span class="chip">Spring Boot 4.1.2</span>
+        <span class="chip">RFC 9457</span>
+        <span class="chip">SLF4J</span>
+      </div>
+    </section>
+
+    <p>Les réponses et les logs cités ont été obtenus sur Forge. Les exemples de code portent sur la <strong>bibliothèque</strong> : à toi de les transposer.</p>
+
+    <!-- ============================================================ -->
+    <section id="probleme">
+      <h2><span class="num">1</span> Le problème</h2>
+
+      <p>Voici ce que répondait Forge à la fin de l'étape 2, pour des erreurs du <strong>client</strong> :</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requête</th><th>Réponse</th><th>Ce qui ne va pas</th></tr></thead>
+          <tbody>
+            <tr><td>un exercice inconnu (<code>GET</code>)</td><td><code>404</code>, <strong>sans corps</strong></td><td>aucune explication</td></tr>
+            <tr><td>un nom vide</td><td><code>400</code> et <code>{"timestamp":…, "error":"Bad Request"}</code></td><td>quel champ ? pourquoi ?</td></tr>
+            <tr><td>un nom déjà pris</td><td class="bad"><code>500</code></td><td>« le serveur a planté », alors que c'est la requête qui est impossible</td></tr>
+            <tr><td>une série dans une séance terminée</td><td class="bad"><code>500</code></td><td>idem</td></tr>
+            <tr><td>une série d'un exercice inconnu</td><td class="bad"><code>500</code></td><td>c'est un <code>404</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Trois défauts : des <strong>codes faux</strong>, <strong>aucune explication</strong> utilisable, et <strong>trois formats différents</strong> (rien, le JSON de Spring Boot, un 500). L'application mobile ne pourrait rien afficher d'utile à l'utilisateur.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="codes">
+      <h2><span class="num">2</span> Le bon code, selon le fautif</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Au guichet de la bibliothèque, on ne répond pas « une erreur est survenue » à tout. Formulaire mal rempli : « il manque votre date de naissance ». Livre inconnu : « ce livre n'existe pas chez nous ». Livre déjà emprunté : « il est sorti, revenez plus tard ». Et seulement si l'ordinateur tombe en panne : « désolé, problème technique ».</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La question à se poser : à qui la faute ?</div>
+        <p>Un code <strong>4xx</strong> dit « c'est ta requête » : le client peut la corriger. Un code <strong>5xx</strong> dit « c'est moi » : le client n'y peut rien, et quelqu'un doit regarder les logs.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Code</th><th>Sens</th><th>Dans Forge</th></tr></thead>
+          <tbody>
+            <tr><td><code>400 Bad Request</code></td><td>la requête est mal formée ou ses valeurs sont invalides</td><td>un JSON coupé, un nom vide, 0 répétition</td></tr>
+            <tr><td><code>404 Not Found</code></td><td>la ressource visée n'existe pas</td><td>une séance ou un exercice inconnus</td></tr>
+            <tr><td><code>409 Conflict</code></td><td>la requête est valide, mais <strong>l'état actuel</strong> l'interdit</td><td>un nom déjà pris, une séance déjà terminée</td></tr>
+            <tr><td><code>500 Internal Server Error</code></td><td>une panne, un bug : rien que le client puisse corriger</td><td>la base de données injoignable</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Tu croiseras aussi <code>422 Unprocessable Content</code> pour les erreurs de validation : certaines API réservent <code>400</code> au JSON illisible, et <code>422</code> aux valeurs refusées. Les deux conventions existent. Forge garde <code>400</code> pour les deux, comme Spring par défaut.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="problem-detail">
+      <h2><span class="num">3</span> Un format unique : <code>ProblemDetail</code></h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Un <strong>formulaire de réclamation standard</strong>, avec toujours les mêmes cases : la catégorie du problème, son code, l'explication, l'objet concerné. Quel que soit le service, celui qui le reçoit sait où lire chaque information.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique</div>
+        <p>La <strong>RFC 9457</strong> (<em>Problem Details for HTTP APIs</em>) standardise le corps d'une réponse d'erreur. Son type de contenu : <code>application/problem+json</code>. Spring la fournit avec la classe <code>ProblemDetail</code>.</p>
+      </div>
+
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Réponse réelle : une série dans une séance terminée</figcaption>
+<pre><code><span class="http-part line">HTTP/1.1 409</span>
+<span class="http-part head">Content-Type: application/problem+json</span>
+
+<span class="http-part body">{"detail":"La séance est terminée, impossible d'ajouter une série",</span>
+<span class="http-part body"> "instance":"/api/sessions/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/sets",</span>
+<span class="http-part body"> "status":409,"title":"Conflict"}</span></code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Champ</th><th>Contenu</th></tr></thead>
+          <tbody>
+            <tr><td><code>status</code></td><td>le code HTTP, répété dans le corps</td></tr>
+            <tr><td><code>title</code></td><td>un résumé court de la catégorie (<code>Not Found</code>, <code>Conflict</code>…)</td></tr>
+            <tr><td><code>detail</code></td><td><strong>l'explication de ce cas précis</strong>, celle que l'application mobile peut afficher</td></tr>
+            <tr><td><code>instance</code></td><td>l'URL de la requête qui a échoué</td></tr>
+            <tr><td><code>type</code></td><td>une URL qui documente ce type d'erreur. Absent ici : par défaut, il vaut <code>about:blank</code>, et Spring ne l'écrit pas</td></tr>
+            <tr><td>tout autre champ</td><td>une <strong>extension</strong>, libre. Forge en ajoute une : <code>errors</code>, la liste des champs refusés</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Réponse réelle : une série invalide, avec l'extension errors</figcaption>
+<pre><code>HTTP/1.1 400
+Content-Type: application/problem+json
+
+{"detail":"La requête contient des champs invalides.","instance":"/api/sessions/aaaa…/sets","status":400,"title":"Bad Request",
+ "errors":{"reps":"doit être supérieur ou égal à 1","weightKg":"ne doit pas être nul","rpe":"doit être inférieur ou égal à 10.0"}}</code></pre>
+      </figure>
+
+      <p>Avec <code>errors</code>, l'application mobile peut afficher chaque message <strong>sous le bon champ du formulaire</strong>.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="advice">
+      <h2><span class="num">4</span> Un guichet central : <code>@RestControllerAdvice</code></h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Plutôt que chaque bibliothécaire gère les réclamations à sa façon, toutes partent vers <strong>un seul guichet</strong>, qui connaît la bonne réponse pour chaque type de problème.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique</div>
+        <p>Quand une exception sort d'un controller, Spring cherche une méthode <code>@ExceptionHandler</code> capable de la traiter : d'abord dans le controller lui-même, puis dans les classes <code>@RestControllerAdvice</code>. La méthode trouvée fabrique la réponse. Le controller, lui, ne contient plus aucune gestion d'erreur.</p>
+      </div>
+
+      <figure class="code">
+        <figcaption>Java · LibraryExceptionHandler</figcaption>
+<pre><code class="language-java">@RestControllerAdvice                                  // un guichet pour TOUS les controllers
+public class LibraryExceptionHandler extends ResponseEntityExceptionHandler {
+
+    @ExceptionHandler(NotFoundException.class)         // « je traite ce type d'exception »
+    public ProblemDetail handleNotFound(NotFoundException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());   // 404, avec le message
+    }
+
+    @ExceptionHandler(IllegalStateException.class)     // « le livre est déjà emprunté »
+    public ProblemDetail handleConflict(IllegalStateException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());    // 409
+    }
+}</code></pre>
+      </figure>
+
+      <ul>
+        <li><strong><code>ProblemDetail.forStatusAndDetail(status, detail)</code></strong> remplit <code>status</code>, <code>title</code> et <code>detail</code>. Spring ajoute <code>instance</code>, et le type <code>application/problem+json</code>.</li>
+        <li><strong>Le type le plus précis gagne</strong> : si une méthode traite <code>NotFoundException</code> et une autre <code>Exception</code>, une <code>NotFoundException</code> va à la première.</li>
+      </ul>
+
+      <h3><code>ResponseEntityExceptionHandler</code> : les erreurs de Spring, déjà traduites</h3>
+      <p>En héritant de cette classe de Spring, ton guichet traduit aussi, sans une ligne de plus, toutes les erreurs que Spring MVC détecte lui-même. Toutes celles-ci ont été obtenues sur Forge :</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requête</th><th>Code</th><th><code>detail</code></th></tr></thead>
+          <tbody>
+            <tr><td>un JSON coupé, un enum inconnu</td><td><code>400</code></td><td><code>Failed to read request</code></td></tr>
+            <tr><td><code>GET /api/exercises/abc</code></td><td><code>400</code></td><td><code>Failed to convert 'exerciseId' with value: 'abc'</code></td></tr>
+            <tr><td><code>GET /api/exercices</code> (faute de frappe)</td><td><code>404</code></td><td><code>No static resource api/exercices.</code></td></tr>
+            <tr><td><code>DELETE /api/exercises</code></td><td><code>405</code></td><td><code>Method 'DELETE' is not supported.</code> (et <code>Allow: GET, POST</code>)</td></tr>
+            <tr><td>un corps sans <code>Content-Type</code></td><td><code>415</code></td><td><code>Content-Type 'application/x-www-form-urlencoded;charset=UTF-8' is not supported.</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Désigner les champs refusés</h3>
+      <p>Pour la validation, la classe de base répond un <code>400</code> générique. On remplace sa méthode, pour y ajouter l'extension <code>errors</code> :</p>
+
+      <figure class="code">
+        <figcaption>Java · dans LibraryExceptionHandler</figcaption>
+<pre><code class="language-java">@Override                                              // remplace la version de ResponseEntityExceptionHandler
+protected ResponseEntity&lt;Object&gt; handleMethodArgumentNotValid(MethodArgumentNotValidException e, HttpHeaders headers,
+                                                              HttpStatusCode status, WebRequest request) {
+    Map&lt;String, String&gt; errors = new LinkedHashMap&lt;&gt;();                    // champ → message
+    for (FieldError fieldError : e.getBindingResult().getFieldErrors()) {
+        errors.put(fieldError.getField(), fieldError.getDefaultMessage());  // "title" → "ne doit pas être vide"
+    }
+
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, "La requête contient des champs invalides.");
+    problem.setProperty("errors", errors);                                  // une extension : un champ en plus
+    return handleExceptionInternal(e, problem, headers, status, request);   // la classe de base termine la réponse
+}</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Élément</th><th>Rôle</th></tr></thead>
+          <tbody>
+            <tr><td><code>e.getBindingResult().getFieldErrors()</code></td><td>la liste des champs refusés par <code>@Valid</code></td></tr>
+            <tr><td><code>fieldError.getField()</code> / <code>getDefaultMessage()</code></td><td>le nom du champ / le message de la règle, dans la langue de la machine</td></tr>
+            <tr><td><code>LinkedHashMap</code></td><td>une <code>Map</code> qui garde l'ordre d'ajout</td></tr>
+            <tr><td><code>problem.setProperty("errors", …)</code></td><td>ajoute <code>"errors": {…}</code> au JSON</td></tr>
+            <tr><td><code>handleExceptionInternal(…)</code></td><td>la méthode de la classe de base qui fabrique la <code>ResponseEntity</code> finale</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p><strong>Astuce IntelliJ</strong> : ne tape pas cette signature à la main. Place le curseur dans ta classe, fais <code>Ctrl+O</code> (<em>Override Methods</em>), et tape <code>handleMethodArgumentNotValid</code> : IntelliJ écrit la signature et les imports.</p>
+
+      <h3>Deux pièges du guichet</h3>
+
+      <p><strong>1. L'annotation et le paramètre doivent porter le même type.</strong> L'annotation choisit la méthode, le paramètre reçoit l'exception. S'ils diffèrent, <strong>le code compile</strong>, et Spring échoue seulement le jour où l'exception arrive :</p>
+
+      <figure class="code error">
+        <figcaption>Java · à ne pas écrire</figcaption>
+<pre><code class="language-java">@ExceptionHandler(IllegalStateException.class)
+public ProblemDetail handleConflict(NotFoundException e) { … }     // ❌ un autre type que l'annotation</code></pre>
+      </figure>
+
+      <figure class="code error">
+        <figcaption>Log réel (abrégé)</figcaption>
+<pre><code>WARN … Failure in @ExceptionHandler …#handleIllegalState(NotFoundException)
+java.lang.IllegalStateException: Could not resolve parameter [0] in … handleIllegalState(NotFoundException): No suitable resolver</code></pre>
+      </figure>
+      <p>Le guichet est en panne pour ce cas : l'exception d'origine repart, et le client reçoit un <code>500</code>.</p>
+
+      <p><strong>2. Pas d'<code>@ExceptionHandler(MethodArgumentNotValidException.class)</code>.</strong> La classe de base en a déjà un : avec le tien, Spring en trouve deux pour la même exception, et refuse de démarrer. C'est pour ça qu'on <strong>remplace</strong> sa méthode avec <code>@Override</code>.</p>
+
+      <figure class="code error">
+        <figcaption>Message réel, au démarrage (abrégé)</figcaption>
+<pre><code>java.lang.IllegalStateException: Ambiguous @ExceptionHandler method mapped for
+[ExceptionHandler{exceptionType=org.springframework.web.bind.MethodArgumentNotValidException, mediaType=*/*}]</code></pre>
+      </figure>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="exceptions">
+      <h2><span class="num">5</span> Des exceptions qui disent ce qui se passe</h2>
+
+      <p>Pour choisir le code, le guichet ne regarde que le <strong>type</strong> de l'exception. Or <code>IllegalArgumentException</code> veut dire deux choses dans Forge : « exercice introuvable » (un <code>404</code>), et « 0 répétition » dans <code>SetEntry</code> (un <code>400</code>). Il faut donc un type à part pour l'absence :</p>
+
+      <figure class="code">
+        <figcaption>Java · NotFoundException</figcaption>
+<pre><code class="language-java">public class NotFoundException extends RuntimeException {   // non vérifiée : pas de throws à déclarer
+
+    public NotFoundException(String message) {
+        super(message);                                     // le message deviendra le detail de la réponse
+    }
+}</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Exception</th><th>Qui la lève</th><th>Code</th></tr></thead>
+          <tbody>
+            <tr><td><code>MethodArgumentNotValidException</code></td><td>Spring, quand <code>@Valid</code> refuse le corps</td><td><code>400</code> + <code>errors</code></td></tr>
+            <tr><td><code>IllegalArgumentException</code></td><td>le domaine : une valeur impossible (si la validation l'a laissée passer)</td><td><code>400</code></td></tr>
+            <tr><td><code>NotFoundException</code></td><td>les services : une ressource introuvable</td><td><code>404</code></td></tr>
+            <tr><td><code>IllegalStateException</code></td><td>le domaine ou les services : une règle métier refuse l'action</td><td><code>409</code></td></tr>
+            <tr><td><code>DataIntegrityViolationException</code></td><td>la base : une contrainte violée malgré tout</td><td><code>409</code></td></tr>
+            <tr><td>toute autre <code>Exception</code></td><td>une panne, un bug</td><td><code>500</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout rule">
+        <div class="callout-title">Le domaine ne parle pas HTTP</div>
+        <p><code>WorkoutSession</code> lève une <code>IllegalStateException</code>, pas une « exception 409 ». Le domaine dit <strong>ce qui se passe</strong> ; c'est le guichet, à la frontière de l'API, qui décide du <strong>code HTTP</strong>. Le même domaine reste utilisable sans API : la démo, les tests unitaires.</p>
+      </div>
+
+      <h3>Vérifier avant, la base en dernier recours</h3>
+      <p>Pour un nom d'exercice déjà pris, la contrainte <code>UNIQUE</code> de la base refuse déjà le doublon… mais son message n'est pas présentable (<code>duplicate key value violates unique constraint "exercises_name_key"</code>). Le service vérifie donc <strong>avant</strong>, avec un message clair :</p>
+
+      <figure class="code">
+        <figcaption>Java · MemberService</figcaption>
+<pre><code class="language-java">public Member register(String email, String name) {
+    if (memberRepository.findByEmail(email).isPresent()) {
+        throw new IllegalStateException("Un membre est déjà inscrit avec l'adresse " + email);   // → 409, lisible
+    }
+    return memberRepository.save(new Member(email, name));
+}</code></pre>
+      </figure>
+
+      <p>La contrainte de la base reste le <strong>dernier rempart</strong> : si deux requêtes identiques arrivent au même instant, toutes deux peuvent passer la vérification, et seule la base arrêtera la seconde. D'où le traitement de <code>DataIntegrityViolationException</code>, avec un message générique.</p>
+
+      <h3>Les controllers s'allègent</h3>
+      <p>Puisque le guichet traduit <code>NotFoundException</code> en <code>404</code>, le service peut renvoyer directement l'objet, ou lever l'exception. Le controller n'a plus à choisir entre <code>200</code> et <code>404</code> :</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Avant (étape 1)</th><th>Après</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><code>Optional&lt;Book&gt; findBook(UUID id)</code><br>et dans le controller :<br><code>.map(…).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build())</code></td>
+              <td><code>Book getBook(UUID id)</code>, qui lève <code>NotFoundException</code><br>et dans le controller :<br><code>return BookResponse.from(bookService.getBook(id));</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Le préfixe change avec le contrat : <code>find…</code> renvoie une boîte peut-être vide, <code>get…</code> renvoie l'objet ou lève une exception.</p>
+
+      <h3>Et le repository ? Il ne change pas</h3>
+      <p>Seule la signature du <strong>service</strong> change. Le repository garde son <code>Optional</code>, et c'est le service qui ouvre la boîte :</p>
+
+      <figure class="code">
+        <figcaption>Java · BookRepository (inchangé) et BookService</figcaption>
+<pre><code class="language-java">Optional&lt;Book&gt; findById(UUID id);                                        // le repository : trouvé, ou pas
+
+public Book getBook(UUID bookId) {                                       // le service : l'absence est une erreur
+    return bookRepository.findById(bookId)
+            .orElseThrow(() -&gt; new NotFoundException("Livre introuvable : " + bookId));
+}</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Couche</th><th>Son rôle</th><th>Ce qu'elle renvoie</th></tr></thead>
+          <tbody>
+            <tr><td>Repository</td><td>constater un fait : « trouvé, ou pas »</td><td><code>Optional&lt;Book&gt;</code></td></tr>
+            <tr><td>Service</td><td>décider si l'absence est une erreur</td><td><code>Book</code>, ou une exception</td></tr>
+            <tr><td>Controller</td><td>convertir</td><td><code>BookResponse</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p><strong>L'absence n'est pas toujours une erreur.</strong> Dans <code>MemberService.register</code>, c'est l'inverse : <em>trouver</em> un membre avec cette adresse est le problème, et ne rien trouver est normal. Le repository ne peut pas savoir quel cas intéresse l'appelant : il se contente de répondre.</p>
+
+      <h3>Une seule méthode « cherche ou lève »</h3>
+      <p>Une fois <code>getBook</code> écrite, une méthode privée <code>findBookOrThrow</code> ferait exactement la même chose. On n'en garde <strong>qu'une</strong>, la publique, que les autres méthodes du service appellent aussi :</p>
+
+      <figure class="code">
+        <figcaption>Java · LoanService</figcaption>
+<pre><code class="language-java">@Transactional                                       // la classe : chaque méthode publique est une transaction
+public class LoanService {
+
+    public Loan returnLoan(UUID loanId) {
+        Loan loan = getLoan(loanId);                 // un appel INTERNE : il ne passe pas par le proxy
+        loan.markReturned();
+        return loanRepository.save(loan);
+    }
+
+    @Transactional(readOnly = true)
+    public Loan getLoan(UUID loanId) { … }           // l'emprunt, ou une NotFoundException
+}</code></pre>
+      </figure>
+
+      <p><strong>Le <code>readOnly</code> de <code>getLoan</code> ne gêne-t-il pas l'écriture dans <code>returnLoan</code> ?</strong> Non. Un appel interne ne passe pas par le proxy (module 4, étape 2) : l'annotation de <code>getLoan</code> est ignorée, et tout se déroule dans la transaction en écriture déjà ouverte par <code>returnLoan</code>. Appelée depuis un controller, en revanche, <code>getLoan</code> passe par le proxy, et sa lecture seule s'applique. Vérifié sur Forge : les 66 tests passent.</p>
+
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="filet">
+      <h2><span class="num">6</span> Le filet de sécurité et les logs</h2>
+
+      <p>Une exception que personne n'attendait doit, elle aussi, devenir un <code>ProblemDetail</code>. Mais avec un message <strong>volontairement vague</strong> :</p>
+
+      <figure class="code">
+        <figcaption>Java · dans LibraryExceptionHandler</figcaption>
+<pre><code class="language-java">private static final Logger log = LoggerFactory.getLogger(LibraryExceptionHandler.class);
+
+@ExceptionHandler(Exception.class)                     // tout ce que les autres méthodes n'ont pas pris
+public ProblemDetail handleUnexpected(Exception e) {
+    log.error("Erreur inattendue", e);                 // TOUT le détail, avec la pile d'appels, dans le log
+    return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
+            "Une erreur inattendue est survenue.");    // RIEN de technique chez le client
+}</code></pre>
+      </figure>
+
+      <div class="callout danger">
+        <div class="callout-title">Pourquoi cacher le détail</div>
+        <p>Un message technique révèle tes bibliothèques, tes versions, tes noms de tables, parfois tes requêtes SQL : de précieux indices pour un attaquant. Et il n'aide en rien l'utilisateur. Le détail va <strong>dans les logs</strong>, que seul toi peux lire.</p>
+      </div>
+
+      <h3>Ce qui s'est passé avec la base coupée</h3>
+      <p>Base arrêtée (<code>docker compose stop db</code>), puis <code>GET /api/exercises</code>. La requête a attendu <strong>31 secondes</strong> : le pool de connexions Hikari patiente 30 secondes avant d'abandonner.</p>
+
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Ce que reçoit le client</figcaption>
+<pre><code>HTTP/1.1 500
+{"detail":"Une erreur inattendue est survenue.","instance":"/api/exercises","status":500,"title":"Internal Server Error"}</code></pre>
+      </figure>
+
+      <figure class="code error">
+        <figcaption>Ce qu'écrit le log du serveur</figcaption>
+<pre><code>ERROR … c.m.forge.common.ApiExceptionHandler     : Erreur inattendue
+org.springframework.dao.DataAccessResourceFailureException: Unable to acquire JDBC Connection
+[HikariPool-1 - Connection is not available, request timed out after 30002ms (total=0, active=0, idle=0, waiting=0)]</code></pre>
+      </figure>
+
+      <p>Une fois la base relancée (<code>docker compose start db</code>), l'application se reconnecte toute seule, sans redémarrage.</p>
+
+      <h3>Les logs avec SLF4J</h3>
+      <p><code>System.out.println</code> écrit dans la console, et c'est tout. Un <strong>logger</strong> ajoute la date, le niveau, la classe d'origine, la pile d'appels, et il se règle sans toucher au code (étape 1 du module 4 : <code>logging.level…</code>). Spring Boot fournit SLF4J, l'API standard des logs en Java.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Niveau</th><th>Pour</th></tr></thead>
+          <tbody>
+            <tr><td><code>log.error(…)</code></td><td>une panne : quelqu'un doit regarder</td></tr>
+            <tr><td><code>log.warn(…)</code></td><td>une anomalie qui n'empêche pas de continuer</td></tr>
+            <tr><td><code>log.info(…)</code></td><td>un événement normal et utile (« Tomcat started on port 8090 »)</td></tr>
+            <tr><td><code>log.debug(…)</code></td><td>le détail pour déboguer, masqué par défaut (le SQL d'Hibernate)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>Passer l'exception en dernier argument</strong> (<code>log.error("Erreur inattendue", e)</code>) imprime toute sa pile d'appels. Avec seulement <code>e.getMessage()</code>, tu perdrais la ligne où tout a commencé.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="tests">
+      <h2><span class="num">7</span> Lire les tests de cette étape</h2>
+
+      <figure class="code">
+        <figcaption>Java · vérifier une réponse d'erreur</figcaption>
+<pre><code class="language-java">mockMvc.perform(get("/api/books/{id}", UUID.randomUUID()))
+        .andExpect(status().isNotFound())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))   // le format ProblemDetail
+        .andExpect(jsonPath("$.detail", startsWith("Livre introuvable")));</code></pre>
+      </figure>
+
+      <ul>
+        <li><strong>Pour une erreur de validation, les tests vérifient que le champ est désigné</strong> (<code>jsonPath("$.errors.reps").exists()</code>), pas le texte du message. Ce texte dépend de la langue de la machine : en français chez toi, il sera en anglais sur le serveur d'intégration continue du module 7.</li>
+        <li><strong>Pour tes propres messages</strong> (« Un exercice nommé « Squat » existe déjà »), le texte exact est vérifié : c'est toi qui l'écris, il ne change pas.</li>
+        <li><strong><code>ApiErrorHandlingTest</code></strong> remplace le notificateur par un faux en panne (<code>@TestBean</code>, module 4), dont le message parle d'un serveur de mails. Le test vérifie que le client reçoit le message générique, et que le mot « mails » n'apparaît nulle part dans la réponse.</li>
+        <li><strong>Une pile d'appels s'affiche pendant les tests</strong> : c'est le <code>log.error</code> du filet de sécurité, provoqué exprès par ce test. Ce n'est pas un échec.</li>
+      </ul>
+
+      <h3>Erreur attendue, ou vrai échec ?</h3>
+      <p>Un test qui <strong>provoque</strong> une erreur et qui la reçoit comme prévu est un test <strong>vert</strong>. Dès que Maven écrit <code>Failures</code> et <code>BUILD FAILURE</code>, la réponse obtenue n'est <strong>pas</strong> celle attendue :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Ce que tu vois</th><th>Ce que ça veut dire</th></tr></thead>
+          <tbody>
+            <tr><td>une pile d'appels au milieu de la sortie, puis <code>Failures: 0</code> et <code>BUILD SUCCESS</code></td><td class="good">normal : un log, provoqué par un test</td></tr>
+            <tr><td><code>expected:&lt;A&gt; but was:&lt;B&gt;</code> sous <code>Failures:</code>, et <code>BUILD FAILURE</code></td><td class="bad">un vrai échec : compare <code>A</code> (attendu) et <code>B</code> (obtenu), caractère par caractère</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="../02-ecrire-par-l-api/cours.html">← Étape 2 : écrire par l'API</a>
+      <a class="btn primary" href="tp.html">Le TP de cette étape →</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

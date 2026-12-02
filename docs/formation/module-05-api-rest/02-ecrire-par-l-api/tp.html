@@ -45,7 +45,7 @@
       <h1>Écrire par l'API</h1>
       <p class="lead">Créer un exercice, démarrer une séance, noter des séries, terminer la séance : toute une séance de salle, pilotée par HTTP. Et refuser en <code>400</code> ce qui est invalide, avant que ça n'atteigne ton domaine.</p>
       <div class="meta">
-        <span class="chip accent">🔄 En cours</span>
+        <span class="chip accent">✅ Terminé</span>
         <span class="chip">Branche module-05-api-rest</span>
         <span class="chip">Cible : 58 tests</span>
       </div>
@@ -249,9 +249,9 @@ curl -i -X POST http://localhost:8090/api/exercises -d '{"name": "Gainage", "mus
         <li><input type="checkbox" id="c4" checked><label for="c4">Une création répond <code>201</code> avec un <code>Location</code>, une action répond <code>200</code> avec la séance à jour</label></li>
         <li><input type="checkbox" id="c5" checked><label for="c5"><code>logSet</code> et <code>finishSession</code> renvoient une séance avec ses séries chargées</label></li>
         <li><input type="checkbox" id="c6" checked><label for="c6"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 58</code></strong>, <code>BUILD SUCCESS</code></label></li>
-        <li><input type="checkbox" id="c7"><label for="c7">Une séance complète a été jouée avec <code>curl</code> : démarrer, noter, terminer</label></li>
-        <li><input type="checkbox" id="c8"><label for="c8">Les 2 expériences du « casse-le exprès » sont faites, et le code est remis en ordre</label></li>
-        <li><input type="checkbox" id="c9"><label for="c9">Les commits sont au format conventionnel, et poussés</label></li>
+        <li><input type="checkbox" id="c7" checked><label for="c7">Une séance complète a été jouée avec <code>curl</code> : démarrer, noter, terminer</label></li>
+        <li><input type="checkbox" id="c8" checked><label for="c8">Les 2 expériences du « casse-le exprès » sont faites, et le code est remis en ordre</label></li>
+        <li><input type="checkbox" id="c9" checked><label for="c9">Les commits sont au format conventionnel, et poussés</label></li>
       </ul>
     </section>
 
