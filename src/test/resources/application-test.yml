@@ -1,3 +1,6 @@
+# Les tests utilisent le PostgreSQL jetable de Testcontainers, qui remplace cette adresse.
+# Elle est volontairement injoignable : si Testcontainers n'est pas branché, les tests échouent
+# tout de suite, au lieu de toucher une vraie base.
 spring:
   datasource:
-    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/forge_test
+    url: jdbc:postgresql://localhost:1/testcontainers_non_branche

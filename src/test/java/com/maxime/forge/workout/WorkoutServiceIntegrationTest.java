@@ -1,13 +1,12 @@
 package com.maxime.forge.workout;
 
+import com.maxime.forge.IntegrationTest;
 import com.maxime.forge.exercise.ExerciseService;
 import com.maxime.forge.exercise.MuscleGroup;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.context.ActiveProfiles;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -17,8 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 // Pas de @Transactional sur ce test : chaque appel au service ouvre et valide SA transaction, comme dans l'application.
 // On vérifie ensuite ce qui est vraiment arrivé dans la base, avec JdbcClient.
-@SpringBootTest
-@ActiveProfiles("test")
+@IntegrationTest
 class WorkoutServiceIntegrationTest {
 
     @Autowired

@@ -1,5 +1,6 @@
 package com.maxime.forge.workout;
 
+import com.maxime.forge.IntegrationTest;
 import com.maxime.forge.exercise.ExerciseService;
 import com.maxime.forge.exercise.MuscleGroup;
 import com.maxime.forge.notification.FakeRecordNotifier;
@@ -7,9 +8,7 @@ import com.maxime.forge.notification.RecordNotifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.convention.TestBean;
 
 import java.time.LocalDate;
@@ -19,8 +18,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 // La détection des records, avec la vraie base : le meilleur 1RM vient des séances déjà rangées.
-@SpringBootTest
-@ActiveProfiles("test")
+@IntegrationTest
 class RecordDetectionIntegrationTest {
 
     @Autowired
