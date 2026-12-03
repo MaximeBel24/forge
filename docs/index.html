@@ -23,7 +23,7 @@
   <a class="brand" href="index.html"><span>▲</span> Forge · Formation</a>
   <nav class="crumbs"><strong>Sommaire</strong></nav>
   <div class="actions">
-    <a class="btn primary" href="#a-venir">Prochain : module 6 →</a>
+    <a class="btn primary" href="formation/module-06-api-complete/01-testcontainers/tp.html">Reprendre : module 6, étape 1 →</a>
     <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
   </div>
 </header>
@@ -39,6 +39,7 @@
       <li><a href="#m3">3. Spring Boot</a></li>
       <li><a href="#m4">4. JPA et Flyway</a></li>
       <li><a href="#m5">5. L'API REST</a></li>
+      <li><a href="#m6">6. L'API complète</a></li>
       <li><a href="#a-venir">La suite</a></li>
       <li><a href="#decisions">Les décisions (ADR)</a></li>
     </ol>
@@ -52,7 +53,7 @@
       <p class="lead">Tous les cours et tous les TP de Forge, module par module. Les supports récents sont des pages HTML. Les plus anciens, en Markdown, s'ouvrent dans une liseuse qui leur donne le même style.</p>
       <div class="meta">
         <span class="chip accent">Modules 0 à 5 terminés</span>
-        <span class="chip">Module 6 à venir</span>
+        <span class="chip">Module 6 en cours</span>
         <span class="chip">22 étapes terminées</span>
         <span class="chip"><a href="assets/md.html?f=README.md">La feuille de route complète</a></span>
       </div>
@@ -160,10 +161,24 @@
     </section>
 
     <!-- ============================================================ -->
+    <section class="module-card current" id="m6" data-filter-group>
+      <header>
+        <h2>Module 6 · L'API complète</h2>
+        <span class="chip accent">🔄 En cours</span>
+        <div class="links"><a class="doc-link" href="assets/md.html?f=formation/module-06-api-complete/README.md">Sommaire <span class="fmt">MD</span></a></div>
+      </header>
+      <ul class="steps">
+        <li class="step-row doing" data-filter-item><span class="n">1</span><span class="title">Testcontainers <small>un PostgreSQL jetable pour les tests, <code>@ServiceConnection</code></small></span><span class="docs"><a class="doc-link" href="formation/module-06-api-complete/01-testcontainers/cours.html">Cours <span class="fmt html">HTML</span></a><a class="doc-link" href="formation/module-06-api-complete/01-testcontainers/tp.html">TP <span class="fmt html">HTML</span></a></span></li>
+        <li class="step-row later" data-filter-item><span class="n">2</span><span class="title">Les règles métier <small>migration sur des données existantes, liste des séances, corriger une série</small></span><span class="docs"><span class="chip">⏳ À venir</span></span></li>
+        <li class="step-row later" data-filter-item><span class="n">3</span><span class="title">Les statistiques en SQL avancé <small>fonctions de fenêtre, index, <code>EXPLAIN ANALYZE</code>, <code>git bisect</code></small></span><span class="docs"><span class="chip">⏳ À venir</span></span></li>
+        <li class="step-row later" data-filter-item><span class="n">4</span><span class="title">La sécurité <small>Spring Security, <code>git rebase -i</code></small></span><span class="docs"><span class="chip">⏳ À venir</span></span></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ -->
     <section id="a-venir">
       <h2><span class="num">→</span> La suite</h2>
       <ul class="future">
-        <li><span class="n">6</span>L'API complète : règles métier, statistiques en SQL avancé, tests avec Testcontainers, sécurité</li>
         <li><span class="n">7</span>Mise en production : image Docker, CI/CD GitHub Actions, AWS avec CloudFormation</li>
         <li class="milestone"><span class="n">🏁</span>Jalon 1 (<code>v0.1.0</code>) : l'API tourne sur AWS, je saisis mes séances pour de vrai</li>
         <li><span class="n">8</span>L'application React Native : saisie en salle, graphiques</li>
@@ -188,6 +203,7 @@
         <li class="step-row"><span class="n">1</span><span class="title">PostgreSQL avec Docker Compose</span><span class="docs"><a class="doc-link" href="assets/md.html?f=decisions/0001-postgresql-avec-docker-compose.md">Lire <span class="fmt">MD</span></a></span></li>
         <li class="step-row"><span class="n">2</span><span class="title">Passer à Spring Boot en transformant le projet en place</span><span class="docs"><a class="doc-link" href="assets/md.html?f=decisions/0002-passer-a-spring-boot.md">Lire <span class="fmt">MD</span></a></span></li>
         <li class="step-row"><span class="n">3</span><span class="title">Exposer Forge par une API REST, avec Spring MVC</span><span class="docs"><a class="doc-link" href="assets/md.html?f=decisions/0003-api-rest-avec-spring-mvc.md">Lire <span class="fmt">MD</span></a></span></li>
+        <li class="step-row"><span class="n">4</span><span class="title">Tester contre un PostgreSQL jetable, avec Testcontainers</span><span class="docs"><a class="doc-link" href="assets/md.html?f=decisions/0004-tests-avec-testcontainers.md">Lire <span class="fmt">MD</span></a></span></li>
       </ul>
     </section>
 

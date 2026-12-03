@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Testcontainers · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 6 › Étape 1 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#probleme">1. La collision</a></li>
+      <li><a href="#idee">2. L'idée : une base par suite</a></li>
+      <li><a href="#brancher">3. Brancher Spring Boot</a></li>
+      <li><a href="#annotation">4. Une annotation à soi</a></li>
+      <li><a href="#partage">5. Un conteneur, ou six ?</a></li>
+      <li><a href="#securite">6. Ne jamais toucher la vraie base</a></li>
+      <li><a href="#pannes">7. Quand ça ne marche pas</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 6 · L'API complète · Étape 1</p>
+      <h1>Testcontainers</h1>
+      <p class="lead">Donner à chaque suite de tests son propre PostgreSQL, jetable, identique à celui de la production : plus de base partagée, plus de <code>.env</code>, plus de collision.</p>
+      <div class="meta">
+        <span class="chip accent">Exemples : la bibliothèque</span>
+        <span class="chip">Testcontainers 2.0.5</span>
+        <span class="chip">Spring Boot 4.1.2</span>
+        <span class="chip">PostgreSQL 18</span>
+      </div>
+    </section>
+
+    <p>Les mesures et les messages cités ont été obtenus sur Forge.</p>
+
+    <!-- ============================================================ -->
+    <section id="probleme">
+      <h2><span class="num">1</span> La collision</h2>
+
+      <p>Tu l'as vécue : deux <code>./mvnw clean test</code> en même temps, et une vingtaine d'échecs absurdes. Reproduite ensuite sur <strong>deux copies séparées</strong> du projet, qui ne partageaient que la base <code>forge_test</code> :</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Deux suites simultanées</th><th>Suite 1</th><th>Suite 2</th></tr></thead>
+          <tbody>
+            <tr><td>base <code>forge_test</code> partagée</td><td class="bad">6 tests en échec sur 66</td><td class="bad">6 tests en échec sur 66</td></tr>
+            <tr><td>Testcontainers</td><td class="good">66 tests verts</td><td class="good">66 tests verts</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Deux causes, toutes deux dans la base partagée :</p>
+      <ul>
+        <li><strong>Les données.</strong> Le <code>TRUNCATE</code> d'une suite efface les lignes que l'autre vient de créer : <code>Séance introuvable</code>, ou au contraire <code>duplicate key value</code>.</li>
+        <li><strong>Les connexions.</strong> Chaque contexte Spring ouvre son pool de 10 connexions. Avec deux suites, PostgreSQL dépasse sa limite (100 par défaut), et le contexte ne démarre pas (<code>Failed to load ApplicationContext</code>) :</li>
+      </ul>
+
+      <figure class="code error">
+        <figcaption>Message réel</figcaption>
+<pre><code>org.postgresql.util.PSQLException: FATAL: sorry, too many clients already</code></pre>
+      </figure>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="idee">
+      <h2><span class="num">2</span> L'idée : une base par suite</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Deux cuisiniers qui goûtent dans la <strong>même casserole</strong> se gênent. Testcontainers donne à chacun <strong>sa casserole neuve</strong>, la lave et la range à la fin du service.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique</div>
+        <p>Au lancement des tests, la bibliothèque <strong>Testcontainers</strong> parle à Docker : elle démarre un conteneur <code>postgres:18</code> sur un port libre au hasard, attend qu'il soit prêt, puis donne son adresse à Spring Boot. Flyway y rejoue toutes les migrations. À la fin, le conteneur est supprimé.</p>
+      </div>
+
+      <figure class="code terminal" data-no-copy>
+        <figcaption>docker ps pendant les tests (réel)</figcaption>
+<pre><code>postgres:18                | 0.0.0.0:52234-&gt;5432/tcp      ← la base de cette suite, sur un port au hasard
+testcontainers/ryuk:0.14.0 | 0.0.0.0:52232-&gt;8080/tcp      ← l'agent de nettoyage</code></pre>
+      </figure>
+
+      <p><strong>Ryuk</strong> supprime les conteneurs même si tu arrêtes les tests brutalement. Une fois la suite finie, <code>docker ps</code> ne montre plus que ta base de développement.</p>
+
+      <h3>Pourquoi pas une base en mémoire ?</h3>
+      <p>H2 est rapide, mais <strong>ce n'est pas PostgreSQL</strong> : tes migrations, tes types <code>numeric</code> et le SQL avancé de l'étape 3 s'y comporteraient autrement. Un test vert sur H2 ne prouve rien sur la production. L'<a href="../../../assets/md.html?f=decisions/0004-tests-avec-testcontainers.md">ADR 0004</a> compare les options.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="brancher">
+      <h2><span class="num">3</span> Brancher Spring Boot</h2>
+
+      <p>Deux dépendances, en portée <code>test</code> et sans version :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Dépendance</th><th>Rôle</th></tr></thead>
+          <tbody>
+            <tr><td><code>org.springframework.boot:spring-boot-testcontainers</code></td><td>le lien entre Spring Boot et Testcontainers (<code>@ServiceConnection</code>)</td></tr>
+            <tr><td><code>org.testcontainers:testcontainers-postgresql</code></td><td>le conteneur PostgreSQL</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Testcontainers 2</div>
+        <p>La version 2 a renommé ses modules et ses classes. Les tutoriels écrits pour la version 1 citent <code>org.testcontainers:postgresql</code> et <code>PostgreSQLContainer&lt;?&gt;</code> du package <code>org.testcontainers.containers</code>. Avec la version 2 : <code>testcontainers-postgresql</code>, et <code>org.testcontainers.postgresql.PostgreSQLContainer</code>, sans les <code>&lt;?&gt;</code>.</p>
+      </div>
+
+      <figure class="code">
+        <figcaption>Java · TestcontainersConfiguration, pour la bibliothèque</figcaption>
+<pre><code class="language-java">@TestConfiguration(proxyBeanMethods = false)          // une configuration réservée aux tests
+public class TestcontainersConfiguration {
+
+    private static final PostgreSQLContainer POSTGRES =
+            new PostgreSQLContainer("postgres:18")    // la même image qu'en développement
+                    .withDatabaseName("library_test");
+
+    @Bean
+    @ServiceConnection                                // « branche l'application sur ce conteneur »
+    PostgreSQLContainer postgres() {
+        return POSTGRES;
+    }
+}</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Élément</th><th>Rôle</th></tr></thead>
+          <tbody>
+            <tr><td><code>@TestConfiguration</code></td><td>une configuration que Spring <strong>ne trouve pas tout seul</strong> : chaque test doit l'importer (section 4). Elle ne peut donc pas s'activer par accident</td></tr>
+            <tr><td><code>@Bean</code></td><td>Spring démarre le conteneur avant les autres beans, et l'arrête avec le contexte</td></tr>
+            <tr><td><code>@ServiceConnection</code></td><td>Spring Boot lit l'adresse, l'utilisateur et le mot de passe <strong>sur le conteneur</strong>. Ils passent avant <code>spring.datasource.*</code> : plus besoin de <code>.env</code> pour les tests</td></tr>
+            <tr><td><code>withDatabaseName("library_test")</code></td><td>le nom de la base. On garde celui que le garde-fou des tests attend</td></tr>
+            <tr><td><code>proxyBeanMethods = false</code></td><td>une option de performance, sans effet ici : aucune méthode <code>@Bean</code> n'en appelle une autre</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="annotation">
+      <h2><span class="num">4</span> Une annotation à soi</h2>
+
+      <p>Chaque test d'intégration aurait maintenant besoin de trois annotations. On les regroupe dans une <strong>annotation composée</strong> :</p>
+
+      <figure class="code">
+        <figcaption>Java · IntegrationTest</figcaption>
+<pre><code class="language-java">@Target(ElementType.TYPE)                             // elle se pose sur une classe
+@Retention(RetentionPolicy.RUNTIME)                   // elle existe encore à l'exécution : Spring peut la lire
+@SpringBootTest
+@ActiveProfiles("test")
+@Import(TestcontainersConfiguration.class)
+public @interface IntegrationTest {
+}</code></pre>
+      </figure>
+
+      <p>Un test écrit alors simplement <code>@IntegrationTest</code>, et Spring voit les trois annotations. Tu en utilises depuis longtemps sans le savoir : <code>@RestController</code> regroupe <code>@Controller</code> et <code>@ResponseBody</code>.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="partage">
+      <h2><span class="num">5</span> Un conteneur, ou six ?</h2>
+
+      <p>Spring démarre l'application <strong>une fois par configuration différente</strong>, et garde ce contexte en cache. Forge a 6 configurations de test : avec ou sans MockMvc, avec un <code>@TestBean</code>, avec une propriété en plus… Sans précaution, chaque contexte démarre <strong>son</strong> conteneur :</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>La méthode <code>@Bean</code> renvoie</th><th>Conteneurs PostgreSQL</th><th>Durée totale</th></tr></thead>
+          <tbody>
+            <tr><td><code>new PostgreSQLContainer(…)</code></td><td class="bad">6</td><td class="bad">38 s</td></tr>
+            <tr class="highlight"><td>un champ <code>static final</code>, partagé</td><td class="good">1</td><td class="good">22 s</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Le champ <code>static</code> appartient à la <strong>classe</strong>, pas au bean : tous les contextes de la même JVM reçoivent le même objet, donc le même conteneur. Partager la base <strong>à l'intérieur</strong> d'une suite ne pose pas de problème : les tests s'y exécutent l'un après l'autre, et chacun vide les tables avant de commencer.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="securite">
+      <h2><span class="num">6</span> Ne jamais toucher la vraie base</h2>
+
+      <p>Un danger se cache ici. Si quelqu'un retire <code>@ServiceConnection</code>, ou oublie l'import, Spring Boot revient à <code>spring.datasource.url</code>, donc… à la base de développement, sur laquelle les tests feraient un <code>TRUNCATE</code>. Deux barrières l'empêchent :</p>
+
+      <figure class="code">
+        <figcaption>YAML · src/test/resources/application-test.yml</figcaption>
+<pre><code class="language-yaml"># Volontairement injoignable : sans Testcontainers, les tests échouent au lieu de toucher une vraie base.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:1/testcontainers_non_branche</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Barrière</th><th>Ce qu'elle arrête</th></tr></thead>
+          <tbody>
+            <tr><td>une adresse injoignable</td><td>un Testcontainers mal branché : échec immédiat, aucune base touchée</td></tr>
+            <tr><td>le garde-fou <code>SELECT current_database()</code> (module 3)</td><td>une connexion à une mauvaise base, juste avant le <code>TRUNCATE</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="code error">
+        <figcaption>Message réel, sans @ServiceConnection (45 tests en erreur)</figcaption>
+<pre><code>org.postgresql.util.PSQLException: Connection to localhost:1 refused.
+Check that the hostname and port are correct and that the postmaster is accepting TCP/IP connections.</code></pre>
+      </figure>
+
+      <p>Les 21 autres tests, unitaires, n'utilisent ni Spring ni base : ils passent toujours.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="pannes">
+      <h2><span class="num">7</span> Quand ça ne marche pas</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Message</th><th>Cause</th><th>Que faire</th></tr></thead>
+          <tbody>
+            <tr><td><code>Could not find a valid Docker environment for Testcontainers.</code></td><td>Docker est arrêté, ou injoignable au moment du test</td><td>lancer Docker Desktop, puis relancer les tests</td></tr>
+            <tr><td><code>Connection to localhost:1 refused</code></td><td>le test n'est pas branché sur le conteneur</td><td>vérifier <code>@IntegrationTest</code> et <code>@ServiceConnection</code></td></tr>
+            <tr><td><code>expected: &lt;forge_test&gt; but was: &lt;test&gt;</code></td><td><code>withDatabaseName</code> oublié : Testcontainers nomme sa base <code>test</code></td><td rowspan="2">donner à la base le nom attendu par le garde-fou : <code>forge_test</code></td></tr>
+            <tr><td><code>expected: &lt;forge_test&gt; but was: &lt;library_test&gt;</code></td><td>le nom de l'exemple de la bibliothèque, recopié tel quel</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout rule">
+        <div class="callout-title">Beaucoup d'échecs, une seule cause ?</div>
+        <p>Avant de s'affoler devant 42 échecs, regarde si leur message est <strong>le même</strong>. Ici, les 42 tests qui passent par le garde-fou disaient tous la même chose, à la même ligne : <code>cleanDatabase</code>. Un seul mot à corriger. Et le garde-fou a fait son travail : <strong>aucun <code>TRUNCATE</code> n'a été exécuté</strong> sur une base au nom inattendu.</p>
+      </div>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Un raté observé</div>
+        <p>Sur 10 suites lancées deux par deux, <strong>une</strong> n'a pas trouvé Docker au démarrage, alors qu'il tournait. Ce n'était pas une collision de données, et elle est passée à la relance. Si tu vois ce message une fois par hasard, relance avant de chercher plus loin.</p>
+      </div>
+
+      <p>Reste une limite : Testcontainers sépare les <strong>bases</strong>, pas les dossiers <code>target/</code>. Deux <code>clean test</code> dans le <strong>même</strong> dossier se gênent toujours : il faut deux copies du projet.</p>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="../../module-05-api-rest/03-gestion-des-erreurs/cours.html">← Module 5 : les erreurs</a>
+      <a class="btn primary" href="tp.html">Le TP de cette étape →</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>
