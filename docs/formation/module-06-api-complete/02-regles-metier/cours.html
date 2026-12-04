@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Les règles métier · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 6 › Étape 2 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#regle">1. Où vit une règle ?</a></li>
+      <li><a href="#course">2. Vérifier ne suffit pas</a></li>
+      <li><a href="#index">3. L'index unique partiel</a></li>
+      <li><a href="#migration">4. Migrer des données existantes</a></li>
+      <li><a href="#repetition">5. Sauvegarder et répéter</a></li>
+      <li><a href="#corriger">6. Corriger un élément de la liste</a></li>
+      <li><a href="#pages">7. Lister par pages</a></li>
+      <li><a href="#mort">8. Supprimer le code mort</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 6 · L'API complète · Étape 2</p>
+      <h1>Les règles métier</h1>
+      <p class="lead">Ajouter une règle à une application qui a déjà des données : la protéger même quand deux requêtes arrivent ensemble, migrer la base sans rien perdre, corriger une série, et lister les séances par pages.</p>
+      <div class="meta">
+        <span class="chip accent">Exemples : la bibliothèque (Book, Loan, Member)</span>
+        <span class="chip">PostgreSQL 18</span>
+        <span class="chip">Flyway</span>
+        <span class="chip">Spring Data</span>
+      </div>
+    </section>
+
+    <p>Les messages, le SQL généré et les mesures ont été obtenus sur Forge, avec une <strong>copie de tes vraies données</strong>. Les exemples de code portent sur la <strong>bibliothèque</strong>.</p>
+
+    <!-- ============================================================ -->
+    <section id="regle">
+      <h2><span class="num">1</span> Où vit une règle ?</h2>
+
+      <p>La question à se poser : <strong>de quoi a-t-on besoin pour vérifier cette règle ?</strong></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Règle de la bibliothèque</th><th>Il faut connaître…</th><th>Elle vit donc dans…</th></tr></thead>
+          <tbody>
+            <tr><td>on ne rend pas un emprunt vide</td><td>l'emprunt, et rien d'autre</td><td><strong>l'entité</strong> <code>Loan</code></td></tr>
+            <tr><td>un membre n'a qu'un emprunt en cours</td><td>les <strong>autres</strong> emprunts</td><td><strong>le service</strong>, qui interroge le repository, <strong>et la base</strong></td></tr>
+            <tr><td>une quantité est positive</td><td>la valeur seule</td><td>la validation de la requête, et la valeur</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="course">
+      <h2><span class="num">2</span> Vérifier ne suffit pas</h2>
+
+      <figure class="code">
+        <figcaption>Java · LoanService</figcaption>
+<pre><code class="language-java">public Loan startLoan(UUID memberId) {
+    if (loanRepository.existsByMemberIdAndStatus(memberId, LoanStatus.OPEN)) {      // 1. vérifier
+        throw new IllegalStateException("Ce membre a déjà un emprunt en cours.");
+    }
+    return loanRepository.save(new Loan(memberId));                                 // 2. agir
+}</code></pre>
+      </figure>
+
+      <h3><code>existsBy…</code> : une requête dérivée qui répond oui ou non</h3>
+      <p>Pour une question « est-ce qu'il en existe au moins un ? », Spring Data sait déduire la requête du nom de la méthode, comme <code>findByName</code> (module 4, étape 1) :</p>
+
+      <figure class="code">
+        <figcaption>Java · LoanRepository</figcaption>
+<pre><code class="language-java">boolean existsByStatus(LoanStatus status);                           // existe-t-il un emprunt dans cet état ?
+boolean existsByMemberIdAndStatus(UUID memberId, LoanStatus status); // … pour ce membre, dans cet état ?
+long countByStatus(LoanStatus status);                               // combien y en a-t-il ?</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Morceau du nom</th><th>Sens</th></tr></thead>
+          <tbody>
+            <tr><td><code>exists</code> / <code>count</code></td><td>ce que renvoie la méthode : un <code>boolean</code> / un <code>long</code></td></tr>
+            <tr><td><code>By</code></td><td>le début des conditions</td></tr>
+            <tr><td><code>Status</code></td><td>l'<strong>attribut Java</strong> comparé au paramètre : <code>status = ?</code></td></tr>
+            <tr><td><code>And</code>, <code>Or</code></td><td>plusieurs conditions, dans l'ordre des paramètres</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ul>
+        <li><strong>Le paramètre peut être un enum</strong> : Spring Data le convertit comme l'attribut, ici en texte grâce à <code>@Enumerated(EnumType.STRING)</code>.</li>
+        <li><strong>À l'appel</strong>, on passe la constante voulue : <code>existsByStatus(LoanStatus.OPEN)</code>.</li>
+        <li><strong>Préfère <code>exists</code> à <code>count() &gt; 0</code></strong> : la base s'arrête à la première ligne trouvée, au lieu de toutes les compter. Le SQL généré sur Forge, pour <code>existsByStatus</code> :</li>
+      </ul>
+
+      <figure class="code terminal" data-no-copy>
+        <figcaption>SQL généré (réel)</figcaption>
+<pre><code class="language-sql">select ws1_0.id from workout_sessions ws1_0 where ws1_0.status=? fetch first ? rows only</code></pre>
+      </figure>
+      <p><code>fetch first ? rows only</code> (avec <code>1</code> comme valeur) : une seule ligne suffit pour répondre « oui ».</p>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Il reste une place au restaurant. Deux serveurs regardent le plan de salle <strong>au même instant</strong> : la table est libre pour les deux. Chacun l'attribue à son client. Les deux ont pourtant bien vérifié.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : une situation de concurrence</div>
+        <p>Chaque requête a sa transaction. Par défaut (<code>READ COMMITTED</code>), une transaction <strong>ne voit pas</strong> ce qu'une autre n'a pas encore validé. Entre le « vérifier » et le <code>COMMIT</code>, une autre requête peut donc passer.</p>
+      </div>
+
+      <p>Mesuré sur Forge : <strong>8 démarrages de séance lancés ensemble</strong>, cinq fois de suite.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>8 démarrages simultanés</th><th>Résultat, les cinq fois</th></tr></thead>
+          <tbody>
+            <tr><td>séances créées</td><td class="good">1</td></tr>
+            <tr><td>arrêtés par la vérification du service</td><td>0</td></tr>
+            <tr><td>arrêtés par l'index de la base</td><td class="bad">7 : sans lui, il y aurait eu 8 séances en cours</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout rule">
+        <div class="callout-title">Les deux, pour deux raisons</div>
+        <p>La <strong>vérification du service</strong> donne un message clair dans le cas courant. La <strong>contrainte de la base</strong> garantit la règle dans <em>tous</em> les cas. L'une sans l'autre est incomplète.</p>
+      </div>
+
+      <p>Tu penses que personne ne démarre deux séances en même temps ? Un bouton tapé deux fois sur un téléphone, ou une requête renvoyée par un réseau capricieux, suffit.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="index">
+      <h2><span class="num">3</span> L'index unique partiel</h2>
+
+      <p>Une contrainte <code>UNIQUE</code> ordinaire sur <code>member_id</code> interdirait un deuxième emprunt <strong>pour toujours</strong>. On veut l'interdire seulement parmi les emprunts <strong>ouverts</strong> :</p>
+
+      <figure class="code">
+        <figcaption>SQL</figcaption>
+<pre><code class="language-sql">CREATE UNIQUE INDEX one_open_loan_per_member
+    ON loans (member_id)              -- la colonne qui doit être unique…
+    WHERE status = 'OPEN';            -- … mais seulement parmi ces lignes</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>member_id</th><th>status</th><th>Dans l'index ?</th></tr></thead>
+          <tbody>
+            <tr><td>Alice</td><td>CLOSED</td><td>non</td></tr>
+            <tr><td>Alice</td><td>CLOSED</td><td>non</td></tr>
+            <tr><td>Alice</td><td>OPEN</td><td>oui</td></tr>
+            <tr><td>Alice</td><td>OPEN</td><td class="bad">refusé : « Alice » y est déjà</td></tr>
+            <tr><td>Bob</td><td>OPEN</td><td>oui</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p><strong>Et quand la règle vaut pour toute la table</strong>, comme « une seule séance en cours dans Forge » ? On indexe la colonne <strong>de la condition elle-même</strong>. Toutes les lignes de l'index ont alors la même valeur : il ne peut y en avoir qu'une.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="migration">
+      <h2><span class="num">4</span> Migrer des données existantes</h2>
+
+      <p>Sur une base vide, créer l'index est sans histoire. Sur une base qui vit, <strong>les données peuvent déjà enfreindre la règle</strong>. Ta base contient deux séances en cours :</p>
+
+      <figure class="code error">
+        <figcaption>Message réel, sur la copie de tes données</figcaption>
+<pre><code>Migration of schema "public" to version "3 - one session in progress" failed! Changes successfully rolled back.
+ERROR: could not create unique index "one_session_in_progress"
+Détail : Key (status)=(IN_PROGRESS) is duplicated.</code></pre>
+      </figure>
+
+      <p>Regarde la fin de la première ligne : <strong><em>Changes successfully rolled back</em></strong>. PostgreSQL exécute chaque migration dans une transaction : rien n'a changé, la V3 n'est pas dans <code>flyway_schema_history</code>, et tu peux donc encore corriger son fichier. Une migration <strong>échouée</strong> se corrige, une migration <strong>appliquée</strong> ne se modifie jamais (module 4).</p>
+
+      <h3>Réparer d'abord, contraindre ensuite</h3>
+      <p>Une bonne migration fait les deux, <strong>dans cet ordre</strong> et dans le même fichier. Pour la bibliothèque, si un membre a plusieurs emprunts ouverts, on ne garde ouvert que le plus récent :</p>
+
+      <figure class="code">
+        <figcaption>SQL · V7__one_open_loan_per_member.sql</figcaption>
+<pre><code class="language-sql">-- Les données existantes d'abord.
+UPDATE loans
+SET status = 'CLOSED'
+WHERE status = 'OPEN'
+  AND id &lt;&gt; (SELECT latest.id                          -- l'emprunt à garder ouvert
+             FROM loans latest
+             WHERE latest.status = 'OPEN'
+               AND latest.member_id = loans.member_id  -- pour CE membre
+             ORDER BY latest.loan_date DESC, latest.id
+             LIMIT 1);
+
+-- La règle ensuite.
+CREATE UNIQUE INDEX one_open_loan_per_member ON loans (member_id) WHERE status = 'OPEN';</code></pre>
+      </figure>
+
+      <ul>
+        <li><strong><code>ORDER BY … DESC … LIMIT 1</code></strong> : une sous-requête qui renvoie un seul identifiant, celui du plus récent. Le second critère, <code>id</code>, départage deux dates égales.</li>
+        <li><strong>On préfère modifier que supprimer</strong> : un emprunt fermé par erreur se rouvre, une ligne supprimée est perdue.</li>
+        <li><strong>Sur une base vide</strong>, la sous-requête ne renvoie rien, l'<code>UPDATE</code> ne touche aucune ligne, et l'index est créé. La même migration marche partout.</li>
+      </ul>
+      <p>Pour Forge, la règle vaut pour toute la table : pas de « pour CE membre » dans la sous-requête.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="repetition">
+      <h2><span class="num">5</span> Sauvegarder et répéter</h2>
+
+      <p>On ne joue pas une migration de données pour la première fois sur la vraie base. Trois gestes, à garder pour la production :</p>
+
+      <div class="flow" aria-label="Migrer sans risque">
+        <div class="stage"><strong>Sauvegarder</strong><span><code>pg_dump</code> écrit toute la base dans un fichier SQL</span></div>
+        <div class="arrow">→</div>
+        <div class="stage"><strong>Copier</strong><span>rejouer ce fichier dans une base de répétition</span></div>
+        <div class="arrow">→</div>
+        <div class="stage"><strong>Répéter</strong><span>lancer l'application sur la copie, et regarder le résultat</span></div>
+        <div class="arrow">→</div>
+        <div class="stage yours"><strong>Appliquer</strong><span>lancer l'application sur la vraie base</span></div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Commande (Git Bash)</th><th>Effet</th></tr></thead>
+          <tbody>
+            <tr><td><code>docker compose exec -T db pg_dump -U forge forge &gt; forge-backup.sql</code></td><td>sauvegarde (elle ne fait que lire)</td></tr>
+            <tr><td><code>docker compose exec db createdb -U forge forge_copie</code></td><td>crée une base vide</td></tr>
+            <tr><td><code>docker compose exec -T db psql -U forge -d forge_copie &lt; forge-backup.sql</code></td><td>y rejoue la sauvegarde</td></tr>
+            <tr><td><code>POSTGRES_DB=forge_copie ./mvnw spring-boot:run</code></td><td>lance l'application sur la copie : une variable d'environnement passe avant le <code>.env</code> (module 3)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Git Bash, et pas PowerShell</div>
+        <p><code>-T</code> désactive le terminal interactif, indispensable avec <code>&gt;</code> et <code>&lt;</code>. Windows PowerShell n'accepte pas <code>&lt;</code>, et son <code>&gt;</code> change l'encodage du fichier. Une sauvegarde contient tes données : elle ne va <strong>jamais</strong> dans Git.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="corriger">
+      <h2><span class="num">6</span> Corriger un élément de la liste</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requête</th><th>Sens</th></tr></thead>
+          <tbody>
+            <tr><td><code>PUT /api/orders/{id}/lines/{lineNumber}</code></td><td>remplacer cette ligne par celle du corps. <code>PUT</code> envoie l'élément <strong>complet</strong></td></tr>
+            <tr><td><code>DELETE /api/orders/{id}/lines/{lineNumber}</code></td><td>supprimer cette ligne</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Les deux modifient l'agrégat, donc passent par sa <strong>racine</strong>, qui garde ses règles :</p>
+
+      <figure class="code">
+        <figcaption>Java · Order</figcaption>
+<pre><code class="language-java">public void replaceLine(int lineNumber, OrderLine line) {
+    lines.set(modifiableIndex(lineNumber), line);        // List.set : remplace à cet indice
+}
+
+public void removeLine(int lineNumber) {
+    lines.remove(modifiableIndex(lineNumber));           // List.remove(int) : supprime, et décale la suite
+}
+
+private int modifiableIndex(int lineNumber) {            // les règles communes, à un seul endroit
+    if (status == OrderStatus.PAID) {
+        throw new IllegalStateException("La commande est payée, impossible de modifier une ligne");
+    }
+    if (lineNumber &lt; 1 || lineNumber &gt; lines.size()) {
+        throw new NotFoundException("Ligne introuvable : " + lineNumber);
+    }
+    return lineNumber - 1;                               // le client compte à partir de 1, la liste à partir de 0
+}</code></pre>
+      </figure>
+
+      <h3>Le service : charger, déléguer, enregistrer</h3>
+      <p>Le corps d'un <code>PUT</code> contient la ligne <strong>complète</strong>, donc l'identifiant de son produit. Or une <code>OrderLine</code> ne contient pas un identifiant, mais un objet <code>Product</code> (module 4, étape 2). Le service doit donc charger ce produit avant de construire la nouvelle ligne, exactement comme pour ajouter une ligne. Cette recherche sert désormais deux fois : on l'extrait dans une méthode privée.</p>
+
+      <figure class="code">
+        <figcaption>Java · OrderService</figcaption>
+<pre><code class="language-java">public Order addLine(UUID orderId, UUID productId, int quantity) {
+    Order order = getOrder(orderId);
+    order.addLine(new OrderLine(getProduct(productId), quantity));
+    return orderRepository.save(order);
+}
+
+public Order replaceLine(UUID orderId, int lineNumber, UUID productId, int quantity) {
+    Order order = getOrder(orderId);                                       // 1. charger la racine
+    OrderLine line = new OrderLine(getProduct(productId), quantity);       // 2. construire la nouvelle valeur
+    order.replaceLine(lineNumber, line);                                   // 3. la racine applique ses règles
+    return orderRepository.save(order);                                    // 4. enregistrer, renvoyer à jour
+}
+
+public Order removeLine(UUID orderId, int lineNumber) {                    // pas de produit : rien à construire
+    Order order = getOrder(orderId);
+    order.removeLine(lineNumber);
+    return orderRepository.save(order);
+}
+
+private Product getProduct(UUID productId) {                               // une seule recherche, pour addLine et replaceLine
+    return productRepository.findById(productId)
+            .orElseThrow(() -&gt; new NotFoundException("Produit introuvable : " + productId));
+}</code></pre>
+      </figure>
+
+      <p>Le service ne contient <strong>aucune règle</strong> : ni « la commande est payée », ni « ce numéro n'existe pas ». Il charge ce qu'il faut, puis délègue à <code>Order</code>. C'est pour ça que les mêmes règles valent partout où l'on modifie une commande.</p>
+
+      <p><strong>Une liste n'a pas de trou</strong> : supprimer la ligne 1 fait de l'ancienne ligne 2 la nouvelle ligne 1. Voilà pourquoi la réponse est la commande <strong>à jour</strong>, et pas un simple <code>204</code> : les numéros ont changé. Hibernate répercute ce décalage. Pour trois séries dont on supprime la deuxième, il a envoyé :</p>
+
+      <figure class="code terminal" data-no-copy>
+        <figcaption>SQL généré sur Forge</figcaption>
+<pre><code class="language-sql">delete from set_entries where session_id=? and set_number=?                                             -- la n° 3
+update set_entries set exercise_id=?,reps=?,weight_kg=?,rpe=? where session_id=? and set_number=?       -- la n° 2 reçoit l'ancienne n° 3</code></pre>
+      </figure>
+
+      <h3>Le controller : <code>@PutMapping</code> et <code>@DeleteMapping</code></h3>
+      <p>Tes premiers endpoints <code>PUT</code> et <code>DELETE</code>. Ils s'écrivent comme les <code>POST</code> du module 5, avec deux nouveautés : leurs annotations, et <strong>deux</strong> valeurs lues dans le chemin.</p>
+
+      <figure class="code">
+        <figcaption>Java · OrderController</figcaption>
+<pre><code class="language-java">@RestController
+@RequestMapping("/api/orders")
+public class OrderController {
+
+    private final OrderService orderService;
+
+    // … constructeur, GET et POST comme au module 5
+
+    @PutMapping("/{orderId}/lines/{lineNumber}")                          // PUT /api/orders/7a1c…/lines/2
+    public OrderResponse replaceLine(@PathVariable UUID orderId,             // 1re variable du chemin
+                                     @PathVariable int lineNumber,          // 2e variable : convertie en int
+                                     @Valid @RequestBody AddLineRequest request) {   // la ligne complète, validée
+        Order order = orderService.replaceLine(orderId, lineNumber, request.productId(), request.quantity());
+        return OrderResponse.from(order);                                   // 200 et la commande à jour
+    }
+
+    @DeleteMapping("/{orderId}/lines/{lineNumber}")                       // DELETE /api/orders/7a1c…/lines/2
+    public OrderResponse removeLine(@PathVariable UUID orderId,
+                                    @PathVariable int lineNumber) {         // pas de corps : rien à lire ni à valider
+        return OrderResponse.from(orderService.removeLine(orderId, lineNumber));
+    }
+}</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Élément</th><th>Rôle</th></tr></thead>
+          <tbody>
+            <tr><td><code>@PutMapping(…)</code> / <code>@DeleteMapping(…)</code></td><td>comme <code>@GetMapping</code> et <code>@PostMapping</code>, pour les verbes <code>PUT</code> et <code>DELETE</code></td></tr>
+            <tr><td>deux <code>@PathVariable</code></td><td>chacun lit <strong>la variable du chemin qui porte son nom</strong> : <code>{orderId}</code> et <code>{lineNumber}</code>. Leur ordre dans la méthode n'a pas d'importance</td></tr>
+            <tr><td><code>@PathVariable int lineNumber</code></td><td>converti en <code>int</code> par Spring. <code>…/lines/abc</code> répond <code>400</code> avant d'appeler la méthode (module 5, étape 1)</td></tr>
+            <tr><td><code>@Valid @RequestBody AddLineRequest</code></td><td>le corps du <code>PUT</code> : le <strong>même</strong> DTO que pour ajouter une ligne, puisque c'est une ligne complète. Mêmes règles, même validation</td></tr>
+            <tr><td>retour <code>OrderResponse</code></td><td><code>200</code> et la commande <strong>à jour</strong> : les numéros ont pu changer</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3><code>PUT</code> et <code>DELETE</code> sont idempotents</h3>
+      <p>Un verbe est <strong>idempotent</strong> si le répéter laisse la ressource dans le même état qu'une seule fois. C'est ce qui permet à un client de <strong>renvoyer une requête sans risque</strong>, quand le réseau a coupé avant la réponse.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Verbe</th><th>Envoyé deux fois</th><th>Idempotent ?</th></tr></thead>
+          <tbody>
+            <tr><td><code>GET</code></td><td>ne modifie rien</td><td class="good">oui</td></tr>
+            <tr><td><code>PUT …/lines/2</code></td><td>la ligne 2 est remplacée par la même valeur : même état</td><td class="good">oui</td></tr>
+            <tr><td><code>DELETE /api/books/7a1c…</code></td><td>le livre est supprimé, puis reste supprimé (le second appel répond <code>404</code>)</td><td class="good">oui</td></tr>
+            <tr><td><code>POST …/lines</code></td><td><strong>deux</strong> lignes ajoutées</td><td class="bad">non</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>⚠️ <strong>Notre <code>DELETE …/lines/{n}</code> fait exception</strong> : la liste se renumérote, donc le second appel supprime la ligne qui a pris la place de la première. Un numéro de position désigne une place, pas un objet. Pour une application à un seul utilisateur, c'est un compromis acceptable. Une API à grande échelle donnerait plutôt à chaque ligne un identifiant à elle.</p>
+
+      <h3>Ce qu'on obtient sur Forge</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requête</th><th>Réponse réelle</th></tr></thead>
+          <tbody>
+            <tr><td>3 séries (80, 85, 90 kg), puis <code>PUT …/sets/2</code> à 87,5 kg</td><td><code>200</code> : séries 1, 2, 3 à 80, <strong>87,5</strong> et 90 kg</td></tr>
+            <tr><td>puis <code>DELETE …/sets/1</code></td><td><code>200</code> : séries <strong>1 et 2</strong>, à 87,5 et 90 kg</td></tr>
+            <tr><td><code>DELETE …/sets/9</code></td><td><code>404</code>, <code>"detail":"Série introuvable : 9"</code></td></tr>
+            <tr><td><code>DELETE …/sets/1</code> sur une séance terminée</td><td><code>409</code>, <code>"detail":"La séance est terminée, impossible de modifier une série"</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="pages">
+      <h2><span class="num">7</span> Lister par pages</h2>
+
+      <p>Une liste grandit sans fin. Renvoyer 500 commandes avec toutes leurs lignes, pour un écran qui en montre 20, c'est lent pour tout le monde. On renvoie <strong>une page</strong>, et seulement <strong>ce qu'affiche la liste</strong>.</p>
+
+      <h3>Un résumé, construit par la requête</h3>
+      <figure class="code">
+        <figcaption>Java · OrderSummary et OrderRepository</figcaption>
+<pre><code class="language-java">public record OrderSummary(UUID id, LocalDate date, OrderStatus status, long lineCount) {
+}
+
+@Query("""
+        SELECT new com.shop.order.OrderSummary(o.id, o.date, o.status, COUNT(l.quantity))
+        FROM Order o LEFT JOIN o.lines l
+        GROUP BY o.id, o.date, o.status
+        ORDER BY o.date DESC, o.id
+        """)
+Slice&lt;OrderSummary&gt; findSummaries(Pageable pageable);</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Élément</th><th>Rôle</th></tr></thead>
+          <tbody>
+            <tr><td><code>SELECT new …(…)</code></td><td>chaque ligne devient un <code>OrderSummary</code>. Il faut le nom <strong>complet</strong> de la classe, et les arguments dans l'ordre du <code>record</code></td></tr>
+            <tr><td><code>LEFT JOIN</code></td><td>garde les commandes sans ligne, comme la « liste d'appel » du module 2</td></tr>
+            <tr><td><code>COUNT(l.quantity)</code></td><td>compte les lignes : <code>0</code> pour une commande vide, car <code>COUNT(colonne)</code> ignore les <code>NULL</code>. Il renvoie un <code>long</code></td></tr>
+            <tr><td><code>ORDER BY o.date DESC, o.id</code></td><td>un ordre <strong>total</strong>. Sans le second critère, deux commandes du même jour pourraient changer de place entre deux pages, et l'une serait montrée deux fois</td></tr>
+            <tr><td><code>Pageable</code></td><td>la page demandée : <code>PageRequest.of(page, size)</code>. Les pages commencent à 0</td></tr>
+            <tr><td><code>Slice</code></td><td>la page obtenue, et <code>hasNext()</code> : y a-t-il une suite ?</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p><strong>Une seule requête</strong>, et aucun problème N+1 : le compte se fait dans la base, sans charger une seule ligne.</p>
+
+      <h3>Que compter, exactement ?</h3>
+      <p>Une colonne de la <strong>ligne de commande</strong>, toujours remplie, comme <code>quantity</code>. Voici pourquoi, avec deux commandes : l'une a deux lignes, l'autre aucune.</p>
+
+      <p>Ce que produit le <code>LEFT JOIN</code>, avant le regroupement :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>o.id</th><th>l.quantity</th></tr></thead>
+          <tbody>
+            <tr><td>A</td><td>2</td></tr>
+            <tr><td>A</td><td>1</td></tr>
+            <tr><td>B</td><td><code>NULL</code> : la commande B est gardée, sans ligne (<code>LEFT</code>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Puis le <code>GROUP BY o.id</code> fait une pile par commande, et le compte dépend de ce qu'on lui donne :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Commande</th><th><code>COUNT(l.quantity)</code></th><th><code>COUNT(*)</code> ou <code>COUNT(o.id)</code></th></tr></thead>
+          <tbody>
+            <tr><td>A</td><td class="good">2</td><td>2</td></tr>
+            <tr><td>B</td><td class="good">0 : <code>COUNT(colonne)</code> ignore les <code>NULL</code></td><td class="bad">1 : la ligne vide du <code>LEFT JOIN</code> est comptée</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>La règle : on compte une colonne du côté <strong>des éléments</strong> (les lignes, les séries), jamais du côté de la racine. Sinon, une commande vide ou une séance vide semble en avoir une.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th></th><th><code>Slice</code></th><th><code>Page</code></th></tr></thead>
+          <tbody>
+            <tr><td>Sait s'il y a une suite</td><td>oui : il demande une ligne de plus que la page</td><td>oui</td></tr>
+            <tr><td>Connaît le total</td><td>non</td><td>oui, avec une requête <code>COUNT</code> en plus</td></tr>
+            <tr><td>Pour</td><td>un défilement infini, sur mobile</td><td>« page 3 sur 12 »</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Le service : fabriquer la demande de page</h3>
+      <figure class="code">
+        <figcaption>Java · OrderService</figcaption>
+<pre><code class="language-java">@Transactional(readOnly = true)                                      // une lecture (module 4)
+public Slice&lt;OrderSummary&gt; listOrders(int page, int size) {
+    return orderRepository.findSummaries(PageRequest.of(page, size));  // page 0 = la première
+}</code></pre>
+      </figure>
+      <p><code>PageRequest.of(page, size)</code> fabrique le <code>Pageable</code> attendu par le repository : Spring Data en déduit le <code>LIMIT</code> et le <code>OFFSET</code> de la requête. Les trois types viennent de <code>org.springframework.data.domain</code>.</p>
+
+      <h3>Le DTO de la liste</h3>
+      <figure class="code">
+        <figcaption>Java · OrderListResponse</figcaption>
+<pre><code class="language-java">public record OrderListResponse(List&lt;OrderSummary&gt; orders, int page, boolean hasNext) {
+
+    public static OrderListResponse from(Slice&lt;OrderSummary&gt; slice) {
+        return new OrderListResponse(
+                slice.getContent(),        // les résumés de cette page
+                slice.getNumber(),         // le numéro de la page
+                slice.hasNext()            // y a-t-il une page suivante ?
+        );
+    }
+}</code></pre>
+      </figure>
+      <ul>
+        <li><strong>Pourquoi pas renvoyer le <code>Slice</code> directement ?</strong> Le JSON suivrait alors les getters d'une classe de Spring : ton contrat changerait avec la version de Spring. Ton DTO, lui, ne change que si tu le décides (module 5, étape 1).</li>
+        <li><strong><code>OrderSummary</code> sort tel quel</strong> : c'est déjà un <code>record</code> fait pour transporter des données, pas une entité. Il sert à la fois de résultat de requête et de morceau du contrat.</li>
+      </ul>
+
+      <h3>Le controller : des paramètres facultatifs, et bornés</h3>
+      <figure class="code">
+        <figcaption>Java · OrderController</figcaption>
+<pre><code class="language-java">@GetMapping
+public OrderListResponse listOrders(@RequestParam(defaultValue = "0") @Min(0) int page,
+                                    @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+    return OrderListResponse.from(orderService.listOrders(page, size));
+}</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Élément</th><th>Rôle</th></tr></thead>
+          <tbody>
+            <tr><td><code>@RequestParam(defaultValue = "0")</code></td><td>lit <code>?page=…</code>. S'il est absent, il vaut <code>0</code> : le paramètre devient facultatif. La valeur par défaut s'écrit en texte, comme dans l'URL</td></tr>
+            <tr><td><code>@Min(0)</code>, <code>@Min(1) @Max(100)</code></td><td>les mêmes annotations que dans un DTO de requête, posées directement sur un paramètre. Pas besoin de <code>@Valid</code> ici : Spring vérifie lui-même les paramètres annotés</td></tr>
+            <tr><td><code>@Max(100)</code></td><td>sans borne, <code>?size=1000000</code> ferait charger toute la table</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="code terminal" data-no-copy>
+        <figcaption>GET /api/sessions?size=500, sur Forge (réel)</figcaption>
+<pre><code>HTTP/1.1 400
+{"detail":"Validation failure","instance":"/api/sessions","status":400,"title":"Bad Request"}</code></pre>
+      </figure>
+      <p>Ce refus arrive sous une autre exception (<code>HandlerMethodValidationException</code>) que celle d'un corps invalide : <code>ResponseEntityExceptionHandler</code> le traduit en <code>ProblemDetail</code>, mais sans l'extension <code>errors</code> de l'étape 3 du module 5. Pour un paramètre de pagination, le message générique suffit.</p>
+
+      <figure class="code terminal" data-no-copy>
+        <figcaption>GET /api/sessions?page=2&amp;size=2, sur Forge</figcaption>
+<pre><code>{"sessions":[{"id":"3c5b5d18-…","date":"2026-11-23","type":"PUSH","status":"FINISHED","setCount":3},
+             {"id":"aaaaaaaa-…","date":"2026-10-15","type":"PUSH","status":"FINISHED","setCount":3}],
+ "page":2,"hasNext":false}</code></pre>
+      </figure>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="mort">
+      <h2><span class="num">8</span> Supprimer le code mort</h2>
+      <p><code>DemoScenario</code> servait à piloter Forge avant l'API. Avec la nouvelle règle, il deviendrait même nuisible : s'il démarre une séance alors qu'une autre est en cours, son exception arrête toute l'application au lancement. L'API l'a remplacé : on le supprime. Git garde l'historique, inutile de le laisser « au cas où ».</p>
+      <p>Le <strong>profil</strong> <code>demo</code>, lui, reste utile : il affiche le SQL d'Hibernate et les records au format festif.</p>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="../01-testcontainers/cours.html">← Étape 1 : Testcontainers</a>
+      <a class="btn primary" href="tp.html">Le TP de cette étape →</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

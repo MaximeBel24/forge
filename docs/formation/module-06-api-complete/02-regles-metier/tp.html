@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Les règles métier · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 6 › Étape 2 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn" href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#t1">1. Sauvegarder et copier</a></li>
+      <li><a href="#t2">2. La migration V3</a></li>
+      <li><a href="#t3">3. Les deux règles</a></li>
+      <li><a href="#t4">4. Corriger une série</a></li>
+      <li><a href="#t5">5. La liste des séances</a></li>
+      <li><a href="#t6">6. Le code mort</a></li>
+      <li><a href="#t7">7. Les tests</a></li>
+      <li><a href="#t8">8. La vraie base</a></li>
+      <li><a href="#casse">🔨 Casse-le exprès</a></li>
+      <li><a href="#criteres">Critères de validation</a></li>
+      <li><a href="#commits">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 6 · Étape 2 · Travaux pratiques</p>
+      <h1>Les règles métier</h1>
+      <p class="lead">Une seule séance en cours à la fois, jamais de séance vide, une série qui se corrige, et la liste de tes séances. Avec, au passage, ta première migration sur de vraies données.</p>
+      <div class="meta">
+        <span class="chip accent">🔄 En cours</span>
+        <span class="chip">Branche module-06-api-complete</span>
+        <span class="chip">Cible : 86 tests</span>
+      </div>
+    </section>
+
+    <div class="callout ok">
+      <div class="callout-title">✅ Déjà fait pour toi</div>
+      <p>Les tests et le faux repository sont déjà dans ton dossier. Ils ne compilent qu'une fois les sections 2 à 5 terminées : c'est normal. Ils n'utilisent que Testcontainers, jamais ta base.</p>
+    </div>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t1">
+      <h3><span class="step">1</span> Sauvegarder et copier</h3>
+      <div class="files"><span class="chip">.gitignore</span></div>
+      <p>Ajoute d'abord cette ligne à <code>.gitignore</code> : une sauvegarde ne va jamais dans Git.</p>
+      <figure class="code">
+        <figcaption>.gitignore</figcaption>
+<pre><code>*-backup.sql</code></pre>
+      </figure>
+      <p>Puis, dans <strong>Git Bash</strong>, l'application arrêtée (<a href="cours.html#repetition">cours, section 5</a>) :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · la sauvegarde</figcaption>
+<pre><code class="language-bash">docker compose exec -T db pg_dump -U forge forge &gt; forge-backup.sql</code></pre>
+      </figure>
+      <figure class="code terminal">
+        <figcaption>Git Bash · la base de répétition</figcaption>
+<pre><code class="language-bash">docker compose exec db createdb -U forge forge_copie
+docker compose exec -T db psql -U forge -d forge_copie &lt; forge-backup.sql</code></pre>
+      </figure>
+      <p>Vérifie que <code>git status</code> ne montre <strong>pas</strong> <code>forge-backup.sql</code>.</p>
+    </section>
+
+    <section class="task" id="t2">
+      <h3><span class="step">2</span> La migration V3, sur la copie</h3>
+      <div class="files"><span class="chip">db/migration/V3__one_session_in_progress.sql</span></div>
+
+      <p><strong>a. La version naïve.</strong> Écris seulement un index unique partiel nommé <code>one_session_in_progress</code>, qui interdit deux séances <code>IN_PROGRESS</code> (<a href="cours.html#index">cours, section 3</a>, la fin). Puis lance l'application <strong>sur la copie</strong> :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">POSTGRES_DB=forge_copie ./mvnw spring-boot:run -Dmaven.test.skip=true</code></pre>
+      </figure>
+      <p class="question">❓ Que dit Flyway ? La base a-t-elle changé ? (<a href="cours.html#migration">cours, section 4</a>)</p>
+
+      <p><strong>b. La version complète.</strong> Avant l'index, un <code>UPDATE</code> qui termine toutes les séances en cours <strong>sauf la plus récente</strong>. Relance la même commande.</p>
+      <p><strong>Attendu</strong> : <code>Successfully applied 1 migration … now at version v3</code>, puis l'application démarre. Regarde le résultat :</p>
+      <figure class="code terminal">
+        <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">docker compose exec db psql -U forge -d forge_copie -c "SELECT session_date, status FROM workout_sessions ORDER BY 1"</code></pre>
+      </figure>
+      <p>Une seule séance <code>IN_PROGRESS</code> : celle du 02/12. Les six séances sont toujours là.</p>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Si tu retouches le fichier ensuite</div>
+        <p>Une fois la V3 appliquée sur la copie, Flyway refusera un fichier modifié (checksum). C'est une copie : supprime-la et recommence (<code>docker compose exec db dropdb -U forge forge_copie</code>). Relis deux fois le nom de la base avant de valider : <strong><code>forge_copie</code></strong>.</p>
+      </div>
+    </section>
+
+    <section class="task" id="t3">
+      <h3><span class="step">3</span> Les deux règles</h3>
+      <div class="files">
+        <span class="chip">workout/WorkoutSession.java</span>
+        <span class="chip">workout/SessionRepository.java</span>
+        <span class="chip">workout/WorkoutService.java</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Règle</th><th>Où</th><th>Message exact (<code>IllegalStateException</code>)</th></tr></thead>
+          <tbody>
+            <tr><td>on ne termine pas une séance sans série</td><td><code>finish()</code>, après la règle existante</td><td><code>Impossible de terminer une séance sans série.</code></td></tr>
+            <tr><td>une seule séance en cours</td><td><code>startSession</code>, grâce à une requête dérivée <code>existsByStatus</code> dans le repository</td><td><code>Une séance est déjà en cours : termine-la avant d'en démarrer une autre.</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Pourquoi à deux endroits différents ? <a href="cours.html#regle">Cours, section 1</a>.</p>
+    </section>
+
+    <section class="task" id="t4">
+      <h3><span class="step">4</span> Corriger une série</h3>
+      <div class="files">
+        <span class="chip">workout/WorkoutSession.java</span>
+        <span class="chip">workout/WorkoutService.java</span>
+        <span class="chip">workout/SessionController.java</span>
+      </div>
+      <p>Sur le modèle d'<code>Order</code> (<a href="cours.html#corriger">cours, section 6</a>) :</p>
+      <ol>
+        <li><strong><code>WorkoutSession</code></strong> : <code>replaceSet(int setNumber, SetEntry set)</code> et <code>removeSet(int setNumber)</code>, avec une méthode privée pour leurs règles communes :
+          <ul>
+            <li>séance terminée : <code>IllegalStateException</code>, <code>La séance est terminée, impossible de modifier une série</code>,</li>
+            <li>numéro inconnu : <code>NotFoundException</code>, <code>Série introuvable : &lt;numéro&gt;</code>.</li>
+          </ul>
+        </li>
+        <li><strong><code>WorkoutService</code></strong> : <code>replaceSet</code> et <code>removeSet</code>, qui renvoient la séance. <code>replaceSet</code> cherche l'exercice exactement comme <code>logSet</code> : extrais cette recherche dans une méthode privée <code>getExercise</code>, plutôt que de la recopier.</li>
+        <li><strong><code>SessionController</code></strong> : deux endpoints, qui répondent <code>200</code> avec la séance à jour.</li>
+      </ol>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requête</th><th>Corps</th></tr></thead>
+          <tbody>
+            <tr><td><code>PUT /api/sessions/{sessionId}/sets/{setNumber}</code></td><td>un <code>LogSetRequest</code>, validé</td></tr>
+            <tr><td><code>DELETE /api/sessions/{sessionId}/sets/{setNumber}</code></td><td>aucun</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="task" id="t5">
+      <h3><span class="step">5</span> La liste des séances</h3>
+      <div class="files">
+        <span class="chip">workout/SessionSummary.java</span>
+        <span class="chip">workout/SessionListResponse.java</span>
+        <span class="chip">workout/SessionRepository.java</span>
+        <span class="chip">workout/WorkoutService.java</span>
+        <span class="chip">workout/SessionController.java</span>
+      </div>
+      <p>Sur le modèle d'<code>OrderSummary</code> (<a href="cours.html#pages">cours, section 7</a>) :</p>
+      <ol>
+        <li><strong><code>SessionSummary</code></strong> : <code>id</code>, <code>date</code>, <code>type</code>, <code>status</code>, et <code>long setCount</code>.</li>
+        <li><strong><code>SessionRepository</code></strong> : <code>Slice&lt;SessionSummary&gt; findSummaries(Pageable pageable)</code>, les plus récentes d'abord, puis par identifiant.</li>
+        <li><strong><code>WorkoutService</code></strong> : <code>Slice&lt;SessionSummary&gt; listSessions(int page, int size)</code>, en lecture seule.</li>
+        <li><strong><code>SessionListResponse</code></strong> : <code>sessions</code>, <code>page</code> et <code>hasNext</code>, avec sa méthode <code>from</code>.</li>
+        <li><strong><code>SessionController</code></strong> : <code>GET /api/sessions?page=0&amp;size=20</code>. <code>page</code> vaut 0 par défaut et n'est jamais négative, <code>size</code> vaut 20 par défaut, entre 1 et 100.</li>
+      </ol>
+      <p>Les imports de <code>Pageable</code>, <code>Slice</code> et <code>PageRequest</code> viennent de <code>org.springframework.data.domain</code>.</p>
+    </section>
+
+    <section class="task" id="t6">
+      <h3><span class="step">6</span> Le code mort</h3>
+      <p>Supprime <code>DemoScenario</code> et son package <code>demo</code> (<a href="cours.html#mort">cours, section 8</a>). Garde <code>application-demo.yml</code>.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="t7">
+      <h2><span class="num">7</span> Les tests</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Classe</th><th>Nouveaux tests</th><th>Ce qu'ils prouvent</th></tr></thead>
+          <tbody>
+            <tr><td><code>WorkoutSessionTest</code></td><td>5</td><td>les règles du domaine : séance vide, remplacer, supprimer, numéro inconnu, séance terminée</td></tr>
+            <tr><td><code>WorkoutServiceTest</code></td><td>2</td><td>une deuxième séance est refusée, puis acceptée une fois la première terminée</td></tr>
+            <tr><td><code>SessionRepositoryTest</code></td><td>3</td><td>l'index refuse deux séances en cours, la liste est triée et découpée, la numérotation reste sans trou en base</td></tr>
+            <tr><td><code>SessionControllerTest</code></td><td>9</td><td>les nouveaux endpoints, leurs codes et leurs messages</td></tr>
+            <tr><td><code>WorkoutServiceIntegrationTest</code></td><td>1</td><td>8 démarrages simultanés : une seule séance créée (<a href="cours.html#course">cours, section 2</a>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Les anciens tests qui terminaient une séance vide y ajoutent maintenant une série.</p>
+      <figure class="code terminal">
+        <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw clean test</code></pre>
+      </figure>
+      <p>✅ Attendu : <strong><code>Tests run: 86</code></strong>, <code>BUILD SUCCESS</code>.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="t8">
+      <h2><span class="num">8</span> La vraie base</h2>
+      <p>La répétition est concluante et la sauvegarde est faite : lance l'application <strong>normalement</strong>.</p>
+      <figure class="code terminal">
+        <figcaption>Terminal 1</figcaption>
+<pre><code class="language-bash">./mvnw spring-boot:run</code></pre>
+      </figure>
+      <p><strong>Attendu</strong> : la V3 s'applique, et l'application démarre. Dans un deuxième onglet Git Bash :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">curl "http://localhost:8090/api/sessions?size=2"</code></pre>
+      </figure>
+      <p>La première séance est celle du 02/12, <code>IN_PROGRESS</code>, avec <code>"setCount":0</code>. Essaie, dans l'ordre :</p>
+      <ol>
+        <li>démarrer une autre séance : <code>409</code>,</li>
+        <li>terminer celle du 02/12, encore vide : <code>409</code>,</li>
+        <li>y noter trois séries, corriger la deuxième (<code>PUT</code>), supprimer la première (<code>DELETE</code>) : regarde les numéros,</li>
+        <li>la terminer : <code>200</code>.</li>
+      </ol>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="casse">
+      <h2><span class="num">🔨</span> Casse-le exprès</h2>
+      <p>Le premier, tu l'as déjà fait : la migration naïve de la section 2.</p>
+      <div class="breaker">
+        <h3>2. Sans la vérification du service</h3>
+        <ol>
+          <li>Dans <code>startSession</code>, commente la vérification, puis lance les tests.</li>
+          <li>Combien échouent ? Le test des 8 démarrages simultanés en fait-il partie ?</li>
+          <li>Quel <code>detail</code> reçoit maintenant le client qui démarre une deuxième séance ?</li>
+          <li>Remets la vérification.</li>
+        </ol>
+        <p class="question">❓ La règle est donc toujours respectée. À quoi sert la vérification, alors ? Et que se passerait-il si on retirait plutôt l'index ? (<a href="cours.html#course">cours, section 2</a>)</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="criteres">
+      <h2><span class="num">✓</span> Critères de validation</h2>
+      <div class="progress"><div data-progress-for="m06-e02"></div></div>
+      <p class="progress-label" data-progress-label-for="m06-e02"></p>
+      <ul class="checklist" data-key="m06-e02">
+        <li><input type="checkbox" id="c1" checked><label for="c1">La sauvegarde existe, et <code>.gitignore</code> l'exclut de Git</label></li>
+        <li><input type="checkbox" id="c2" checked><label for="c2">La V3 répare les données, puis crée l'index, et a été répétée sur <code>forge_copie</code></label></li>
+        <li><input type="checkbox" id="c3" checked><label for="c3">Les deux règles sont au bon endroit, avec leur message</label></li>
+        <li><input type="checkbox" id="c4" checked><label for="c4">Une série se remplace et se supprime, en passant par <code>WorkoutSession</code></label></li>
+        <li><input type="checkbox" id="c5" checked><label for="c5"><code>GET /api/sessions</code> renvoie une page de résumés, en une seule requête</label></li>
+        <li><input type="checkbox" id="c6" checked><label for="c6"><code>DemoScenario</code> est supprimé</label></li>
+        <li><input type="checkbox" id="c7" checked><label for="c7"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 86</code></strong>, <code>BUILD SUCCESS</code></label></li>
+        <li><input type="checkbox" id="c8"><label for="c8">La V3 est appliquée sur <code>forge</code>, et les essais <code>curl</code> de la section 8 répondent comme prévu</label></li>
+        <li><input type="checkbox" id="c9"><label for="c9">L'expérience 2 du « casse-le exprès » est faite, et le code est remis en ordre</label></li>
+        <li><input type="checkbox" id="c10"><label for="c10">Les commits sont au format conventionnel, et poussés</label></li>
+      </ul>
+    </section>
+
+    <section id="commits">
+      <h2><span class="num">⎇</span> Commits proposés</h2>
+      <div class="commit"><code>chore: ignore les sauvegardes de la base</code></div>
+      <div class="commit"><code>feat(workout): impose une seule séance en cours, corrige et liste les séances</code></div>
+      <div class="commit"><code>refactor: supprime DemoScenario, remplacé par l'API</code></div>
+      <div class="commit"><code>docs(module-06): valide l'étape 1 et ajoute le cours et le TP de l'étape 2</code></div>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-06-api-complete/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>
