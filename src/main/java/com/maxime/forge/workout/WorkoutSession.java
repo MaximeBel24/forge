@@ -1,5 +1,6 @@
 package com.maxime.forge.workout;
 
+import com.maxime.forge.common.NotFoundException;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -64,6 +65,9 @@ public class WorkoutSession {
         if (status == SessionStatus.FINISHED) {
             throw new IllegalStateException("La séance est déjà terminée.");
         }
+        if (sets.isEmpty()) {
+            throw new IllegalStateException("Impossible de terminer une séance sans série.");
+        }
         status = SessionStatus.FINISHED;
     }
 
@@ -75,6 +79,14 @@ public class WorkoutSession {
         }
 
         return sum;
+    }
+
+    public void replaceSet(int setNumber, SetEntry set) {
+        sets.set(modifiableIndex(setNumber), set);
+    }
+
+    public void removeSet(int setNumber) {
+        sets.remove(modifiableIndex(setNumber));
     }
 
     public UUID getId() {
@@ -95,5 +107,15 @@ public class WorkoutSession {
 
     public List<SetEntry> getSets() {
         return List.copyOf(sets);
+    }
+
+    private int modifiableIndex(int setNumber) {
+        if (status == SessionStatus.FINISHED) {
+            throw new IllegalStateException("La séance est terminée, impossible de modifier une série");
+        }
+        if (setNumber < 1 || setNumber > sets.size()) {
+            throw new NotFoundException("Série introuvable : " + setNumber);
+        }
+        return setNumber - 1;
     }
 }

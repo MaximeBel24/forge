@@ -4,6 +4,8 @@ import com.maxime.forge.common.NotFoundException;
 import com.maxime.forge.exercise.Exercise;
 import com.maxime.forge.exercise.ExerciseRepository;
 import com.maxime.forge.notification.RecordNotifier;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +34,9 @@ public class WorkoutService {
     }
 
     public WorkoutSession startSession(LocalDate date, SessionType type) {
+        if (sessionRepository.existsByStatus(SessionStatus.IN_PROGRESS)) {
+            throw new IllegalStateException("Une séance est déjà en cours : termine-la avant d'en démarrer une autre.");
+        }
         WorkoutSession session = new WorkoutSession(date, type);
         return sessionRepository.save(session);
     }
@@ -40,8 +45,7 @@ public class WorkoutService {
 
         WorkoutSession session = getSession(sessionId);
 
-        Exercise exercise = exerciseRepository.findById(exerciseId)
-                .orElseThrow(() -> new NotFoundException("Exercice introuvable : " + exerciseId));
+        Exercise exercise = getExercise(exerciseId);
 
         SetEntry set = new SetEntry(exercise, reps, weightKg, rpe);
 
@@ -57,7 +61,6 @@ public class WorkoutService {
         }
 
         return savedSession;
-
     }
 
     public WorkoutSession finishSession(UUID sessionId) {
@@ -75,6 +78,24 @@ public class WorkoutService {
                 .orElseThrow(() -> new NotFoundException("Séance introuvable : " + sessionId));
     }
 
+    public WorkoutSession replaceSet(UUID sessionId, int setNumber, UUID exerciseId, int reps, double weightKg, double rpe) {
+        WorkoutSession session = getSession(sessionId);
+        SetEntry set = new SetEntry(getExercise(exerciseId), reps, weightKg, rpe);
+        session.replaceSet(setNumber, set);
+        return sessionRepository.save(session);
+    }
+
+    public WorkoutSession removeSet(UUID sessionId, int setNumber) {
+        WorkoutSession session = getSession(sessionId);
+        session.removeSet(setNumber);
+        return sessionRepository.save(session);
+    }
+
+    @Transactional(readOnly = true)
+    public Slice<SessionSummary> listSessions(int page, int size) {
+        return sessionRepository.findSummaries(PageRequest.of(page, size));
+    }
+
     private double findBestOneRepMax(UUID exerciseId) {
         double bestOneRepMax = 0;
 
@@ -86,5 +107,10 @@ public class WorkoutService {
         }
 
         return bestOneRepMax;
+    }
+
+    private Exercise getExercise(UUID exerciseId) {
+        return exerciseRepository.findById(exerciseId)
+                .orElseThrow(() -> new NotFoundException("Exercice introuvable : " + exerciseId));
     }
 }

@@ -17,8 +17,10 @@ import java.util.UUID;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -187,6 +189,7 @@ class SessionControllerTest {
     @Test
     void refusesSetOnFinishedSession() throws Exception {
         UUID sessionId = startPushSession();
+        workoutService.logSet(sessionId, benchPressId, 8, 80, 7);
         workoutService.finishSession(sessionId);
 
         mockMvc.perform(post("/api/sessions/{id}/sets", sessionId)
@@ -199,10 +202,117 @@ class SessionControllerTest {
     @Test
     void refusesFinishingTwice() throws Exception {
         UUID sessionId = startPushSession();
+        workoutService.logSet(sessionId, benchPressId, 8, 80, 7);
         workoutService.finishSession(sessionId);
 
         mockMvc.perform(post("/api/sessions/{id}/finish", sessionId))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("La séance est déjà terminée."));
+    }
+
+    @Test
+    void refusesASecondSessionInProgress() throws Exception {
+        startPushSession();
+
+        mockMvc.perform(post("/api/sessions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"date": "2026-12-03", "type": "PULL"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Une séance est déjà en cours : termine-la avant d'en démarrer une autre."));
+    }
+
+    @Test
+    void refusesFinishingAnEmptySession() throws Exception {
+        UUID sessionId = startPushSession();
+
+        mockMvc.perform(post("/api/sessions/{id}/finish", sessionId))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Impossible de terminer une séance sans série."));
+    }
+
+    @Test
+    void listsSessions() throws Exception {
+        UUID sessionId = startPushSession();
+        workoutService.logSet(sessionId, benchPressId, 8, 80, 7);
+        workoutService.logSet(sessionId, benchPressId, 6, 85, 8);
+
+        mockMvc.perform(get("/api/sessions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sessions", hasSize(1)))
+                .andExpect(jsonPath("$.sessions[0].id").value(sessionId.toString()))
+                .andExpect(jsonPath("$.sessions[0].setCount").value(2))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.hasNext").value(false));
+    }
+
+    @Test
+    void refusesInvalidPages() throws Exception {
+        mockMvc.perform(get("/api/sessions").param("size", "500")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/sessions").param("size", "0")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/sessions").param("page", "-1")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void replacesSet() throws Exception {
+        UUID sessionId = startPushSession();
+        workoutService.logSet(sessionId, benchPressId, 8, 80, 7);
+
+        mockMvc.perform(put("/api/sessions/{id}/sets/{n}", sessionId, 1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(setJson("6", "82.5", "8")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sets", hasSize(1)))
+                .andExpect(jsonPath("$.sets[0].reps").value(6))
+                .andExpect(jsonPath("$.sets[0].weightKg").value(82.5));
+    }
+
+    @Test
+    void refusesInvalidReplacement() throws Exception {
+        UUID sessionId = startPushSession();
+        workoutService.logSet(sessionId, benchPressId, 8, 80, 7);
+
+        mockMvc.perform(put("/api/sessions/{id}/sets/{n}", sessionId, 1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(setJson("0", "82.5", "8")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.reps").exists());
+    }
+
+    @Test
+    void removesSet() throws Exception {
+        UUID sessionId = startPushSession();
+        workoutService.logSet(sessionId, benchPressId, 8, 80, 7);
+        workoutService.logSet(sessionId, benchPressId, 6, 85, 8);
+
+        mockMvc.perform(delete("/api/sessions/{id}/sets/{n}", sessionId, 1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sets", hasSize(1)))
+                .andExpect(jsonPath("$.sets[0].setNumber").value(1))                 // renumérotée
+                .andExpect(jsonPath("$.sets[0].weightKg").value(85.0));
+
+        assertEquals(1, setsInDatabase());
+    }
+
+    @Test
+    void returns404ForUnknownSet() throws Exception {
+        UUID sessionId = startPushSession();
+
+        mockMvc.perform(delete("/api/sessions/{id}/sets/{n}", sessionId, 7))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Série introuvable : 7"));
+    }
+
+    @Test
+    void refusesChangingAFinishedSession() throws Exception {
+        UUID sessionId = startPushSession();
+        workoutService.logSet(sessionId, benchPressId, 8, 80, 7);
+        workoutService.finishSession(sessionId);
+
+        mockMvc.perform(delete("/api/sessions/{id}/sets/{n}", sessionId, 1))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("La séance est terminée, impossible de modifier une série"));
+        assertEquals(1, setsInDatabase());
     }
 }

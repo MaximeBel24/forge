@@ -105,7 +105,7 @@ public class ExerciseRepositoryTest {
 
     @Test
     void appliesAllMigrations() {
-        Integer applied = jdbcClient.sql("SELECT count(*) FROM flyway_schema_history WHERE version = '2' AND success")
+        Integer applied = jdbcClient.sql("SELECT count(*) FROM flyway_schema_history WHERE version = '3' AND success")
                 .query(Integer.class)
                 .single();
 

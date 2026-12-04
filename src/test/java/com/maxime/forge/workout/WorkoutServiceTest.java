@@ -87,13 +87,29 @@ public class WorkoutServiceTest {
 
     @Test
     void refusedSetDoesNotAnnounceRecord() {
+        workoutService.logSet(sessionId, benchPressId, 8, 80, 7);       // une séance vide ne peut pas être terminée : premier record
         workoutService.finishSession(sessionId);
         IllegalStateException e = assertThrows(IllegalStateException.class,
-                () -> workoutService.logSet(sessionId, benchPressId, 6, 80, 7));
+                () -> workoutService.logSet(sessionId, benchPressId, 6, 100, 7));
         assertTrue(e.getMessage().contains("La séance est terminée"));
 
         int notificationCount = recordNotifier.reportedOneRepMaxesCopy().size();
 
-        assertEquals(0, notificationCount);
+        assertEquals(1, notificationCount);
+    }
+
+    @Test
+    void refusesASecondSessionInProgress() {
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> workoutService.startSession(LocalDate.now(), SessionType.LEGS));
+        assertTrue(e.getMessage().contains("déjà en cours"));
+    }
+
+    @Test
+    void startsAnotherSessionOnceFinished() {
+        workoutService.logSet(sessionId, benchPressId, 8, 80, 8);
+        workoutService.finishSession(sessionId);
+
+        assertNotNull(workoutService.startSession(LocalDate.now(), SessionType.LEGS).getId());
     }
 }

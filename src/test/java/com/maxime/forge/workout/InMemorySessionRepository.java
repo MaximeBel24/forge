@@ -1,6 +1,11 @@
 package com.maxime.forge.workout;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
+import org.springframework.data.domain.SliceImpl;
+
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +31,28 @@ public class InMemorySessionRepository implements SessionRepository {
     @Override
     public Optional<WorkoutSession> findWithSetsById(UUID sessionId) {
         return findById(sessionId);      // en mémoire, les séries sont toujours là
+    }
+
+    @Override
+    public boolean existsByStatus(SessionStatus status) {
+        for (WorkoutSession session : sessions.values()) {
+            if (session.getStatus() == status) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Ce que fait la requête JPQL, mais en Java, et sans découper en pages.
+    @Override
+    public Slice<SessionSummary> findSummaries(Pageable pageable) {
+        List<SessionSummary> summaries = new ArrayList<>();
+        for (WorkoutSession session : sessions.values()) {
+            summaries.add(new SessionSummary(session.getId(), session.getDate(), session.getType(),
+                    session.getStatus(), session.getSets().size()));
+        }
+        summaries.sort(Comparator.comparing(SessionSummary::date).reversed());
+        return new SliceImpl<>(summaries);
     }
 
     // Ce que fait la requête JPQL, mais en Java : les séries de toutes les séances, filtrées par exercice.

@@ -1,5 +1,6 @@
 package com.maxime.forge.workout;
 
+import com.maxime.forge.common.NotFoundException;
 import com.maxime.forge.exercise.Exercise;
 import com.maxime.forge.exercise.MuscleGroup;
 import org.junit.jupiter.api.Test;
@@ -32,13 +33,15 @@ public class WorkoutSessionTest {
 
     @Test
     void refusesSetOnceFinished() {
+        session.addSet(set);
         session.finish();
         assertThrows(IllegalStateException.class, () -> session.addSet(set));
-        assertTrue(session.getSets().isEmpty());
+        assertEquals(1, session.getSets().size());
     }
 
     @Test
     void refusesToFinishTwice() {
+        session.addSet(set);
         session.finish();
         assertThrows(IllegalStateException.class, session::finish);
     }
@@ -64,5 +67,53 @@ public class WorkoutSessionTest {
     void refusesNullSet() {
         assertThrows(NullPointerException.class, () -> session.addSet(null));
         assertTrue(session.getSets().isEmpty());
+    }
+
+    @Test
+    void refusesToFinishWithoutAnySet() {
+        assertThrows(IllegalStateException.class, session::finish);
+        assertEquals(SessionStatus.IN_PROGRESS, session.getStatus());
+    }
+
+    @Test
+    void replacesOneSet() {
+        SetEntry corrected = new SetEntry(bench, 6, 82.5, 8);
+        session.addSet(set);
+        session.addSet(new SetEntry(bench, 6, 85, 8));
+
+        session.replaceSet(1, corrected);
+
+        assertEquals(corrected, session.getSets().get(0));
+        assertEquals(2, session.getSets().size());
+    }
+
+    @Test
+    void removesOneSet() {
+        SetEntry secondSet = new SetEntry(bench, 6, 85, 8);
+        session.addSet(set);
+        session.addSet(secondSet);
+
+        session.removeSet(1);
+
+        assertEquals(List.of(secondSet), session.getSets());      // la deuxième est devenue la première
+    }
+
+    @Test
+    void refusesUnknownSetNumber() {
+        session.addSet(set);
+
+        assertThrows(NotFoundException.class, () -> session.removeSet(0));
+        assertThrows(NotFoundException.class, () -> session.removeSet(2));
+        assertThrows(NotFoundException.class, () -> session.replaceSet(2, set));
+    }
+
+    @Test
+    void refusesToChangeSetsOnceFinished() {
+        session.addSet(set);
+        session.finish();
+
+        assertThrows(IllegalStateException.class, () -> session.removeSet(1));
+        assertThrows(IllegalStateException.class, () -> session.replaceSet(1, set));
+        assertEquals(List.of(set), session.getSets());
     }
 }

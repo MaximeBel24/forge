@@ -11,6 +11,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -71,5 +75,27 @@ class WorkoutServiceIntegrationTest {
         assertEquals("FINISHED", status);
         assertThrows(IllegalStateException.class, () -> workoutService.logSet(sessionId, benchPressId, 3, 90, 9));
         assertEquals(List.of(8), repsInDatabase(sessionId));
+    }
+
+    @Test
+    void onlyOneOfManyConcurrentStartsSucceeds() throws Exception {
+        int attempts = 8;
+        CountDownLatch startSignal = new CountDownLatch(1);
+        AtomicInteger successes = new AtomicInteger();
+
+        try (ExecutorService executor = Executors.newFixedThreadPool(attempts)) {
+            for (int i = 0; i < attempts; i++) {
+                executor.submit(() -> {
+                    startSignal.await();                                      // tous partent au même signal
+                    workoutService.startSession(LocalDate.of(2026, 12, 3), SessionType.PUSH);
+                    return successes.incrementAndGet();
+                });
+            }
+            startSignal.countDown();
+        }                                                                     // close() attend la fin de tous
+
+        // Refusés par le service ou par l'index de la base : peu importe, une seule séance existe.
+        assertEquals(1, successes.get());
+        assertEquals(1, jdbcClient.sql("SELECT count(*) FROM workout_sessions").query(Integer.class).single());
     }
 }
