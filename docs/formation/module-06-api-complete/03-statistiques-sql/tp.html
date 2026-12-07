@@ -211,9 +211,21 @@ curl "http://localhost:8090/api/stats/exercises/&lt;id du développé couché&gt
     <section class="task" id="t5">
       <h3><span class="step">5</span> Mesurer sur un million de séries</h3>
       <div class="files"><span class="chip">03-statistiques-sql/donnees-de-charge.sql</span></div>
-      <p>Tes quelques séances ne suffisent pas à mesurer quoi que ce soit (<a href="cours.html#index">cours, section 6</a>, « Quand l'index n'aide pas »). On fabrique une base de charge : <code>forge_perf</code>, une copie de ta base en V4, plus 50 000 séances et un million de séries.</p>
 
-      <p><strong>a. La base de charge.</strong> L'application arrêtée :</p>
+      <div class="callout rule">
+        <div class="callout-title">🎯 Le but des sections 5 et 6</div>
+        <p>Prouver avec des chiffres qu'un index sur <code>set_entries.exercise_id</code> rend Forge plus rapide, avant de l'ajouter pour de bon. La démarche tient en trois temps :</p>
+        <ol>
+          <li><strong>Section 5 :</strong> tu mesures quatre requêtes, <strong>sans</strong> index, et tu notes les chiffres.</li>
+          <li><strong>Section 6 :</strong> tu crées l'index, tu refais <strong>exactement</strong> les mêmes mesures, et tu compares.</li>
+          <li>L'index a gagné : il entre dans une migration, la V5.</li>
+        </ol>
+        <p>Pourquoi une base à part, <code>forge_perf</code> ? Avec tes quinze séries, toute requête prend moins d'une milliseconde, index ou pas : il n'y a rien à comparer (<a href="cours.html#index">cours, section 6</a>, « Quand l'index n'aide pas »). On fabrique donc une copie de ta base, gonflée à un million de séries. Ta vraie base <code>forge</code> n'est jamais touchée.</p>
+      </div>
+
+      <p>Toutes les commandes des sections 5 et 6 se lancent dans <strong>Git Bash</strong>, à la racine du projet (le dossier <code>forge</code>). PowerShell ne comprend pas la forme <code>&lt;&lt;'SQL' … SQL</code>, qui envoie à psql tout ce qui se trouve entre les deux <code>SQL</code>.</p>
+
+      <p><strong>a. Fabriquer la base de charge.</strong> Quatre commandes, l'une après l'autre :</p>
       <figure class="code terminal">
         <figcaption>Git Bash</figcaption>
 <pre><code class="language-bash">docker compose exec -T db pg_dump -U forge forge &gt; forge-v4-backup.sql
@@ -221,28 +233,93 @@ docker compose exec db createdb -U forge forge_perf
 docker compose exec -T db psql -U forge -d forge_perf &lt; forge-v4-backup.sql
 docker compose exec -T db psql -U forge -d forge_perf &lt; docs/formation/module-06-api-complete/03-statistiques-sql/donnees-de-charge.sql</code></pre>
       </figure>
-      <p>Le script s'arrête tout seul sur une autre base que <code>forge_perf</code>. Il finit par compter : 30 exercices, 50 000 séances et 1 000 000 de séries <strong>de plus</strong> que dans ta base. L'exercice <code>…000000000007</code> est rare (environ 800 séries), l'exercice <code>…000000000001</code> est dans la moitié des séries.</p>
+      <ol>
+        <li>sauvegarde ta base <code>forge</code>, en V4, dans un fichier (Git l'ignore) ;</li>
+        <li>crée une base vide, <code>forge_perf</code> ;</li>
+        <li>y recopie ta sauvegarde : tables, migrations et données ;</li>
+        <li>y ajoute 30 exercices, 50 000 séances et un million de séries. Compte une quinzaine de secondes. Le script refuse de tourner sur une autre base que <code>forge_perf</code>.</li>
+      </ol>
+      <p>La dernière commande finit par compter : tes exercices plus 30, tes séances plus 50 000, tes séries plus un million. Avec les 3 exercices, 6 séances et 15 séries de ta base aujourd'hui, ça donne :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>psql · résultat réel</figcaption>
+<pre><code>INSERT 0 50000
+INSERT 0 1000000
+ANALYZE
+ exercices | seances | series
+-----------+---------+---------
+        33 |   50006 | 1000015</code></pre>
+      </figure>
+      <p>Deux exercices vont servir : l'exercice <code>…000000000007</code>, <strong>rare</strong> (805 séries sur un million), et l'exercice <code>…000000000001</code>, <strong>fréquent</strong> (la moitié des séries).</p>
 
-      <p><strong>b. Les mesures, sans index.</strong> Lance chaque requête <strong>deux fois</strong>, et note la seconde (<a href="cours.html#explain">cours, section 5</a>) :</p>
+      <p><strong>b. Ce qu'on lit dans un plan.</strong> Chaque mesure est un <code>EXPLAIN ANALYZE</code> : PostgreSQL exécute la requête et raconte comment il s'y est pris (<a href="cours.html#explain">cours, section 5</a>). Dans sa réponse, trois lignes comptent. Voici la mesure C, sans index :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>psql · plan réel, mesure C sans index</figcaption>
+<pre><code> Seq Scan on set_entries  (cost=0.00..22810.19 rows=500274 width=52) (actual time=0.038..62.657 rows=499947.00 loops=1)
+   Filter: (exercise_id = '00000000-0000-0000-0000-000000000001'::uuid)
+   Rows Removed by Filter: 500068
+   Buffers: shared hit=10310
+ Planning:
+   Buffers: shared hit=80
+ Planning Time: 0.348 ms
+ Execution Time: 74.678 ms</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Ce qu'on note</th><th>Où le trouver</th><th>Ici</th></tr></thead>
+          <tbody>
+            <tr><td>le nœud qui lit <code>set_entries</code></td><td>la ligne qui contient <code>on set_entries</code>, et son premier mot</td><td><code>Seq Scan</code> : toute la table, ligne par ligne</td></tr>
+            <tr><td>les lignes lues pour rien</td><td>la ligne <code>Rows Removed by Filter</code>, juste en dessous. Si le nœud porte <code>loops=3</code>, ce nombre est par processus : multiplie-le par 3</td><td>500 068</td></tr>
+            <tr><td>le temps</td><td>la dernière ligne, <code>Execution Time</code></td><td>74,7 ms</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Pour la mesure D, il y a une quatrième ligne à noter : <code>Trigger for constraint set_entries_exercise_id_fkey: time=…</code>.</p>
+
+      <p><strong>c. Les quatre mesures, sans index.</strong> Lance chaque commande <strong>deux fois</strong> (flèche du haut, puis Entrée), et ne note que la <strong>seconde</strong> réponse : la première charge les pages de la table en mémoire, et son temps dépend de ce qui s'y trouvait déjà (<a href="cours.html#explain">cours, section 5</a>).</p>
+
+      <p>Mesure <strong>A</strong> : les séries de l'exercice rare.</p>
       <figure class="code terminal">
-        <figcaption>Git Bash · un modèle de mesure</figcaption>
+        <figcaption>Git Bash · mesure A</figcaption>
 <pre><code class="language-bash">docker compose exec -T db psql -U forge -d forge_perf &lt;&lt;'SQL'
 EXPLAIN ANALYZE SELECT * FROM set_entries WHERE exercise_id = '00000000-0000-0000-0000-000000000007';
 SQL</code></pre>
       </figure>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Mesure</th><th>Ce qu'il faut écrire après <code>EXPLAIN ANALYZE</code></th></tr></thead>
-          <tbody>
-            <tr><td>A. les séries d'un exercice rare</td><td>le <code>SELECT</code> du modèle</td></tr>
-            <tr><td>B. la progression d'un exercice rare</td><td><strong>ta</strong> requête de <code>progression</code>, avec <code>'00000000-0000-0000-0000-000000000007'</code> à la place de <code>:exerciseId</code></td></tr>
-            <tr><td>C. les séries d'un exercice fréquent</td><td>le <code>SELECT</code> du modèle, avec l'exercice <code>…001</code></td></tr>
-            <tr><td>D. supprimer un exercice sans série</td><td>voir ci-dessous : dans une transaction annulée</td></tr>
-          </tbody>
-        </table>
-      </div>
+
+      <p>Mesure <strong>B</strong> : la progression de l'exercice rare. C'est ta requête de la section 3, avec l'exercice 07 à la place de <code>:exerciseId</code>. Le nœud à noter est tout en bas, très décalé à droite : <code>… on set_entries s</code>.</p>
       <figure class="code terminal">
-        <figcaption>Git Bash · la mesure D</figcaption>
+        <figcaption>Git Bash · mesure B</figcaption>
+<pre><code class="language-bash">docker compose exec -T db psql -U forge -d forge_perf &lt;&lt;'SQL'
+EXPLAIN ANALYZE
+WITH per_workout AS (
+    SELECT w.id, w.workout_date, max(s.weight_kg) AS top_weight_kg
+    FROM set_entries s
+    JOIN workouts w ON w.id = s.workout_id
+    WHERE s.exercise_id = '00000000-0000-0000-0000-000000000007'
+      AND w.status = 'FINISHED'
+    GROUP BY w.id, w.workout_date
+)
+SELECT workout_date AS date,
+       top_weight_kg,
+       lag(top_weight_kg) OVER chrono AS previous_top_weight_kg,
+       max(top_weight_kg) OVER chrono AS best_so_far_kg,
+       top_weight_kg &gt; coalesce(max(top_weight_kg) OVER (chrono ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS personal_record
+FROM per_workout
+WINDOW chrono AS (ORDER BY workout_date, id)
+ORDER BY workout_date, id;
+SQL</code></pre>
+      </figure>
+
+      <p>Mesure <strong>C</strong> : les séries de l'exercice fréquent. Même requête que A, avec l'exercice 01.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · mesure C</figcaption>
+<pre><code class="language-bash">docker compose exec -T db psql -U forge -d forge_perf &lt;&lt;'SQL'
+EXPLAIN ANALYZE SELECT * FROM set_entries WHERE exercise_id = '00000000-0000-0000-0000-000000000001';
+SQL</code></pre>
+      </figure>
+
+      <p>Mesure <strong>D</strong> : supprimer un exercice qui n'a <strong>aucune</strong> série. <code>EXPLAIN ANALYZE</code> exécute vraiment la requête : on travaille donc dans une transaction qu'on annule à la fin. On crée l'exercice, on le supprime en mesurant, puis <code>ROLLBACK</code> efface tout.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · mesure D</figcaption>
 <pre><code class="language-bash">docker compose exec -T db psql -U forge -d forge_perf &lt;&lt;'SQL'
 BEGIN;
 INSERT INTO exercises VALUES ('00000000-0000-0000-0000-000000000999', 'Exercice jamais fait', 'ARMS');
@@ -250,23 +327,56 @@ EXPLAIN ANALYZE DELETE FROM exercises WHERE id = '00000000-0000-0000-0000-000000
 ROLLBACK;
 SQL</code></pre>
       </figure>
-      <p>Pour chaque mesure, note le nœud qui lit <code>set_entries</code> et l'<code>Execution Time</code>. Pour D, la ligne <code>Trigger for constraint …</code>.</p>
-      <p class="question">❓ Pour A, combien de lignes PostgreSQL lit-il pour rien ? Pourquoi D est-il lent, alors que l'exercice supprimé n'a aucune série ?</p>
+
+      <p><strong>d. Note tes chiffres.</strong> Recopie ce tableau sur une feuille ou dans un fichier texte, et remplis la colonne « sans index ». La colonne « avec index » attend la section 6. Tes temps ne seront pas ceux du cours : ils dépendent de ta machine. Ce qui compte, c'est le nœud et l'ordre de grandeur.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Mesure</th><th>Sans index : nœud, temps</th><th>Avec index : nœud, temps</th></tr></thead>
+          <tbody>
+            <tr><td>A. les séries de l'exercice rare</td><td>…</td><td>…</td></tr>
+            <tr><td>B. la progression de l'exercice rare</td><td>…</td><td>…</td></tr>
+            <tr><td>C. les séries de l'exercice fréquent</td><td>…</td><td>…</td></tr>
+            <tr><td>D. supprimer un exercice sans série</td><td>… (et le temps du <code>Trigger</code>)</td><td>…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="question">❓ Pour A, combien de lignes PostgreSQL lit-il pour rien ? Pourquoi D est-il lent, alors que l'exercice supprimé n'a aucune série ? (<a href="cours.html#index">cours, section 6</a>, « Pourquoi supprimer un exercice était lent »)</p>
     </section>
 
+    <!-- ============================================================ -->
     <section class="task" id="t6">
       <h3><span class="step">6</span> L'index</h3>
       <div class="files"><span class="chip">db/migration/V5__index_sets_by_exercise.sql</span></div>
 
-      <p><strong>a. Sur <code>forge_perf</code> d'abord.</strong> Crée l'index nommé <code>set_entries_exercise_id_idx</code>, sur <code>set_entries (exercise_id)</code>, avec le même modèle de commande, puis refais les quatre mesures.</p>
-      <p class="question">❓ Quels nœuds ont changé ? Pourquoi C gagne-t-il si peu ? Pourquoi B gagne-t-il moins que A ? (<a href="cours.html#index">cours, section 6</a>)</p>
+      <p><strong>a. Créer l'index sur <code>forge_perf</code>.</strong> Écris toi-même le <code>CREATE INDEX</code>, à la place des <code>…</code> : l'index s'appelle <code>set_entries_exercise_id_idx</code>, et porte sur la colonne <code>exercise_id</code> de <code>set_entries</code>. Le modèle est l'index de la boutique (<a href="cours.html#index">cours, section 6</a>, la V10).</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">docker compose exec -T db psql -U forge -d forge_perf &lt;&lt;'SQL'
+CREATE INDEX …
+SQL</code></pre>
+      </figure>
+      <p>PostgreSQL répond <code>CREATE INDEX</code>, en moins d'une seconde.</p>
 
-      <p><strong>b. Une dernière mesure</strong>, l'index en place : la mesure A, avec <code>exercise_id::text</code> à la place de <code>exercise_id</code>.</p>
+      <p><strong>b. Les quatre mesures, avec l'index.</strong> Relance les commandes A, B, C et D de la section 5, <strong>sans rien y changer</strong>, deux fois chacune, et remplis la colonne « avec index ».</p>
+      <p class="question">❓ Quels nœuds ont changé ? Pourquoi C gagne-t-il si peu ? Pourquoi B gagne-t-il moins que A ? (<a href="cours.html#index">cours, section 6</a>, « Mesuré sur la base de charge » et « Quand l'index n'aide pas »)</p>
+
+      <p><strong>c. Une dernière mesure</strong>, l'index toujours en place : la mesure A, avec <code>exercise_id::text</code> à la place de <code>exercise_id</code>.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">docker compose exec -T db psql -U forge -d forge_perf &lt;&lt;'SQL'
+EXPLAIN ANALYZE SELECT * FROM set_entries WHERE exercise_id::text = '00000000-0000-0000-0000-000000000007';
+SQL</code></pre>
+      </figure>
       <p class="question">❓ L'index est là. Pourquoi PostgreSQL ne s'en sert-il plus ?</p>
 
-      <p><strong>c. La V5.</strong> L'index a fait ses preuves : il entre dans une migration, avec le même nom. Lance l'application, puis les tests.</p>
-      <p>✅ Attendu : <strong><code>Tests run: 103</code></strong>, <code>BUILD SUCCESS</code>.</p>
-      <p>Garde <code>forge_perf</code> pour le deuxième « casse-le », puis supprime-la : <code>docker compose exec db dropdb -U forge forge_perf</code>. Elle pèse une centaine de mégaoctets.</p>
+      <p><strong>d. Supprimer <code>forge_perf</code>.</strong> Les mesures sont faites, et cette base pèse environ 150 Mo :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">docker compose exec db dropdb -U forge forge_perf</code></pre>
+      </figure>
+
+      <p><strong>e. La V5.</strong> L'index a fait ses preuves : il entre dans une migration, <code>V5__index_sets_by_exercise.sql</code>, avec le même <code>CREATE INDEX</code>. Lance l'application normalement : Flyway applique la V5 à ta base <code>forge</code>. Arrête-la, puis lance les tests.</p>
+      <p>✅ Attendu : <strong><code>Tests run: 103</code></strong>, <code>BUILD SUCCESS</code>. <code>setsAreIndexedByExercise</code>, le dernier test rouge, est passé au vert.</p>
     </section>
 
     <section class="task" id="t7">
@@ -321,13 +431,13 @@ sh ../verifie.sh</code></pre>
       <div class="progress"><div data-progress-for="m06-e03"></div></div>
       <p class="progress-label" data-progress-label-for="m06-e03"></p>
       <ul class="checklist" data-key="m06-e03">
-        <li><input type="checkbox" id="c1"><label for="c1">La V4 a été répétée sur <code>forge_copie</code>, puis appliquée sur <code>forge</code></label></li>
-        <li><input type="checkbox" id="c2"><label for="c2">La table, ses colonnes, l'index et les contraintes citées par les messages portent les nouveaux noms, et <code>Workout</code> les suit</label></li>
-        <li><input type="checkbox" id="c3"><label for="c3"><code>GET /api/stats/weekly-volume</code> renvoie toutes les semaines, vides comprises, avec la moyenne mobile sur quatre semaines</label></li>
-        <li><input type="checkbox" id="c4"><label for="c4"><code>GET /api/stats/exercises/{id}/progression</code> renvoie la progression, et un <code>404</code> pour un exercice inconnu</label></li>
-        <li><input type="checkbox" id="c5"><label for="c5">Les quatre mesures sont faites avant et après l'index, et tu sais dire pourquoi C et B gagnent peu</label></li>
-        <li><input type="checkbox" id="c6"><label for="c6">La V5 crée l'index sur <code>forge</code></label></li>
-        <li><input type="checkbox" id="c7"><label for="c7"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 103</code></strong>, <code>BUILD SUCCESS</code></label></li>
+        <li><input type="checkbox" id="c1" checked><label for="c1">La V4 a été répétée sur <code>forge_copie</code>, puis appliquée sur <code>forge</code></label></li>
+        <li><input type="checkbox" id="c2" checked><label for="c2">La table, ses colonnes, l'index et les contraintes citées par les messages portent les nouveaux noms, et <code>Workout</code> les suit</label></li>
+        <li><input type="checkbox" id="c3" checked><label for="c3"><code>GET /api/stats/weekly-volume</code> renvoie toutes les semaines, vides comprises, avec la moyenne mobile sur quatre semaines</label></li>
+        <li><input type="checkbox" id="c4" checked><label for="c4"><code>GET /api/stats/exercises/{id}/progression</code> renvoie la progression, et un <code>404</code> pour un exercice inconnu</label></li>
+        <li><input type="checkbox" id="c5" checked><label for="c5">Les quatre mesures sont faites avant et après l'index, et tu sais dire pourquoi C et B gagnent peu</label></li>
+        <li><input type="checkbox" id="c6" checked><label for="c6">La V5 crée l'index sur <code>forge</code></label></li>
+        <li><input type="checkbox" id="c7" checked><label for="c7"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 103</code></strong>, <code>BUILD SUCCESS</code></label></li>
         <li><input type="checkbox" id="c8"><label for="c8">Le coupable de l'atelier est trouvé à la main, puis par <code>git bisect run</code>, et réparé par <code>git revert</code></label></li>
         <li><input type="checkbox" id="c9"><label for="c9">Les deux « casse-le » sont faits, le code est remis en ordre, <code>forge_perf</code> est supprimée</label></li>
         <li><input type="checkbox" id="c10"><label for="c10">Les commits sont au format conventionnel, et poussés</label></li>
@@ -339,7 +449,7 @@ sh ../verifie.sh</code></pre>
       <div class="commit"><code>feat(db): renomme les séances en workouts dans la base</code></div>
       <div class="commit"><code>feat(stats): ajoute le volume par semaine et la progression par exercice</code></div>
       <div class="commit"><code>perf(db): indexe les séries par exercice</code></div>
-      <p>Les tests installés pour toi partent avec ces commits : l'ancien SQL et <code>DatabaseSchemaTest</code> avec le premier, les tests de <code>stats</code> avec le deuxième.</p>
+      <p>Les tests installés pour toi partent avec ces commits : l'ancien SQL avec le premier, les tests de <code>stats</code> avec le deuxième, et <code>DatabaseSchemaTest</code> avec le troisième, parce que son dernier test attend l'index. Chaque commit passe ainsi tous ses tests : 86, puis 99, puis 103. C'est ce dont <code>git bisect run</code> a besoin (section 7).</p>
     </section>
 
     <nav class="page-nav">
