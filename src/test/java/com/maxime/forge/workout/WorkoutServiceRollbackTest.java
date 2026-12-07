@@ -46,7 +46,7 @@ class WorkoutServiceRollbackTest {
         String database = jdbcClient.sql("SELECT current_database()").query(String.class).single();
         assertEquals("forge_test", database);
 
-        jdbcClient.sql("TRUNCATE set_entries, workout_sessions, exercises").update();
+        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises").update();
 
         benchPressId = exerciseService.createExercise("Développé couché", MuscleGroup.CHEST).getId();
     }
@@ -61,7 +61,7 @@ class WorkoutServiceRollbackTest {
         assertEquals("panne de notification", e.getMessage());
 
         // La transaction est annulée : la série n'est pas en base.
-        Integer sets = jdbcClient.sql("SELECT count(*) FROM set_entries WHERE session_id = :id")
+        Integer sets = jdbcClient.sql("SELECT count(*) FROM set_entries WHERE workout_id = :id")
                 .param("id", workoutId)
                 .query(Integer.class)
                 .single();

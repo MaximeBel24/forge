@@ -39,13 +39,13 @@ class WorkoutServiceIntegrationTest {
         String database = jdbcClient.sql("SELECT current_database()").query(String.class).single();
         assertEquals("forge_test", database);
 
-        jdbcClient.sql("TRUNCATE set_entries, workout_sessions, exercises").update();
+        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises").update();
 
         benchPressId = exerciseService.createExercise("Développé couché", MuscleGroup.CHEST).getId();
     }
 
     private List<Integer> repsInDatabase(UUID workoutId) {
-        return jdbcClient.sql("SELECT reps FROM set_entries WHERE session_id = :id ORDER BY set_number")
+        return jdbcClient.sql("SELECT reps FROM set_entries WHERE workout_id = :id ORDER BY set_number")
                 .param("id", workoutId)
                 .query(Integer.class)
                 .list();
@@ -68,7 +68,7 @@ class WorkoutServiceIntegrationTest {
 
         workoutService.finishWorkout(workoutId);
 
-        String status = jdbcClient.sql("SELECT status FROM workout_sessions WHERE id = :id")
+        String status = jdbcClient.sql("SELECT status FROM workouts WHERE id = :id")
                 .param("id", workoutId)
                 .query(String.class)
                 .single();
@@ -96,6 +96,6 @@ class WorkoutServiceIntegrationTest {
 
         // Refusés par le service ou par l'index de la base : peu importe, une seule séance existe.
         assertEquals(1, successes.get());
-        assertEquals(1, jdbcClient.sql("SELECT count(*) FROM workout_sessions").query(Integer.class).single());
+        assertEquals(1, jdbcClient.sql("SELECT count(*) FROM workouts").query(Integer.class).single());
     }
 }

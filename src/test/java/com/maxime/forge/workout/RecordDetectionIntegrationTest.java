@@ -46,7 +46,7 @@ class RecordDetectionIntegrationTest {
         String database = jdbcClient.sql("SELECT current_database()").query(String.class).single();
         assertEquals("forge_test", database);
 
-        jdbcClient.sql("TRUNCATE set_entries, workout_sessions, exercises").update();
+        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises").update();
         reportedRecords().clear();
 
         benchPressId = exerciseService.createExercise("Développé couché", MuscleGroup.CHEST).getId();

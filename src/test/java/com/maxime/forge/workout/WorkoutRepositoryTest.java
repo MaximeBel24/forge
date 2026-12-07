@@ -44,7 +44,7 @@ class WorkoutRepositoryTest {
         String database = jdbcClient.sql("SELECT current_database()").query(String.class).single();
         assertEquals("forge_test", database);
 
-        jdbcClient.sql("TRUNCATE set_entries, workout_sessions, exercises").update();
+        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises").update();
 
         squat = exerciseRepository.save(new Exercise("Squat", MuscleGroup.LEGS));
     }
@@ -88,7 +88,7 @@ class WorkoutRepositoryTest {
         flushAndClear();
 
         List<Integer> setNumbers = jdbcClient
-                .sql("SELECT set_number FROM set_entries WHERE session_id = :id ORDER BY set_number")
+                .sql("SELECT set_number FROM set_entries WHERE workout_id = :id ORDER BY set_number")
                 .param("id", workout.getId())
                 .query(Integer.class)
                 .list();
@@ -145,7 +145,7 @@ class WorkoutRepositoryTest {
 
         // L'index unique partiel de la V3 : le dernier rempart, sous le service.
         ConstraintViolationException e = assertThrows(ConstraintViolationException.class, entityManager::flush);
-        assertEquals("one_session_in_progress", e.getConstraintName());
+        assertEquals("one_workout_in_progress", e.getConstraintName());
     }
 
     @Test
@@ -178,7 +178,7 @@ class WorkoutRepositoryTest {
         saved.removeSet(2);
         flushAndClear();
 
-        List<String> rows = jdbcClient.sql("SELECT set_number || ':' || reps FROM set_entries WHERE session_id = :id ORDER BY set_number")
+        List<String> rows = jdbcClient.sql("SELECT set_number || ':' || reps FROM set_entries WHERE workout_id = :id ORDER BY set_number")
                 .param("id", workout.getId())
                 .query(String.class)
                 .list();

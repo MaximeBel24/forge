@@ -20,17 +20,17 @@ import java.util.Objects;
 import java.util.UUID;
 
 @Entity
-@Table(name = "workout_sessions")
+@Table(name = "workouts")
 public class Workout {
 
     @Id
     private UUID id;
 
-    @Column(name = "session_date")
+    @Column(name = "workout_date")
     private LocalDate date;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "session_type")
+    @Column(name = "workout_type")
     private WorkoutType type;
 
     @Enumerated(EnumType.STRING)
@@ -38,7 +38,7 @@ public class Workout {
 
     @ElementCollection
     @CollectionTable(name = "set_entries",
-            joinColumns = @JoinColumn(name = "session_id"))
+            joinColumns = @JoinColumn(name = "workout_id"))
     @OrderColumn(name = "set_number")
     @ListIndexBase(1)
     private List<SetEntry> sets = new ArrayList<>();
