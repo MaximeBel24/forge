@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Les bases du SQL · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 2 › Étape 3 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#le-modele-relationnel">1. Le modèle relationnel</a></li>
+      <li><a href="#les-types">2. Les types</a></li>
+      <li><a href="#les-contraintes-les-regles-que-la-base-fait-respecter">3. Les contraintes : les règles que la base fait respecter</a></li>
+      <li><a href="#les-relations-cle-primaire-et-cle-etrangere">4. Les relations : clé primaire et clé étrangère</a></li>
+      <li><a href="#creer-des-tables">5. Créer des tables</a></li>
+      <li><a href="#ecrire-et-lire-des-donnees">6. Écrire et lire des données</a></li>
+      <li><a href="#croiser-les-tables-les-jointures">7. Croiser les tables : les jointures</a></li>
+      <li><a href="#calculer-agregations-group-by-et-case">8. Calculer : agrégations, <code>GROUP BY</code> et <code>CASE</code></a></li>
+      <li><a href="#executer-un-fichier-sql">9. Exécuter un fichier SQL</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 2 · PostgreSQL et JDBC · Étape 3</p>
+      <h1>Les bases du SQL</h1>
+      <p class="lead">Ranger les données dans des tables, faire respecter des règles par la base elle-même, puis lire, croiser et calculer. Tout se passe dans psql, sans une ligne de Java.</p>
+    </section>
+
+<h2 id="le-modele-relationnel"><span class="num">1</span> Le modèle relationnel</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>L'archive de Forge est une <strong>armoire de classeurs</strong>. Chaque classeur contient des <strong>fiches toutes au même format</strong> : les mêmes rubriques, dans le même ordre.</p>
+</div>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>🍳 Image</th><th>⚙️ Terme</th><th>Ce que tu connais en Java</th></tr></thead>
+<tbody>
+<tr><td>Un classeur</td><td>une <strong>table</strong></td><td>une classe</td></tr>
+<tr><td>Une rubrique du formulaire</td><td>une <strong>colonne</strong>, avec un type</td><td>un attribut</td></tr>
+<tr><td>Une fiche</td><td>une <strong>ligne</strong></td><td>un objet</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Le <strong>SQL</strong> est le langage qui permet de parler à l'archiviste. On ne lui dit pas <strong>comment</strong> chercher, on lui décrit <strong>ce qu'on veut</strong> : « donne-moi les séries de squat, triées par date ».</p>
+
+<p><strong>Les conventions d'écriture</strong> :</p>
+
+<ul>
+<li>les noms de tables et de colonnes en <strong><code>snake_case</code></strong>, les tables au <strong>pluriel</strong> (<code>workout_sessions</code>),</li>
+<li>les mots-clés SQL en <strong>majuscules</strong> (<code>SELECT</code>, <code>FROM</code>), par convention de lisibilité,</li>
+<li>chaque instruction se termine par <strong><code>;</code></strong>,</li>
+<li><code>-- …</code> est un commentaire,</li>
+<li><div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>un texte s'écrit entre guillemets simples</strong> : <code>'Squat'</code>. Les guillemets doubles (<code>"Squat"</code>) désignent un <strong>nom de colonne ou de table</strong>, pas un texte.</p>
+</div></li>
+</ul>
+
+<h2 id="les-types"><span class="num">2</span> Les types</h2>
+
+<p>Chaque colonne a un <strong>type</strong>, et la base refuse toute valeur qui ne lui correspond pas.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Type SQL</th><th>Contient</th><th>Équivalent Java</th></tr></thead>
+<tbody>
+<tr><td><code>uuid</code></td><td>un identifiant unique</td><td><code>UUID</code></td></tr>
+<tr><td><code>text</code></td><td>du texte, sans limite de longueur</td><td><code>String</code></td></tr>
+<tr><td><code>integer</code></td><td>un entier</td><td><code>int</code></td></tr>
+<tr><td><code>numeric(6,2)</code></td><td>un nombre <strong>exact</strong> : 6 chiffres en tout, dont 2 après la virgule</td><td><code>BigDecimal</code> (ou <code>double</code>)</td></tr>
+<tr><td><code>date</code></td><td>une date, sans heure</td><td><code>LocalDate</code></td></tr>
+<tr><td><code>boolean</code></td><td>vrai ou faux</td><td><code>boolean</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Pourquoi <code>numeric</code> plutôt qu'un nombre à virgule flottante ?</strong> Souviens-toi du module 0 : en <code>double</code>, <code>0.1 + 0.2</code> donne <code>0.30000000000000004</code>. <code>numeric</code> stocke la valeur <strong>exacte</strong>. Pour des kilos, comme pour de l'argent, c'est ce qu'on veut.</p>
+
+<p><strong>Et les enums ?</strong> PostgreSQL sait créer des types énumérés, mais le plus simple et le plus souple est une colonne <code>text</code> avec une contrainte qui liste les valeurs autorisées (section 3).</p>
+
+<h2 id="les-contraintes-les-regles-que-la-base-fait-respecter"><span class="num">3</span> Les contraintes : les règles que la base fait respecter</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>L'archiviste <strong>refuse</strong> toute fiche non conforme : une rubrique obligatoire laissée vide, un numéro déjà attribué, une valeur hors limites.</p>
+</div>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Contrainte</th><th>Ce qu'elle garantit</th><th>Exemple</th></tr></thead>
+<tbody>
+<tr><td><code>PRIMARY KEY</code></td><td>identifie chaque ligne : valeur <strong>unique</strong> et <strong>obligatoire</strong></td><td><code>id uuid PRIMARY KEY</code></td></tr>
+<tr><td><code>NOT NULL</code></td><td>la colonne ne peut pas être vide</td><td><code>title text NOT NULL</code></td></tr>
+<tr><td><code>UNIQUE</code></td><td>pas deux lignes avec la même valeur</td><td><code>email text NOT NULL UNIQUE</code></td></tr>
+<tr><td><code>CHECK (…)</code></td><td>la valeur respecte une condition</td><td><code>CHECK (price &gt;= 0)</code></td></tr>
+<tr><td><code>REFERENCES</code></td><td>la valeur existe dans une autre table (section 4)</td><td><code>REFERENCES members (id)</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong><code>NULL</code></strong> signifie « <strong>pas de valeur</strong> ». Ce n'est ni 0, ni un texte vide. Pour le tester, on écrit <code>IS NULL</code> ou <code>IS NOT NULL</code>, <strong>jamais</strong> <code>= NULL</code>.</p>
+
+<p><strong>Mais ces règles existent déjà dans ton code Java !</strong> Oui : ton <code>SetEntry</code> refuse déjà 0 répétition. On les écrit <strong>aussi</strong> dans la base, parce que le code Java n'est pas le seul à pouvoir écrire dedans : une requête tapée à la main dans psql, un autre programme, ou un bug. C'est la <strong>défense en profondeur</strong> : chaque couche protège les données, sans compter sur les autres.</p>
+
+<h2 id="les-relations-cle-primaire-et-cle-etrangere"><span class="num">4</span> Les relations : clé primaire et clé étrangère</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>La fiche d'un emprunt ne recopie pas tout le livre ni tout l'adhérent. Elle note seulement <strong>leurs numéros de fiche</strong>. Et l'archiviste vérifie que ces numéros <strong>existent vraiment</strong>.</p>
+</div>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<ul>
+<li><strong>La clé primaire</strong> identifie une ligne dans <strong>sa</strong> table.</li>
+<li><strong>La clé étrangère</strong> est une colonne qui contient la clé primaire d'une ligne d'<strong>une autre</strong> table. La base garantit que cette ligne existe : c'est l'<strong>intégrité référentielle</strong>.</li>
+</ul>
+
+<p><strong>Une liste devient une table.</strong> En Java, un adhérent peut avoir une <code>List</code> d'emprunts. En SQL, une colonne ne contient qu'<strong>une</strong> valeur. Les emprunts vont donc dans <strong>leur propre table</strong>, et <strong>chaque emprunt porte le numéro de son adhérent</strong>. Dans une relation « un adhérent a plusieurs emprunts », c'est toujours le côté « plusieurs » qui porte la clé étrangère.</p>
+
+<p><strong>Que se passe-t-il quand on supprime la ligne référencée ?</strong></p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Réglage de la clé étrangère</th><th>Effet</th></tr></thead>
+<tbody>
+<tr><td><em>(par défaut)</em></td><td>la suppression est <strong>refusée</strong> tant que d'autres lignes y font référence</td></tr>
+<tr><td><code>ON DELETE CASCADE</code></td><td>les lignes qui y font référence sont <strong>supprimées avec elle</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>On choisit <code>CASCADE</code> quand les lignes n'ont <strong>pas de sens sans leur parent</strong> : des emprunts sans adhérent, des séries sans séance.</p>
+
+<p><strong>La clé primaire composée.</strong> Certaines lignes n'ont pas d'identité propre : elles se reconnaissent par <strong>une combinaison</strong> de colonnes. On écrit alors <code>PRIMARY KEY (colonne_a, colonne_b)</code> à la fin de la table. C'est le pendant, en base, de la distinction entre <strong>entité</strong> et <strong>valeur</strong> du module 1.</p>
+
+<h2 id="creer-des-tables"><span class="num">5</span> Créer des tables</h2>
+
+<p>Exemple sur un autre sujet, la bibliothèque du module 1 :</p>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">CREATE TABLE members (
+    id    uuid PRIMARY KEY,
+    name  text NOT NULL,
+    email text NOT NULL UNIQUE
+);
+
+CREATE TABLE books (
+    id    uuid PRIMARY KEY,
+    title text NOT NULL,
+    genre text NOT NULL CHECK (genre IN ('NOVEL', 'SCIENCE', 'COMIC')),   -- l'équivalent d'un enum
+    price numeric(6,2) NOT NULL CHECK (price &gt;= 0)
+);
+
+CREATE TABLE loans (
+    book_id     uuid NOT NULL REFERENCES books (id),                      -- refus de supprimer un livre emprunté
+    member_id   uuid NOT NULL REFERENCES members (id) ON DELETE CASCADE,  -- les emprunts partent avec l'adhérent
+    loan_date   date NOT NULL,
+    return_date date,                                                     -- NULL tant que le livre n'est pas rendu
+    PRIMARY KEY (book_id, loan_date)                                      -- un emprunt = un livre + une date
+);</code></pre>
+</figure>
+
+<p><strong>L'ordre compte.</strong> <code>loans</code> fait référence à <code>books</code> et à <code>members</code> : ces deux tables doivent exister <strong>avant</strong>. Pour supprimer, c'est l'inverse : on commence par la table qui dépend des autres.</p>
+
+<p><strong>Un script qu'on peut relancer.</strong> En tête de fichier, on supprime les tables si elles existent, dans l'ordre inverse de leur création :</p>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">DROP TABLE IF EXISTS loans;
+DROP TABLE IF EXISTS books;
+DROP TABLE IF EXISTS members;</code></pre>
+</figure>
+
+<p>On peut ainsi relancer le script autant de fois qu'on veut pendant la mise au point. ⚠️ Il <strong>efface les données</strong> à chaque fois : c'est une méthode de développement. Au module 4, Flyway fera évoluer le schéma sans rien perdre.</p>
+
+<h2 id="ecrire-et-lire-des-donnees"><span class="num">6</span> Écrire et lire des données</h2>
+
+<p><strong>Insérer</strong></p>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">INSERT INTO members (id, name, email)
+VALUES (gen_random_uuid(), 'Alice', 'alice@exemple.com');     -- gen_random_uuid() fabrique un UUID</code></pre>
+</figure>
+
+<p><strong>Lire</strong></p>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">SELECT title, price          -- les colonnes voulues (* pour toutes)
+FROM books                   -- la table
+WHERE genre = 'NOVEL'        -- le filtre sur les lignes
+ORDER BY title               -- le tri (DESC pour l'ordre inverse)
+LIMIT 10;                    -- au maximum 10 lignes</code></pre>
+</figure>
+
+<p><strong>Modifier et supprimer</strong></p>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">UPDATE loans
+SET return_date = CURRENT_DATE
+WHERE book_id = '…' AND return_date IS NULL;
+
+DELETE FROM members
+WHERE email = 'alice@exemple.com';</code></pre>
+</figure>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Un <code>UPDATE</code> ou un <code>DELETE</code> sans <code>WHERE</code> s'applique à toutes les lignes de la table.</strong> C'est l'accident le plus classique en SQL. Écris toujours le <code>WHERE</code> en premier.</p>
+</div>
+
+<h2 id="croiser-les-tables-les-jointures"><span class="num">7</span> Croiser les tables : les jointures</h2>
+
+<h3 id="les-donnees-de-l-exemple">Les données de l'exemple</h3>
+
+<p>Cette section et la suivante utilisent toutes les mêmes données, celles de la bibliothèque. Dans la table <code>loans</code>, les colonnes contiennent en réalité des identifiants : on affiche ici les noms, pour que ce soit lisible.</p>
+
+<p><strong><code>books</code></strong></p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>title</th><th>genre</th><th>price</th></tr></thead>
+<tbody>
+<tr><td>Dune</td><td>NOVEL</td><td>9.90</td></tr>
+<tr><td>Fondation</td><td>NOVEL</td><td>8.50</td></tr>
+<tr><td>Cosmos</td><td>SCIENCE</td><td>0.00</td></tr>
+<tr><td>Astérix</td><td>COMIC</td><td>12.00</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong><code>members</code></strong> : Alice, Bob et Chloé.</p>
+
+<p><strong><code>loans</code></strong></p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>livre</th><th>adhérent</th><th>loan_date</th></tr></thead>
+<tbody>
+<tr><td>Dune</td><td>Alice</td><td>2026-10-01</td></tr>
+<tr><td>Cosmos</td><td>Alice</td><td>2026-10-03</td></tr>
+<tr><td>Dune</td><td>Bob</td><td>2026-10-05</td></tr>
+<tr><td>Astérix</td><td>Alice</td><td>2026-10-07</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Trois choses à garder en tête : <strong>Dune</strong> a été emprunté deux fois, <strong>Fondation</strong> ne l'a jamais été, et <strong>Chloé</strong> n'a jamais rien emprunté.</p>
+
+<h3 id="join-agrafer-les-fiches-qui-vont-ensemble"><code>JOIN</code> : agrafer les fiches qui vont ensemble</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Tu poses deux classeurs côte à côte : les livres et les emprunts. Pour chaque fiche de livre, tu cherches dans l'autre classeur les fiches d'emprunt qui portent <strong>son numéro</strong>, et tu <strong>agrafes</strong> chaque paire trouvée.</p>
+</div>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">SELECT b.title, l.loan_date
+FROM books b
+JOIN loans l ON l.book_id = b.id;     -- b et l sont des alias, pour raccourcir</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>title</th><th>loan_date</th></tr></thead>
+<tbody>
+<tr><td>Astérix</td><td>2026-10-07</td></tr>
+<tr><td>Cosmos</td><td>2026-10-03</td></tr>
+<tr><td>Dune</td><td>2026-10-01</td></tr>
+<tr><td>Dune</td><td>2026-10-05</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Deux choses à remarquer :</p>
+
+<ul>
+<li><strong>Dune apparaît deux fois.</strong> Le résultat contient <strong>une ligne par paire agrafée</strong>. Une jointure peut donc multiplier les lignes.</li>
+<li><strong>Fondation a disparu.</strong> Aucune fiche d'emprunt ne porte son numéro : il n'y avait rien à agrafer, et la ligne n'apparaît pas dans le résultat.</li>
+</ul>
+
+<h3 id="left-join-garder-toutes-les-lignes-d-une-table"><code>LEFT JOIN</code> : garder toutes les lignes d'une table</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Cette fois, la table des livres est une <strong>liste d'appel</strong>. Tu veux <strong>tous</strong> les noms de la liste dans le résultat, sans exception. Pour chacun, tu cherches ses emprunts. Quand tu n'en trouves aucun, tu gardes <strong>quand même</strong> le livre, et tu <strong>laisses vides</strong> les cases des emprunts.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>La « table de gauche », c'est tout simplement <strong>celle qui est écrite avant <code>LEFT JOIN</code></strong> dans la requête, puisqu'on la lit de gauche à droite. C'est elle, la liste d'appel : <strong>toutes ses lignes sont gardées</strong>. La table écrite après, à droite, est celle <strong>où l'on cherche</strong> des correspondances.</p>
+</div>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">SELECT b.title, l.loan_date
+FROM books b              -- à gauche : la liste d'appel, toutes ses lignes seront gardées
+LEFT JOIN loans l         -- à droite : on y cherche des correspondances
+       ON l.book_id = b.id;</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>title</th><th>loan_date</th></tr></thead>
+<tbody>
+<tr><td>Astérix</td><td>2026-10-07</td></tr>
+<tr><td>Cosmos</td><td>2026-10-03</td></tr>
+<tr><td>Dune</td><td>2026-10-01</td></tr>
+<tr><td>Dune</td><td>2026-10-05</td></tr>
+<tr><td><strong>Fondation</strong></td><td><em>(vide : <code>NULL</code>)</em></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>La seule différence avec le <code>JOIN</code> porte sur les lignes <strong>sans correspondance</strong> :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Livre</th><th>Avec <code>JOIN</code></th><th>Avec <code>LEFT JOIN</code></th></tr></thead>
+<tbody>
+<tr><td>Dune (2 emprunts)</td><td>2 lignes</td><td>2 lignes</td></tr>
+<tr><td>Cosmos, Astérix (1 emprunt chacun)</td><td>1 ligne chacun</td><td>1 ligne chacun</td></tr>
+<tr><td>Fondation (aucun emprunt)</td><td><strong>absent</strong></td><td><strong>1 ligne</strong>, avec les colonnes d'emprunt à <code>NULL</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>L'ordre des tables change donc le résultat.</strong> Place à gauche la table dont tu veux garder <strong>toutes</strong> les lignes. Il existe aussi <code>RIGHT JOIN</code>, qui garde toutes les lignes de droite, mais on l'utilise rarement : il suffit d'inverser l'ordre des tables.</p>
+
+<h3 id="trouver-ce-qui-n-a-pas-de-correspondance">Trouver ce qui n'a pas de correspondance</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Dans la liste d'appel complétée, tu ne gardes que les noms dont <strong>la case est restée vide</strong>.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>C'est un <code>LEFT JOIN</code>, suivi d'un <code>WHERE</code> qui ne garde que les lignes où une colonne de droite vaut <code>NULL</code> :</p>
+</div>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">SELECT b.title
+FROM books b
+LEFT JOIN loans l ON l.book_id = b.id
+WHERE l.book_id IS NULL;          -- la case de l'emprunt est restée vide</code></pre>
+</figure>
+
+<p>Résultat : <strong>Fondation</strong>, le seul livre jamais emprunté.</p>
+
+<p>On teste <code>l.book_id</code> parce que c'est une colonne <strong>obligatoire</strong> dans <code>loans</code> : quand une correspondance existe, elle n'est jamais vide. Si elle vaut <code>NULL</code>, c'est forcément qu'aucune correspondance n'a été trouvée.</p>
+
+<h2 id="calculer-agregations-group-by-et-case"><span class="num">8</span> Calculer : agrégations, <code>GROUP BY</code> et <code>CASE</code></h2>
+
+<p>Les exemples utilisent les mêmes données qu'à la section 7.</p>
+
+<h3 id="le-principe-plusieurs-lignes-entrent-une-seule-sort">Le principe : plusieurs lignes entrent, une seule sort</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Plutôt que de sortir toutes les fiches et de compter toi-même, tu demandes le résultat à l'archiviste. Il parcourt les fiches et te rend <strong>un seul chiffre</strong>.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Les <strong>fonctions d'agrégation</strong> :</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Fonction</th><th>Ce qu'elle renvoie</th></tr></thead>
+<tbody>
+<tr><td><code>COUNT(*)</code></td><td>le nombre de <strong>lignes</strong></td></tr>
+<tr><td><code>COUNT(colonne)</code></td><td>le nombre de valeurs <strong>non vides</strong> (non <code>NULL</code>) dans cette colonne</td></tr>
+<tr><td><code>SUM(…)</code></td><td>la somme</td></tr>
+<tr><td><code>MAX(…)</code> / <code>MIN(…)</code></td><td>la plus grande / la plus petite valeur</td></tr>
+<tr><td><code>AVG(…)</code></td><td>la moyenne</td></tr>
+</tbody>
+</table>
+</div>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">SELECT COUNT(*)             AS nb_livres,
+       SUM(price)           AS total,
+       MAX(price)           AS plus_cher,
+       ROUND(AVG(price), 2) AS moyenne
+FROM books;</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>nb_livres</th><th>total</th><th>plus_cher</th><th>moyenne</th></tr></thead>
+<tbody>
+<tr><td>4</td><td>30.40</td><td>12.00</td><td>7.60</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Les 4 livres sont entrés, et <strong>une seule ligne</strong> est sortie. <code>AS</code> donne un nom à chaque colonne du résultat, et <code>ROUND(…, 2)</code> arrondit à 2 décimales.</p>
+
+<h3 id="calculer-sur-chaque-ligne-puis-agreger">Calculer sur chaque ligne, puis agréger</h3>
+
+<p>À l'intérieur d'une agrégation, on peut écrire un <strong>calcul</strong>. La base l'applique d'abord à <strong>chaque ligne</strong>, puis elle agrège les résultats :</p>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">SELECT SUM(price * 1.2) AS total_ttc
+FROM books;</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Livre</th><th><code>price</code></th><th><code>price * 1.2</code></th></tr></thead>
+<tbody>
+<tr><td>Dune</td><td>9.90</td><td>11.88</td></tr>
+<tr><td>Fondation</td><td>8.50</td><td>10.20</td></tr>
+<tr><td>Cosmos</td><td>0.00</td><td>0.00</td></tr>
+<tr><td>Astérix</td><td>12.00</td><td>14.40</td></tr>
+<tr><td></td><td><strong><code>SUM</code></strong></td><td><strong>36.48</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>C'est exactement la forme de ta requête <strong>d</strong> : <code>reps × weight_kg</code> pour chaque série, puis la somme de tous ces volumes.</p>
+
+<h3 id="une-formule-avec-une-division-le-piege-des-entiers">Une formule avec une division : le piège des entiers</h3>
+
+<p>Un calcul SQL s'écrit <strong>comme en Java</strong> : mêmes opérateurs (<code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>), mêmes parenthèses. La seule différence : à la place des variables, on écrit des <strong>noms de colonnes</strong>. Pour chaque ligne, la base remplace chaque colonne par la valeur de cette ligne, comme le ferait une boucle <code>for</code> sur la table.</p>
+
+<p>Exemple : un prix TTC, avec un taux de TVA rangé dans une colonne <strong>entière</strong> <code>vat_rate</code> (20 pour 20 %).</p>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">SELECT title, price, vat_rate,
+       price * (1 + vat_rate / 100.0) AS price_ttc
+FROM books;</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>title</th><th>price</th><th>vat_rate</th><th><code>vat_rate / 100.0</code></th><th><code>price_ttc</code></th><th>Avec <code>/ 100</code> à la place</th></tr></thead>
+<tbody>
+<tr><td>Dune</td><td>9.90</td><td>20</td><td>0.20</td><td><strong>11.88</strong></td><td>9.90 ❌</td></tr>
+<tr><td>Astérix</td><td>12.00</td><td>5</td><td>0.05</td><td><strong>12.60</strong></td><td>12.00 ❌</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><code>vat_rate</code> et <code>100</code> sont <strong>deux entiers</strong> : <code>20 / 100</code> donne <code>0</code> en division entière, le prix ne change pas, et <strong>aucune erreur</strong> ne prévient. Avec <code>100.0</code>, l'un des deux est décimal, et la division donne bien <code>0.20</code>. Pour la formule d'Epley, c'est la même chose avec <code>reps / 30.0</code>.</p>
+</div>
+
+<h3 id="group-by-un-calcul-par-groupe"><code>GROUP BY</code> : un calcul par groupe</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Tu commences par trier les fiches en <strong>piles</strong> : une pile par genre. Puis tu fais le calcul sur <strong>chaque pile</strong>, séparément. Tu obtiens <strong>une ligne de résultat par pile</strong>.</p>
+</div>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Pile NOVEL   : Dune (9.90), Fondation (8.50)   →  2 livres, total 18.40
+Pile SCIENCE : Cosmos (0.00)                   →  1 livre,  total  0.00
+Pile COMIC   : Astérix (12.00)                 →  1 livre,  total 12.00</code></pre>
+</figure>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">SELECT genre, COUNT(*) AS nb_livres, SUM(price) AS total
+FROM books
+GROUP BY genre;</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>genre</th><th>nb_livres</th><th>total</th></tr></thead>
+<tbody>
+<tr><td>COMIC</td><td>1</td><td>12.00</td></tr>
+<tr><td>NOVEL</td><td>2</td><td>18.40</td></tr>
+<tr><td>SCIENCE</td><td>1</td><td>0.00</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>La règle du <code>GROUP BY</code></strong> : dans le <code>SELECT</code>, chaque colonne doit être <strong>soit dans le <code>GROUP BY</code>, soit dans une fonction d'agrégation</strong>. Sinon :</p>
+</div>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">SELECT genre, title, COUNT(*) FROM books GROUP BY genre;</code></pre>
+</figure>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>ERROR:  column "books.title" must appear in the GROUP BY clause or be used in an aggregate function</code></pre>
+</figure>
+
+<p><strong>Pourquoi ?</strong> La pile NOVEL contient <strong>deux</strong> titres, Dune et Fondation. Lequel afficher sur l'unique ligne de cette pile ? La base refuse de choisir au hasard.</p>
+
+<h3 id="une-jointure-puis-un-group-by">Une jointure, puis un <code>GROUP BY</code></h3>
+
+<p>Le nombre d'emprunts par adhérent :</p>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">SELECT m.name, COUNT(*) AS nb_emprunts
+FROM loans l
+JOIN members m ON m.id = l.member_id
+GROUP BY m.name;</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>name</th><th>nb_emprunts</th></tr></thead>
+<tbody>
+<tr><td>Alice</td><td>3</td></tr>
+<tr><td>Bob</td><td>1</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Où est Chloé ?</strong> Elle n'a aucun emprunt : avec un <code>JOIN</code>, elle disparaît avant même que les piles soient faites. Pour l'avoir avec 0, il faut la mettre dans la <strong>liste d'appel</strong> : un <code>LEFT JOIN</code>, avec <code>members</code> à gauche.</p>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">SELECT m.name, COUNT(l.book_id) AS nb_emprunts
+FROM members m
+LEFT JOIN loans l ON l.member_id = m.id
+GROUP BY m.name;</code></pre>
+</figure>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Et là, <code>COUNT(*)</code> et <code>COUNT(colonne)</code> ne donnent plus le même résultat :</strong></p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>name</th><th><code>COUNT(*)</code></th><th><code>COUNT(l.book_id)</code></th></tr></thead>
+<tbody>
+<tr><td>Alice</td><td>3</td><td>3</td></tr>
+<tr><td>Bob</td><td>1</td><td>1</td></tr>
+<tr><td>Chloé</td><td><strong>1</strong> ❌</td><td><strong>0</strong> ✅</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Avec le <code>LEFT JOIN</code>, Chloé a <strong>une ligne</strong>, dont les cases d'emprunt sont vides. <code>COUNT(*)</code> compte les lignes, et trouve donc 1. <code>COUNT(l.book_id)</code> compte les valeurs <strong>non vides</strong> de la colonne, et trouve 0.</p>
+
+<h3 id="case-un-if-else-applique-a-chaque-ligne"><code>CASE</code> : un <code>if / else</code> appliqué à chaque ligne</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Une règle que l'on applique à chaque fiche, <strong>avant</strong> de faire les calculs.</p>
+</div>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">SELECT title, price,
+       CASE WHEN genre = 'COMIC' THEN price * 0.9   -- 10 % de remise sur les BD
+            ELSE price
+       END AS prix_effectif
+FROM books;</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>title</th><th>price</th><th>prix_effectif</th></tr></thead>
+<tbody>
+<tr><td>Astérix</td><td>12.00</td><td>10.80</td></tr>
+<tr><td>Dune</td><td>9.90</td><td>9.90</td></tr>
+<tr><td>Fondation</td><td>8.50</td><td>8.50</td></tr>
+<tr><td>Cosmos</td><td>0.00</td><td>0.00</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="tout-ensemble-un-case-dans-un-max-par-groupe">Tout ensemble : un <code>CASE</code> dans un <code>MAX</code>, par groupe</h3>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">SELECT genre,
+       MAX(CASE WHEN genre = 'COMIC' THEN price * 0.9 ELSE price END) AS prix_max_effectif
+FROM books
+GROUP BY genre;</code></pre>
+</figure>
+
+<p>Cette requête se lit en <strong>trois temps</strong> :</p>
+
+<ol>
+<li><strong><code>CASE</code></strong> calcule le prix effectif de <strong>chaque livre</strong> (le tableau précédent),</li>
+<li><strong><code>GROUP BY</code></strong> range les livres en <strong>piles</strong>, une par genre,</li>
+<li><strong><code>MAX</code></strong> garde <strong>le plus grand</strong> prix effectif de chaque pile.</li>
+</ol>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>genre</th><th>prix_max_effectif</th></tr></thead>
+<tbody>
+<tr><td>COMIC</td><td>10.80</td></tr>
+<tr><td>NOVEL</td><td>9.90</td></tr>
+<tr><td>SCIENCE</td><td>0.00</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>C'est la structure de ta requête <strong>e</strong> : la formule d'Epley à la place de la remise, et l'exercice à la place du genre.</p>
+
+<h3 id="filtrer-les-groupes-having">Filtrer les groupes : <code>HAVING</code></h3>
+
+<ul>
+<li><strong><code>WHERE</code></strong> filtre les <strong>lignes</strong>, <strong>avant</strong> de faire les piles.</li>
+<li><strong><code>HAVING</code></strong> filtre les <strong>piles</strong>, <strong>après</strong> le calcul.</li>
+</ul>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">SELECT genre, COUNT(*) AS nb_livres
+FROM books
+GROUP BY genre
+HAVING COUNT(*) &gt; 1;              -- seulement les genres qui ont plus d'un livre</code></pre>
+</figure>
+
+<p>Résultat : <strong>NOVEL</strong>, avec 2 livres.</p>
+
+<h3 id="l-ordre-dans-lequel-la-base-travaille">L'ordre dans lequel la base travaille</h3>
+
+<p>On n'écrit pas une requête dans l'ordre où la base l'exécute :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Ordre</th><th>Clause</th><th>Ce qu'elle fait</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>FROM</code> et <code>JOIN</code></td><td>rassembler les lignes</td></tr>
+<tr><td>2</td><td><code>WHERE</code></td><td>écarter des lignes</td></tr>
+<tr><td>3</td><td><code>GROUP BY</code></td><td>faire les piles</td></tr>
+<tr><td>4</td><td><code>HAVING</code></td><td>écarter des piles</td></tr>
+<tr><td>5</td><td><code>SELECT</code></td><td>calculer les colonnes du résultat : agrégations, <code>CASE</code>, alias <code>AS</code></td></tr>
+<tr><td>6</td><td><code>ORDER BY</code></td><td>trier</td></tr>
+<tr><td>7</td><td><code>LIMIT</code></td><td>garder les N premières lignes</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>C'est pour ça qu'on ne peut pas utiliser dans un <code>WHERE</code> un nom défini avec <code>AS</code> dans le <code>SELECT</code> : au moment du <code>WHERE</code>, il n'existe pas encore.</p>
+
+<h3 id="arrondir-et-le-piege-de-la-division-entiere">Arrondir, et le piège de la division entière</h3>
+
+<ul>
+<li><strong><code>ROUND(valeur, 2)</code></strong> arrondit à 2 décimales. Sans lui, la base garde toute la précision de ses calculs : <code>SUM(price * 1.2)</code> s'affiche <code>36.480</code>.</li>
+<li><div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>La division entière existe aussi en SQL.</strong> <code>7 / 2</code> donne <code>3</code>, parce que les deux nombres sont entiers. Pour une division décimale, l'un des deux doit être décimal : <code>7 / 2.0</code> donne <code>3.5</code>. C'est le même piège que le <code>30</code> et le <code>30.0</code> de la formule d'Epley, au module 0.</p>
+</div></li>
+</ul>
+
+<h2 id="executer-un-fichier-sql"><span class="num">9</span> Exécuter un fichier SQL</h2>
+
+<p>On range le SQL dans des fichiers <code>.sql</code>, versionnés avec le code, et on les envoie à psql :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">docker compose exec -T db psql -U forge -d forge &lt; db/schema.sql</code></pre>
+</figure>
+
+<ul>
+<li><strong><code>&lt; db/schema.sql</code></strong> envoie le contenu du fichier à la commande, comme si tu le tapais au clavier.</li>
+<li><strong><code>-T</code></strong> indique à Docker de ne pas ouvrir de terminal interactif, puisque l'entrée vient d'un fichier.</li>
+</ul>
+
+<p>psql affiche le résultat de chaque instruction. Par défaut, il <strong>continue après une erreur</strong> : relis donc bien toute la sortie, pas seulement la dernière ligne.</p>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-02-postgresql-et-jdbc/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

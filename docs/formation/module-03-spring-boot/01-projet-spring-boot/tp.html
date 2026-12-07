@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Le projet Spring Boot · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis tp.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 3 › Étape 1 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn " href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#travail-a-faire">Travail à faire</a></li>
+      <li><a href="#casse-le-expres">🔨 Casse-le exprès</a></li>
+      <li><a href="#criteres-de-validation">Critères de validation</a></li>
+      <li><a href="#commits-proposes">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 3 · Spring Boot · Étape 1 · Travaux pratiques</p>
+      <h1>Le projet Spring Boot</h1>
+      <div class="meta"><span class="chip accent">✅ terminé</span></div>
+    </section>
+
+<p><strong>Objectif</strong> : transformer Forge en application Spring Boot qui démarre, avec un code rangé par fonctionnalité. Le modèle, ses règles et ses tests sont conservés tels quels. Seul le code d'apprentissage disparaît.</p>
+
+<h2 id="travail-a-faire">Travail à faire</h2>
+
+<h3 id="la-branche-du-module">0. La branche du module</h3>
+
+<p>À faire <strong>en premier</strong> : les supports de cette étape et l'ADR 0002 sont déjà dans ton dossier, et ils suivront la nouvelle branche.</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git switch -c module-03-spring-boot</code></pre>
+</figure>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git push -u origin module-03-spring-boot</code></pre>
+</figure>
+
+<h3 id="generer-le-projet-de-reference">1. Générer le projet de référence</h3>
+
+<p>Sur <strong>start.spring.io</strong>, avec les options suivantes, puis <strong>Generate</strong> :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Option</th><th>Valeur</th></tr></thead>
+<tbody>
+<tr><td>Project</td><td>Maven</td></tr>
+<tr><td>Language</td><td>Java</td></tr>
+<tr><td>Spring Boot</td><td>4.1.2</td></tr>
+<tr><td>Group</td><td><code>com.maxime</code></td></tr>
+<tr><td>Artifact</td><td><code>forge</code></td></tr>
+<tr><td>Package name</td><td><code>com.maxime.forge</code></td></tr>
+<tr><td>Packaging</td><td>Jar</td></tr>
+<tr><td>Java</td><td>25</td></tr>
+<tr><td>Configuration</td><td>Properties</td></tr>
+<tr><td>Dependencies</td><td>aucune</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Décompresse l'archive <strong>à côté</strong> de ton projet, pas dedans : on ne va y prendre que certains fichiers.</p>
+
+<h3 id="reprendre-les-fichiers-utiles">2. Reprendre les fichiers utiles</h3>
+
+<p>Copie dans ton projet, au même emplacement :</p>
+
+<ul>
+<li><code>mvnw</code>, <code>mvnw.cmd</code> et le dossier <code>.mvn/</code>,</li>
+<li><code>.gitattributes</code>,</li>
+<li><code>src/main/resources/application.properties</code>.</li>
+</ul>
+
+<p>Ne copie <strong>ni</strong> <code>HELP.md</code>, <strong>ni</strong> le <code>.gitignore</code> (garde le tien), <strong>ni</strong> les deux classes Java : tu vas les écrire.</p>
+
+<h3 id="le-nouveau-pom-xml">3. Le nouveau <code>pom.xml</code></h3>
+
+<p>Remplace ton <code>pom.xml</code> à partir de celui qui a été généré, puis adapte-le :</p>
+
+<ul>
+<li>la version du projet reste <strong><code>0.1.0-SNAPSHOT</code></strong>,</li>
+<li>supprime les balises vides (<code>&lt;url/&gt;</code>, <code>&lt;licenses&gt;</code>, <code>&lt;developers&gt;</code>, <code>&lt;scm&gt;</code>),</li>
+<li>ajoute le driver PostgreSQL, en scope <code>runtime</code>, <strong>sans version</strong>,</li>
+<li>ne déclare plus JUnit : <code>spring-boot-starter-test</code> le fournit.</li>
+</ul>
+
+<p>Pour comparer, voici le résultat attendu :</p>
+
+<figure class="code">
+  <figcaption>XML</figcaption>
+<pre><code class="language-xml">&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"&gt;
+    &lt;modelVersion&gt;4.0.0&lt;/modelVersion&gt;
+
+    &lt;parent&gt;
+        &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+        &lt;artifactId&gt;spring-boot-starter-parent&lt;/artifactId&gt;
+        &lt;version&gt;4.1.2&lt;/version&gt;
+        &lt;relativePath/&gt;
+    &lt;/parent&gt;
+
+    &lt;groupId&gt;com.maxime&lt;/groupId&gt;
+    &lt;artifactId&gt;forge&lt;/artifactId&gt;
+    &lt;version&gt;0.1.0-SNAPSHOT&lt;/version&gt;
+    &lt;name&gt;forge&lt;/name&gt;
+    &lt;description&gt;Suivi d'entraînement en musculation&lt;/description&gt;
+
+    &lt;properties&gt;
+        &lt;java.version&gt;25&lt;/java.version&gt;
+    &lt;/properties&gt;
+
+    &lt;dependencies&gt;
+        &lt;dependency&gt;
+            &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+            &lt;artifactId&gt;spring-boot-starter&lt;/artifactId&gt;
+        &lt;/dependency&gt;
+        &lt;dependency&gt;
+            &lt;groupId&gt;org.postgresql&lt;/groupId&gt;
+            &lt;artifactId&gt;postgresql&lt;/artifactId&gt;
+            &lt;scope&gt;runtime&lt;/scope&gt;
+        &lt;/dependency&gt;
+        &lt;dependency&gt;
+            &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+            &lt;artifactId&gt;spring-boot-starter-test&lt;/artifactId&gt;
+            &lt;scope&gt;test&lt;/scope&gt;
+        &lt;/dependency&gt;
+    &lt;/dependencies&gt;
+
+    &lt;build&gt;
+        &lt;plugins&gt;
+            &lt;plugin&gt;
+                &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+                &lt;artifactId&gt;spring-boot-maven-plugin&lt;/artifactId&gt;
+            &lt;/plugin&gt;
+        &lt;/plugins&gt;
+    &lt;/build&gt;
+&lt;/project&gt;</code></pre>
+</figure>
+
+<p>Recharge Maven dans IntelliJ (<code>Ctrl+Shift+O</code>).</p>
+
+<h3 id="la-classe-principale-et-son-test">4. La classe principale et son test</h3>
+
+<ul>
+<li><strong><code>ForgeApplication</code></strong>, dans le package de base <code>com.maxime.forge</code>, sur le modèle de <code>LibraryApplication</code> (cours, section 5).</li>
+<li><strong><code>ForgeApplicationTests</code></strong>, dans le même package côté tests, avec le test <code>contextLoads</code> (cours, section 6).</li>
+</ul>
+
+<h3 id="supprimer-le-code-d-apprentissage">5. Supprimer le code d'apprentissage</h3>
+
+<p>Supprime <code>Main</code> et <code>JdbcDemo</code>. Ils restent consultables dans le tag <code>module-02</code>.</p>
+
+<h3 id="ranger-le-code-par-fonctionnalite">6. Ranger le code par fonctionnalité</h3>
+
+<p>Crée les packages, puis déplace chaque classe avec <strong>Refactor → Move</strong> (<code>F6</code>) :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>com.maxime.forge
+├── ForgeApplication
+├── exercise        Exercise, MuscleGroup, ExerciseRepository, ExerciseService, JdbcExerciseRepository
+├── workout         WorkoutSession, SetEntry, SessionType, SessionStatus, SessionRepository, WorkoutService, OneRepMax
+├── notification    RecordNotifier, ConsoleRecordNotifier, CelebrationRecordNotifier, FileRecordNotifier
+└── jdbc            ConnectionFactory, DataAccessException</code></pre>
+</figure>
+
+<p><strong>Côté tests</strong>, mêmes packages :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Package</th><th>Classes de test</th></tr></thead>
+<tbody>
+<tr><td><code>com.maxime.forge</code></td><td><code>ForgeApplicationTests</code></td></tr>
+<tr><td><code>exercise</code></td><td><code>JdbcExerciseRepositoryTest</code>, <strong><code>InMemoryExerciseRepository</code></strong></td></tr>
+<tr><td><code>workout</code></td><td><code>WorkoutSessionTest</code>, <code>SetEntryTest</code>, <code>OneRepMaxTest</code>, <code>WorkoutServiceTest</code>, <strong><code>InMemorySessionRepository</code></strong></td></tr>
+<tr><td><code>notification</code></td><td><code>FakeRecordNotifier</code>, <code>FileRecordNotifierTest</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Les deux repositories en mémoire passent dans <code>src/test</code>.</strong> Depuis la suppression de <code>Main</code>, seuls les tests les utilisent : ce sont devenus des fakes. Pour changer de dossier racine, glisse-les dans l'arborescence d'IntelliJ jusqu'au bon package de <code>src/test/java</code>, ou choisis le dossier de destination dans la fenêtre de <code>F6</code>.</p>
+
+<p><strong>⚠️ Une erreur de compilation est attendue.</strong> <code>WorkoutServiceTest</code> (package <code>workout</code>) lit l'attribut <code>reportedOneRepMaxes</code> de <code>FakeRecordNotifier</code> (package <code>notification</code>), qui est package-private. Lis le message du compilateur, puis corrige-le comme le recommande le cours (section 7) : l'attribut devient <code>private</code>, et une méthode <code>public</code> renvoie une copie non modifiable de la liste.</p>
+
+<p><strong>Vérifie le sens des dépendances</strong> : <code>workout</code> utilise <code>exercise</code> et <code>notification</code>, <code>notification</code> utilise <code>exercise</code>, et <code>exercise</code> utilise <code>jdbc</code>. Aucune dépendance ne doit aller dans l'autre sens.</p>
+
+<h3 id="l-adr-0002">7. L'ADR 0002</h3>
+
+<p>Le brouillon est dans <a href="../../../assets/md.html?f=decisions/0002-passer-a-spring-boot.md">docs/decisions/0002-passer-a-spring-boot.md</a>. Relis-le, et ajuste ce qui ne correspond pas à ton raisonnement : c'est ta décision qui est documentée.</p>
+
+<h3 id="demarrer-puis-tester">8. Démarrer, puis tester</h3>
+
+<p>Lance la base (<code>docker compose up -d</code>), puis :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw spring-boot:run</code></pre>
+</figure>
+
+<p>Tu dois voir la bannière de Spring Boot, puis <code>Started ForgeApplication in … seconds</code>, et l'application s'arrête aussitôt (cours, section 5).</p>
+
+<p>Pour les tests, les variables du <code>.env</code> sont nécessaires, à cause de <code>JdbcExerciseRepositoryTest</code> :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">set -a; source .env; set +a</code></pre>
+</figure>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw test</code></pre>
+</figure>
+
+<h2 id="casse-le-expres">🔨 Casse-le exprès</h2>
+
+<ol>
+<li><strong>Sans la franchise</strong> : supprime le bloc <code>&lt;parent&gt;</code> du <code>pom.xml</code>, puis lance <code>./mvnw compile</code>. Lis les erreurs : que manque-t-il, et pour quelles dépendances ? Remets le bloc.</li>
+<li><p><strong>Le jar complet</strong> : construis le jar, sans lancer les tests, puis lance-le sans Maven :</p>
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw package -DskipTests</code></pre>
+</figure>
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">java -jar target/forge-0.1.0-SNAPSHOT.jar</code></pre>
+</figure>
+<p>Un jar est une archive zip : ouvre-le avec ton outil de décompression, puis regarde le dossier <code>BOOT-INF/lib</code>. Combien de bibliothèques contient-il ? Laquelle vient de ton <code>pom.xml</code>, et lesquelles sont arrivées avec les starters ?</p></li>
+</ol>
+
+<h2 id="criteres-de-validation">Critères de validation</h2>
+
+<ul class="checklist" data-key="m03-e01-tp-1">
+<li><input type="checkbox" id="m03-e01-tp-1-c1" checked><label for="m03-e01-tp-1-c1">Le travail est sur la branche <code>module-03-spring-boot</code>, poussée sur GitHub</label></li>
+<li><input type="checkbox" id="m03-e01-tp-1-c2" checked><label for="m03-e01-tp-1-c2">Le <code>pom.xml</code> hérite de <code>spring-boot-starter-parent</code> 4.1.2, sans aucune autre <code>&lt;version&gt;</code> de dépendance</label></li>
+<li><input type="checkbox" id="m03-e01-tp-1-c3" checked><label for="m03-e01-tp-1-c3">Le Maven Wrapper et <code>.gitattributes</code> sont dans le projet</label></li>
+<li><input type="checkbox" id="m03-e01-tp-1-c4" checked><label for="m03-e01-tp-1-c4"><code>./mvnw spring-boot:run</code> affiche la bannière et <code>Started ForgeApplication</code></label></li>
+<li><input type="checkbox" id="m03-e01-tp-1-c5" checked><label for="m03-e01-tp-1-c5"><code>Main</code> et <code>JdbcDemo</code> sont supprimés, et les repositories en mémoire sont dans <code>src/test</code></label></li>
+<li><input type="checkbox" id="m03-e01-tp-1-c6" checked><label for="m03-e01-tp-1-c6">Le code est rangé dans <code>exercise</code>, <code>workout</code>, <code>notification</code> et <code>jdbc</code>, et les tests suivent les mêmes packages</label></li>
+<li><input type="checkbox" id="m03-e01-tp-1-c7" checked><label for="m03-e01-tp-1-c7"><code>./mvnw test</code> affiche <strong><code>Tests run: 27</code></strong>, <code>BUILD SUCCESS</code></label></li>
+<li><input type="checkbox" id="m03-e01-tp-1-c8" checked><label for="m03-e01-tp-1-c8">L'ADR 0002 est relu</label></li>
+<li><input type="checkbox" id="m03-e01-tp-1-c9" checked><label for="m03-e01-tp-1-c9">Les commits sont au format conventionnel, et poussés</label></li>
+</ul>
+
+<h2 id="commits-proposes">Commits proposés</h2>
+
+<ul>
+<li><code>build: passe à Spring Boot 4.1.2 avec le Maven Wrapper</code></li>
+<li><code>refactor: range le code par fonctionnalité et retire le code d'apprentissage</code></li>
+<li><code>docs(adr): ajoute l'ADR 0002 sur le passage à Spring Boot</code></li>
+<li><code>docs(module-03): ajoute le cours et le TP de l'étape 1</code></li>
+</ul>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-03-spring-boot/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

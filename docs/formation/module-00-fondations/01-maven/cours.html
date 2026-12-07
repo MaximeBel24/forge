@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maven · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 0 › Étape 1 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#ce-qui-se-passe-quand-un-programme-java-tourne">1. Ce qui se passe quand un programme Java tourne</a></li>
+      <li><a href="#maven-pourquoi-et-comment">2. Maven : pourquoi et comment</a></li>
+      <li><a href="#le-pom-xml-ligne-par-ligne">3. Le pom.xml ligne par ligne</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 0 · les fondations · Étape 1</p>
+      <h1>Maven</h1>
+      <p class="lead">Ce qui se passe quand un programme Java tourne, le rôle de Maven, et le <code>pom.xml</code> ligne par ligne.</p>
+    </section>
+
+<h2 id="ce-qui-se-passe-quand-un-programme-java-tourne"><span class="num">1</span> Ce qui se passe quand un programme Java tourne</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Tu écris une <strong>recette</strong> en langage humain : ce sont tes fichiers <code>.java</code>. L'ordinateur ne sait pas la lire directement. Un <strong>traducteur</strong> la réécrit donc dans une langue de cuisine universelle : ce sont les fichiers <code>.class</code>. Ensuite, n'importe quelle <strong>cuisine</strong> qui parle cette langue peut préparer le plat, qu'elle soit sous Windows, Mac ou Linux.</p>
+</div>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>🍳 Image</th><th>⚙️ Terme</th><th>Rôle</th></tr></thead>
+<tbody>
+<tr><td>La recette</td><td>le code source (<code>.java</code>)</td><td>ce que tu écris</td></tr>
+<tr><td>Le traducteur</td><td>le compilateur (<code>javac</code>)</td><td>transforme les <code>.java</code> en <code>.class</code></td></tr>
+<tr><td>La recette traduite</td><td>le bytecode (<code>.class</code>)</td><td>lisible par n'importe quelle JVM</td></tr>
+<tr><td>La cuisine</td><td>la <strong>JVM</strong> (<em>Java Virtual Machine</em>)</td><td>exécute le bytecode</td></tr>
+<tr><td>La cuisine complète, avec le traducteur</td><td>le <strong>JDK</strong> (<em>Java Development Kit</em>)</td><td>le compilateur, la JVM et les outils de développement</td></tr>
+<tr><td>Un produit tout prêt</td><td>une <strong>bibliothèque</strong> (<code>.jar</code>)</td><td>du code écrit par d'autres, livré sous forme d'archive de <code>.class</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>C'est pour ça que Java tourne partout : on traduit une seule fois, et chaque système a sa propre JVM.</p>
+
+<hr>
+
+<h2 id="maven-pourquoi-et-comment"><span class="num">2</span> Maven : pourquoi et comment</h2>
+
+<h3 id="le-probleme-sans-maven">Le problème sans Maven</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Imagine une cuisine sans aucune organisation. Chaque cuisinier fait ses courses de son côté, oublie que sa pâte feuilletée toute prête avait besoin d'un beurre particulier, et enchaîne les étapes à la main. Résultat : le plat n'a jamais le même goût d'une cuisine à l'autre. C'est le fameux « <strong>ça marche sur ma machine</strong> ».</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Sans Maven, il faudrait :</p>
+</div>
+
+<ul>
+<li>télécharger chaque <code>.jar</code> à la main, plus ceux dont il dépend lui-même,</li>
+<li>les donner un par un à <code>javac</code> et à <code>java</code>,</li>
+<li>lancer les tests avec un autre outil,</li>
+<li>refaire tout ça à l'identique sur chaque machine de l'équipe.</li>
+</ul>
+
+<h3 id="les-trois-roles-de-maven">Les trois rôles de Maven</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Maven est un <strong>chef de cuisine</strong> très organisé. On lui donne une <strong>fiche technique</strong>, le <code>pom.xml</code>, et il s'occupe de trois choses :</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Rôle</th><th>🍳 Image</th><th>⚙️ Technique</th></tr></thead>
+<tbody>
+<tr><td><strong>Gérer les dépendances</strong></td><td>Il fait les courses au marché de gros, ingrédients des ingrédients compris, et range tout dans un garde-manger.</td><td>Il télécharge depuis <strong>Maven Central</strong>, avec les dépendances <strong>transitives</strong>, et garde tout en cache dans <code>~/.m2/repository</code>.</td></tr>
+<tr><td><strong>Suivre un cycle de vie</strong></td><td>Il suit toujours les mêmes étapes, dans le même ordre.</td><td><code>compile</code> → <code>test</code> → <code>package</code> → <code>install</code>… Lancer une phase exécute toutes celles qui la précèdent.</td></tr>
+<tr><td><strong>Imposer une convention</strong></td><td>Chaque chose a sa place dans la cuisine.</td><td>Si les fichiers sont à leurs emplacements standards, il n'y a rien à configurer.</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Maven n'organise pas ton projet à ta place.</strong> Il <strong>s'attend</strong> à trouver chaque chose à un endroit précis. Un fichier mal rangé n'est pas déplacé : il est tout simplement ignoré.</p>
+</div>
+
+<h3 id="les-plugins">Les plugins</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Le chef ne cuisine pas lui-même : il délègue chaque étape à un <strong>commis</strong>.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Chaque phase est exécutée par un <strong>plugin</strong> :</p>
+</div>
+
+<ul>
+<li><code>maven-compiler-plugin</code> pour la compilation,</li>
+<li><code>maven-surefire-plugin</code> pour les tests,</li>
+<li><code>maven-jar-plugin</code> pour créer le <code>.jar</code>.</li>
+</ul>
+
+<p>Tu ne les déclares pas : ils viennent du <strong>super POM</strong> (cf. section 3).</p>
+
+<h3 id="les-commandes-utiles">Les commandes utiles</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Commande</th><th>Effet</th></tr></thead>
+<tbody>
+<tr><td><code>mvn compile</code></td><td>compile <code>src/main/java</code> dans <code>target/classes</code></td></tr>
+<tr><td><code>mvn test</code></td><td>compile, puis exécute les tests</td></tr>
+<tr><td><code>mvn package</code></td><td>compile, teste, puis crée le <code>.jar</code> dans <code>target/</code></td></tr>
+<tr><td><code>mvn clean</code></td><td>supprime <code>target/</code></td></tr>
+<tr><td><code>mvn clean test</code></td><td>repart de zéro, puis teste</td></tr>
+<tr><td><code>mvn dependency:tree</code></td><td>affiche l'arbre des dépendances, transitives comprises</td></tr>
+<tr><td><code>mvn help:effective-pom</code></td><td>affiche le pom <strong>complet</strong>, avec tout ce qui est hérité</td></tr>
+<tr><td><code>mvn -v</code></td><td>affiche la version de Maven <strong>et du Java qui le fait tourner</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2 id="le-pom-xml-ligne-par-ligne"><span class="num">3</span> Le pom.xml ligne par ligne</h2>
+
+<h3 id="lire-du-xml">Lire du XML</h3>
+
+<ul>
+<li><code>&lt;nom&gt;valeur&lt;/nom&gt;</code> : une case du formulaire et son contenu.</li>
+<li>Des balises dans des balises : des sous-parties.</li>
+<li><strong>Toute balise ouverte doit être fermée.</strong></li>
+<li><strong>Majuscules et minuscules comptent</strong> : <code>&lt;groupID&gt;</code> n'est pas <code>&lt;groupId&gt;</code>.</li>
+<li><code>&lt;!-- ... --&gt;</code> : un commentaire, ignoré par Maven.</li>
+</ul>
+
+<h3 id="le-pom-de-forge">Le pom de Forge</h3>
+
+<figure class="code">
+  <figcaption>XML</figcaption>
+<pre><code class="language-xml">&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"&gt;
+
+    &lt;modelVersion&gt;4.0.0&lt;/modelVersion&gt;
+
+    &lt;groupId&gt;com.maxime&lt;/groupId&gt;
+    &lt;artifactId&gt;forge&lt;/artifactId&gt;
+    &lt;version&gt;0.1.0-SNAPSHOT&lt;/version&gt;
+
+    &lt;properties&gt;
+        &lt;maven.compiler.release&gt;25&lt;/maven.compiler.release&gt;
+        &lt;project.build.sourceEncoding&gt;UTF-8&lt;/project.build.sourceEncoding&gt;
+    &lt;/properties&gt;
+
+    &lt;dependencies&gt;
+        &lt;dependency&gt;
+            &lt;groupId&gt;org.junit.jupiter&lt;/groupId&gt;
+            &lt;artifactId&gt;junit-jupiter&lt;/artifactId&gt;
+            &lt;version&gt;6.1.3&lt;/version&gt;
+            &lt;scope&gt;test&lt;/scope&gt;
+        &lt;/dependency&gt;
+    &lt;/dependencies&gt;
+&lt;/project&gt;</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Bloc</th><th>🍳 Image</th><th>⚙️ Technique</th></tr></thead>
+<tbody>
+<tr><td><code>&lt;?xml …?&gt;</code></td><td>la mention « formulaire officiel » en haut du papier</td><td>annonce un fichier XML encodé en UTF-8</td></tr>
+<tr><td><code>&lt;project xmlns=…&gt;</code></td><td>le formulaire pré-imprimé de la chaîne de restaurants</td><td>la balise racine, plus le lien vers le <strong>schéma</strong> (<code>.xsd</code>) qui permet l'autocomplétion. C'est la seule partie qu'on copie-colle.</td></tr>
+<tr><td><code>&lt;modelVersion&gt;</code></td><td>« fiche au format n°4 »</td><td>la version du <strong>format</strong> du fichier : toujours <code>4.0.0</code> avec Maven 3. ⚠️ Ce n'est <strong>pas</strong> la version du projet.</td></tr>
+<tr><td><code>groupId</code>, <code>artifactId</code>, <code>version</code></td><td>la référence produit : fabricant, nom, version</td><td>l'identité du projet (le <strong>GAV</strong>, voir ci-dessous)</td></tr>
+<tr><td><code>&lt;properties&gt;</code></td><td>les réglages du four</td><td>la version de Java ciblée et l'encodage des fichiers</td></tr>
+<tr><td><code>&lt;dependencies&gt;</code></td><td>la liste de courses</td><td>les bibliothèques, chacune avec son GAV et son scope</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="le-gav-l-identite-d-un-projet">Le GAV : l'identité d'un projet</h3>
+
+<p>Chaque bibliothèque au monde est identifiée par trois valeurs :</p>
+
+<ul>
+<li><strong><code>groupId</code></strong> : qui fabrique le projet. Par convention, c'est un nom de domaine <strong>à l'envers</strong> (<code>com.maxime</code>, <code>org.junit.jupiter</code>). C'est unique au monde, et ça se lit du plus général au plus précis.</li>
+<li><strong><code>artifactId</code></strong> : le nom du projet, en minuscules, avec des tirets. Il donne son nom au <code>.jar</code> : <code>forge-0.1.0-SNAPSHOT.jar</code>.</li>
+<li><p><strong><code>version</code></strong> : au format <code>MAJEUR.MINEUR.CORRECTIF</code>.</p>
+<ul>
+<li><strong>CORRECTIF</strong> : on corrige un bug, sans rien changer d'autre.</li>
+<li><strong>MINEUR</strong> : on ajoute quelque chose, sans rien casser.</li>
+<li><strong>MAJEUR</strong> : on casse la compatibilité avec la version précédente.</li>
+<li><code>0.x</code> veut dire « en développement, rien n'est promis ».</li>
+<li><strong><code>-SNAPSHOT</code></strong> veut dire « version de travail, qui peut encore changer ». Une version sans <code>-SNAPSHOT</code> est figée pour toujours.</li>
+</ul></li>
+</ul>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Deux bibliothèques peuvent porter le même <code>artifactId</code>.</strong> Sur Maven Central, <code>org.eclipse.jdt:junit</code> est une copie de JUnit 3 datant de 2007, pas le vrai JUnit. Pour choisir le bon résultat :</p>
+</div>
+
+<ol>
+<li>le <code>groupId</code> doit être celui du <strong>projet officiel</strong>,</li>
+<li>la <strong>date de publication</strong> doit être récente,</li>
+<li>le <strong>numéro de version</strong> doit être propre. Une date collée dans la version, comme <code>-v20070606</code>, est suspecte.</li>
+</ol>
+
+<h3 id="les-properties">Les properties</h3>
+
+<ul>
+<li><strong><code>maven.compiler.release</code></strong> : la version de Java <strong>ciblée</strong>. Le compilateur refuse ce qui n'existe pas encore dans cette version, et produit des <code>.class</code> exécutables par toute JVM de cette version ou plus récente. Elle doit être <strong>inférieure ou égale</strong> à la version du JDK qui fait tourner Maven. Dans les vieux projets, tu verras <code>maven.compiler.source</code> et <code>maven.compiler.target</code> à la place : <code>release</code> remplace les deux, en plus strict.</li>
+<li><strong><code>project.build.sourceEncoding</code></strong> : sans elle, les accents peuvent être cassés sur une autre machine. Sous Windows, l'encodage par défaut n'a historiquement pas été l'UTF-8.</li>
+<li><strong>Tes propres variables</strong> : tu déclares <code>&lt;junit.version&gt;6.1.3&lt;/junit.version&gt;</code>, puis tu écris <code>${junit.version}</code> ailleurs dans le fichier.</li>
+</ul>
+
+<h3 id="les-scopes-ou-une-dependance-est-disponible">Les scopes : où une dépendance est disponible</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Scope</th><th>🍳 Image</th><th>⚙️ Disponible pour…</th><th>Exemple</th></tr></thead>
+<tbody>
+<tr><td><code>compile</code> <em>(par défaut)</em></td><td>va dans l'assiette</td><td>tout le code, et livré avec l'application</td><td>Jackson, Gson</td></tr>
+<tr><td><code>test</code></td><td>la cuillère du goûteur</td><td><strong>uniquement</strong> <code>src/test</code>, jamais livré</td><td>JUnit, Mockito</td></tr>
+<tr><td><code>runtime</code></td><td>servi seulement au moment du repas</td><td>l'exécution, mais pas la compilation</td><td>un driver JDBC</td></tr>
+<tr><td><code>provided</code></td><td>fourni par le restaurant</td><td>la compilation, mais c'est l'environnement d'exécution qui le fournit</td><td>l'API Servlet fournie par Tomcat</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="le-super-pom-et-le-lien-avec-spring-boot">Le super POM et le lien avec Spring Boot</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Le <strong>règlement de la chaîne de restaurants</strong> : chaque cuisine en hérite automatiquement (où ranger les choses, quels commis sont présents). Toi, tu n'écris que ce qui est propre à ton plat.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Ton <code>pom.xml</code> hérite d'un pom parent invisible, le <strong>super POM</strong>. Il définit la convention des dossiers et les plugins par défaut. <code>mvn help:effective-pom</code> te montre le résultat complet.</p>
+</div>
+
+<div class="callout tech">
+<p>💡 <code>spring-boot-starter-parent</code> est une <strong>franchise</strong> qui ajoute son propre règlement par-dessus : elle a déjà choisi les versions de centaines de bibliothèques. C'est pour ça qu'on n'écrit jamais de <code>&lt;version&gt;</code> pour les dépendances Spring.</p>
+</div>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-00-fondations/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

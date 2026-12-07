@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Les services · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 1 › Étape 2 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#qui-fait-quoi-service-repository-notifier">1. Qui fait quoi : service, repository, notifier</a></li>
+      <li><a href="#hashmap-et-optional">2. HashMap et Optional</a></li>
+      <li><a href="#exemple-une-bibliotheque-version-naive">3. Exemple : une bibliothèque (version naïve)</a></li>
+      <li><a href="#bonnes-pratiques-rencontrees-en-route">4. Bonnes pratiques rencontrées en route</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 1 · objets et dépendances · Étape 2</p>
+      <h1>Les services</h1>
+      <p class="lead">Faire travailler les objets ensemble : services, repositories et notifiers, <code>HashMap</code> et <code>Optional</code>.</p>
+    </section>
+
+<h2 id="qui-fait-quoi-service-repository-notifier"><span class="num">1</span> Qui fait quoi : service, repository, notifier</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Les objets du modèle sont des <strong>ingrédients</strong> qui connaissent leurs règles. Mais il faut quelqu'un pour <strong>coordonner</strong> le travail. Pour enregistrer une série, il faut aller chercher la séance aux archives, lui demander d'ajouter la série, la ranger, puis annoncer un éventuel record. Ce coordinateur, c'est le <strong>service</strong>.</p>
+</div>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Rôle</th><th>🍳 Image</th><th>⚙️ Ce qu'il fait</th></tr></thead>
+<tbody>
+<tr><td><strong>Repository</strong></td><td>le classeur d'archives</td><td>range et retrouve les objets par leur <code>id</code> (aujourd'hui une <code>HashMap</code>, demain une base de données)</td></tr>
+<tr><td><strong>Notifier</strong></td><td>le haut-parleur</td><td>annonce un événement (aujourd'hui la console, plus tard une notification sur le téléphone)</td></tr>
+<tr><td><strong>Service</strong></td><td>le coordinateur</td><td>enchaîne les étapes : récupérer, faire agir les objets, ranger, prévenir</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Où placer une règle ?</strong></p>
+
+<ul>
+<li>Une règle qui ne concerne <strong>qu'un objet et ses propres données</strong> va <strong>dans l'objet</strong>. Exemple : une séance terminée refuse une série.</li>
+<li>Une règle qui a besoin de <strong>plusieurs objets ou du monde extérieur</strong> va <strong>dans le service</strong>. Exemple : un record se détecte en comparant avec <strong>toutes</strong> les séances.</li>
+</ul>
+
+<h2 id="hashmap-et-optional"><span class="num">2</span> HashMap et Optional</h2>
+
+<p><strong>Une <code>HashMap</code></strong>, c'est un dictionnaire : à une <strong>clé</strong> correspond une <strong>valeur</strong>.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">Map&lt;UUID, Book&gt; books = new HashMap&lt;&gt;();
+books.put(book.getId(), book);   // range, ou remplace si la clé existe déjà
+books.get(id);                   // retrouve, ou renvoie null si la clé est absente
+books.values();                  // tous les objets rangés</code></pre>
+</figure>
+
+<p><strong><code>Optional</code> : ne jamais renvoyer <code>null</code>.</strong> Un <code>null</code> finit tôt ou tard en <code>NullPointerException</code>, souvent loin de la cause. <code>Optional</code> est une <strong>boîte qui peut être vide</strong> : elle oblige l'appelant à traiter le cas « absent ».</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public Optional&lt;Book&gt; findById(UUID id) {
+    return Optional.ofNullable(books.get(id));      // boîte vide si absent
+}
+
+Book book = repository.findById(id)
+        .orElseThrow(() -&gt; new IllegalArgumentException("Livre introuvable : " + id));</code></pre>
+</figure>
+
+<p><code>orElseThrow</code> ouvre la boîte. Si elle est vide, il exécute la lambda et lève l'exception qu'elle crée. C'est exactement ce que renvoie <code>findById</code> dans <strong>Spring Data</strong>.</p>
+
+<h2 id="exemple-une-bibliotheque-version-naive"><span class="num">3</span> Exemple : une bibliothèque (version naïve)</h2>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public class BookRepository {
+
+    private final Map&lt;UUID, Book&gt; books = new HashMap&lt;&gt;();
+
+    public void save(Book book) { books.put(book.getId(), book); }
+
+    public Optional&lt;Book&gt; findById(UUID id) { return Optional.ofNullable(books.get(id)); }
+
+    public List&lt;Book&gt; findAll() { return new ArrayList&lt;&gt;(books.values()); }   // une copie
+}</code></pre>
+</figure>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public class LoanService {
+
+    // ⚠️ Version NAÏVE : le service fabrique lui-même ce dont il a besoin
+    private final BookRepository bookRepository = new BookRepository();
+    private final EmailSender emailSender = new EmailSender();
+
+    public void borrow(UUID bookId, String memberEmail) {
+        Book book = bookRepository.findById(bookId)                                       // 1. récupérer
+                .orElseThrow(() -&gt; new IllegalArgumentException("Livre introuvable : " + bookId));
+        book.borrow();                                                                    // 2. faire agir l'objet
+        bookRepository.save(book);                                                        // 3. ranger
+        emailSender.send(memberEmail, "Vous avez emprunté " + book.getTitle());           // 4. prévenir
+    }
+}</code></pre>
+</figure>
+
+<p>Avec une base de données, l'étape 3 (« ranger ») sera <strong>obligatoire</strong>, même si en mémoire c'est le même objet.</p>
+
+<h2 id="bonnes-pratiques-rencontrees-en-route"><span class="num">4</span> Bonnes pratiques rencontrées en route</h2>
+
+<h3 id="equals-et"><code>equals</code> et <code>==</code></h3>
+
+<ul>
+<li><code>==</code> vérifie que c'est <strong>le même objet en mémoire</strong>.</li>
+<li><code>.equals(...)</code> compare <strong>le contenu</strong>.</li>
+</ul>
+
+<p>Pour des objets, comme un <code>UUID</code> ou une <code>String</code>, on utilise <strong>toujours <code>.equals</code></strong>.</p>
+
+<h3 id="comparer-les-entites-par-leur-id">Comparer les entités par leur <code>id</code></h3>
+
+<p>Avec une base de données, le même exercice peut être chargé sous la forme de <strong>deux objets Java différents</strong>. Seul l'<code>id</code> est fiable : <code>set.exercise().getId().equals(exerciseId)</code>.</p>
+
+<h3 id="un-commentaire-qui-explique-un-bloc-c-est-un-nom-de-methode-qui-s-ignore">Un commentaire qui explique un bloc, c'est un nom de méthode qui s'ignore</h3>
+
+<p>Si un bloc a besoin d'un commentaire du type <code>// Calcule le meilleur 1RM…</code>, extrais-le dans une méthode <code>private</code> qui porte ce nom (<code>findBestOneRepMax</code>). La méthode principale se lit alors comme une suite d'étapes. Même logique pour du code dupliqué : <code>findSessionOrThrow</code>.</p>
+
+<h3 id="le-motif-chercher-le-maximum">Le motif « chercher le maximum »</h3>
+
+<p>Une variable déclarée <strong>avant</strong> les boucles retient « le meilleur vu jusqu'ici ». Elle est mise à jour <strong>dans</strong> les boucles chaque fois qu'on trouve mieux. Pour parcourir des listes de listes (séances → séries), on imbrique deux boucles.</p>
+
+<h3 id="lire-une-stack-trace">Lire une stack trace</h3>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Exception in thread "main" java.lang.IllegalArgumentException: Exercice introuvable : e5fc…
+	at com.maxime.forge.WorkoutService.lambda$logSet$0(WorkoutService.java:23)
+	at java.base/java.util.Optional.orElseThrow(Optional.java:403)
+	at com.maxime.forge.WorkoutService.logSet(WorkoutService.java:23)
+	at com.maxime.forge.Main.main(Main.java:19)</code></pre>
+</figure>
+
+<ul>
+<li><strong>La 1re ligne dit quoi</strong> : le type d'exception et son message.</li>
+<li><strong>Les lignes <code>at …</code> disent où</strong>, du plus récent (en haut) au plus ancien (en bas). On les lit <strong>de bas en haut</strong> pour reconstituer l'histoire.</li>
+<li>On saute les lignes <code>java.base/…</code> (le code de Java lui-même) pour se concentrer sur <strong>ses propres classes</strong>.</li>
+</ul>
+
+<h3 id="le-catch">Le <code>catch</code></h3>
+
+<ul>
+<li><strong>Attrape l'exception que tu attends</strong> (<code>IllegalStateException</code>), pas <code>Exception</code>, qui masquerait un bug imprévu.</li>
+<li>Pour afficher un message à l'utilisateur, utilise <code>e.getMessage()</code>. <code>printStackTrace()</code> sert au débogage.</li>
+</ul>
+
+<h3 id="lancer-un-programme-depuis-le-terminal">Lancer un programme depuis le terminal</h3>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">mvn -q compile</code></pre>
+</figure>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">java -cp target/classes com.maxime.forge.Main</code></pre>
+</figure>
+
+<p><code>-cp</code> (<em>classpath</em>) indique à la JVM où trouver les <code>.class</code>.</p>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-01-objets-et-dependances/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

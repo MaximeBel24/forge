@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>L'environnement Java · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 0 › Étape 2 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#le-jdk-sur-ta-machine">1. Le JDK sur ta machine</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 0 · les fondations · Étape 2</p>
+      <h1>L'environnement Java</h1>
+      <p class="lead">LTS, <code>PATH</code>, <code>JAVA_HOME</code> : savoir quel Java tourne, et pourquoi.</p>
+    </section>
+
+<h2 id="le-jdk-sur-ta-machine"><span class="num">1</span> Le JDK sur ta machine</h2>
+
+<h3 id="lts-ou-non-lts">LTS ou non-LTS</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Java sort une nouvelle version tous les 6 mois. Tous les deux ans, l'une d'elles est une <strong>LTS</strong> (<em>Long Term Support</em>) : comme un téléphone qui reçoit des mises à jour de sécurité pendant des années. Les autres ne sont suivies que jusqu'à la sortie de la suivante.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Java 17, 21 et 25 sont des LTS. Java 24 est une version intermédiaire, qui ne reçoit plus de correctifs depuis la sortie de Java 25. <strong>Pour un projet qu'on garde longtemps, on choisit une LTS.</strong> Forge utilise Java 25.</p>
+</div>
+
+<h3 id="path-et-java-home-deux-facons-de-trouver-java">PATH et JAVA_HOME : deux façons de trouver Java</h3>
+
+<p class="callout-label analogy">🍳 L'image</p>
+
+<ul>
+<li><strong><code>PATH</code></strong>, c'est un <strong>annuaire</strong> que Windows parcourt de haut en bas quand tu tapes une commande. Le premier qui correspond gagne.</li>
+<li><strong><code>JAVA_HOME</code></strong>, c'est une <strong>adresse</strong> que les outils comme Maven consultent directement, sans passer par l'annuaire.</li>
+</ul>
+
+<p>Si les deux ne mènent pas au même endroit, <code>java</code> et <code>mvn</code> n'utilisent pas le même Java.</p>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p><strong>L'ordre de priorité</strong> : le dernier réglage appliqué gagne.</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Ordre</th><th>Niveau</th><th>Remarque</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Variables <strong>système</strong> Windows</td><td>Dans le <code>Path</code> système, <code>%JAVA_HOME%</code> est remplacé par le <code>JAVA_HOME</code> <strong>système</strong>, jamais par celui de l'utilisateur.</td></tr>
+<tr><td>2</td><td>Variables <strong>utilisateur</strong> Windows</td><td>Le <code>Path</code> utilisateur est lu <strong>après</strong> le <code>Path</code> système.</td></tr>
+<tr><td>3</td><td><code>~/.bashrc</code> (Git Bash uniquement)</td><td>Un outil comme SDKMAN peut y réécrire <code>JAVA_HOME</code> et <code>PATH</code> à chaque ouverture du terminal.</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Vérifier</strong> :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">java -version</code></pre>
+</figure>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">mvn -v</code></pre>
+</figure>
+
+<p>Les variables d'environnement ne sont lues <strong>qu'au lancement</strong> d'un programme. Après une modification, il faut fermer et rouvrir les terminaux et l'IDE.</p>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-00-fondations/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

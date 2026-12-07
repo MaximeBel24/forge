@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Le projet Spring Boot · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 3 › Étape 1 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#spring-et-spring-boot-deux-choses-differentes">1. Spring et Spring Boot : deux choses différentes</a></li>
+      <li><a href="#spring-initializr-le-generateur-de-projets">2. Spring Initializr : le générateur de projets</a></li>
+      <li><a href="#le-pom-xml-d-un-projet-spring-boot">3. Le <code>pom.xml</code> d'un projet Spring Boot</a></li>
+      <li><a href="#le-maven-wrapper-mvnw">4. Le Maven Wrapper : <code>mvnw</code></a></li>
+      <li><a href="#la-classe-principale">5. La classe principale</a></li>
+      <li><a href="#le-test-de-demarrage">6. Le test de démarrage</a></li>
+      <li><a href="#organiser-le-code-par-fonctionnalite">7. Organiser le code par fonctionnalité</a></li>
+      <li><a href="#ce-que-spring-va-remplacer-dans-forge">8. Ce que Spring va remplacer dans Forge</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 3 · Spring Boot · Étape 1</p>
+      <h1>Le projet Spring Boot</h1>
+      <p class="lead">Transformer Forge en application Spring Boot : ce que sont Spring et Spring Boot, ce que génère Spring Initializr, ce que contient le <code>pom.xml</code> d'un projet Spring Boot, ce qui se passe au démarrage, et comment organiser le code par fonctionnalité.</p>
+    </section>
+
+<p>Les exemples portent sur une application de <strong>bibliothèque</strong> : des livres, des adhérents, des emprunts. Tout ce qui est montré ici a été généré et exécuté avec Spring Boot 4.1.2 et Java 25.</p>
+
+<h2 id="spring-et-spring-boot-deux-choses-differentes"><span class="num">1</span> Spring et Spring Boot : deux choses différentes</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p><strong>Spring</strong>, c'est une <strong>cuisine professionnelle très bien équipée</strong> : des fours, des chambres froides, des robots, tous compatibles entre eux. Mais il faut encore choisir chaque appareil, le brancher et le régler.</p>
+</div>
+
+<p><strong>Spring Boot</strong>, c'est <strong>la même cuisine, livrée clé en main</strong> : les appareils sont déjà choisis, compatibles, branchés et préréglés pour un usage courant. Tu peux ouvrir le restaurant le jour même, et ne changer que les réglages qui te concernent.</p>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>Spring Framework</th><th>Spring Boot</th></tr></thead>
+<tbody>
+<tr><td>Ce que c'est</td><td>un ensemble de modules : le conteneur IoC, l'accès aux données, le web, les transactions…</td><td>une surcouche qui <strong>assemble et configure</strong> Spring pour toi</td></tr>
+<tr><td>Ce que tu dois faire</td><td>choisir les modules et leurs versions, les configurer un par un</td><td>ajouter un <strong>starter</strong>, et Spring Boot configure le reste</td></tr>
+<tr><td>Ce qu'il apporte</td><td>le conteneur IoC : il crée les objets et les assemble</td><td>les <strong>starters</strong>, l'<strong>autoconfiguration</strong>, les versions déjà accordées, un serveur web intégré</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Le cœur des deux, c'est le conteneur IoC.</strong> Tu le connais déjà : c'est un <strong>point d'assemblage automatique</strong>, comme ton <code>Main</code> du module 1. Tu lui décris tes classes, il les crée dans le bon ordre et donne à chaque constructeur ce qu'il demande. On le verra en détail à l'étape 2.</p>
+
+<h2 id="spring-initializr-le-generateur-de-projets"><span class="num">2</span> Spring Initializr : le générateur de projets</h2>
+
+<p><strong>start.spring.io</strong> génère le squelette d'un projet Spring Boot. Tu choisis quelques options, il te rend une archive <code>.zip</code> prête à ouvrir.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Option</th><th>Ce qu'elle décide</th><th>Pour la bibliothèque</th></tr></thead>
+<tbody>
+<tr><td>Project</td><td>l'outil de build</td><td><strong>Maven</strong></td></tr>
+<tr><td>Language</td><td>le langage</td><td><strong>Java</strong></td></tr>
+<tr><td>Spring Boot</td><td>la version de Spring Boot. On prend la dernière version <strong>stable</strong>, sans <code>SNAPSHOT</code>, <code>M</code> ou <code>RC</code></td><td><strong>4.1.2</strong></td></tr>
+<tr><td>Group / Artifact</td><td>le GAV du projet (module 0)</td><td><code>com.exemple</code> / <code>library</code></td></tr>
+<tr><td>Package name</td><td>le package de base</td><td><code>com.exemple.library</code></td></tr>
+<tr><td>Packaging</td><td>le format du livrable</td><td><strong>Jar</strong></td></tr>
+<tr><td>Java</td><td>la version de Java ciblée</td><td><strong>25</strong></td></tr>
+<tr><td>Configuration</td><td>le format du fichier de configuration</td><td><strong>Properties</strong> (on passera au YAML à l'étape 3)</td></tr>
+<tr><td>Dependencies</td><td>les starters à ajouter</td><td>aucun pour commencer</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Ce qu'il génère :</strong></p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>library/
+├── .gitattributes                 ← les fins de ligne de mvnw (section 4)
+├── .gitignore
+├── .mvn/wrapper/maven-wrapper.properties
+├── mvnw, mvnw.cmd                 ← le Maven Wrapper (section 4)
+├── pom.xml                        ← section 3
+├── HELP.md                        ← des liens vers la documentation, sans intérêt à garder
+└── src/
+    ├── main/java/com/exemple/library/LibraryApplication.java       ← section 5
+    ├── main/resources/application.properties                        ← la configuration
+    └── test/java/com/exemple/library/LibraryApplicationTests.java  ← section 6</code></pre>
+</figure>
+
+<p>Le bouton <strong>Explore</strong> affiche les fichiers avant de télécharger. C'est pratique pour copier un seul fichier, comme le <code>pom.xml</code>.</p>
+
+<h2 id="le-pom-xml-d-un-projet-spring-boot"><span class="num">3</span> Le <code>pom.xml</code> d'un projet Spring Boot</h2>
+
+<figure class="code">
+  <figcaption>XML</figcaption>
+<pre><code class="language-xml">&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"&gt;
+    &lt;modelVersion&gt;4.0.0&lt;/modelVersion&gt;
+
+    &lt;parent&gt;                                               &lt;!-- 1. le pom parent de Spring Boot --&gt;
+        &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+        &lt;artifactId&gt;spring-boot-starter-parent&lt;/artifactId&gt;
+        &lt;version&gt;4.1.2&lt;/version&gt;
+        &lt;relativePath/&gt;                                    &lt;!-- le chercher sur Maven Central, pas dans le dossier parent --&gt;
+    &lt;/parent&gt;
+
+    &lt;groupId&gt;com.exemple&lt;/groupId&gt;
+    &lt;artifactId&gt;library&lt;/artifactId&gt;
+    &lt;version&gt;0.1.0-SNAPSHOT&lt;/version&gt;
+    &lt;name&gt;library&lt;/name&gt;
+
+    &lt;properties&gt;
+        &lt;java.version&gt;25&lt;/java.version&gt;                    &lt;!-- 2. la version de Java --&gt;
+    &lt;/properties&gt;
+
+    &lt;dependencies&gt;
+        &lt;dependency&gt;                                       &lt;!-- 3. un starter, SANS version --&gt;
+            &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+            &lt;artifactId&gt;spring-boot-starter&lt;/artifactId&gt;
+        &lt;/dependency&gt;
+        &lt;dependency&gt;
+            &lt;groupId&gt;org.postgresql&lt;/groupId&gt;
+            &lt;artifactId&gt;postgresql&lt;/artifactId&gt;
+            &lt;scope&gt;runtime&lt;/scope&gt;                         &lt;!-- pas de version non plus --&gt;
+        &lt;/dependency&gt;
+        &lt;dependency&gt;
+            &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+            &lt;artifactId&gt;spring-boot-starter-test&lt;/artifactId&gt;
+            &lt;scope&gt;test&lt;/scope&gt;
+        &lt;/dependency&gt;
+    &lt;/dependencies&gt;
+
+    &lt;build&gt;
+        &lt;plugins&gt;
+            &lt;plugin&gt;                                       &lt;!-- 4. le plugin Spring Boot --&gt;
+                &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+                &lt;artifactId&gt;spring-boot-maven-plugin&lt;/artifactId&gt;
+            &lt;/plugin&gt;
+        &lt;/plugins&gt;
+    &lt;/build&gt;
+&lt;/project&gt;</code></pre>
+</figure>
+
+<h3 id="le-parent-la-franchise">1. Le parent : la franchise</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Au module 0, on a comparé le <strong>super POM</strong> au règlement de la chaîne de restaurants, dont chaque cuisine hérite. <code>spring-boot-starter-parent</code> est une <strong>franchise</strong> : elle ajoute son propre règlement par-dessus. Elle a déjà choisi, testé et accordé les versions de <strong>centaines de bibliothèques</strong>.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Ce mécanisme s'appelle la <strong>gestion des dépendances</strong> (<em>dependency management</em>), et la liste des versions choisies s'appelle une <strong>BOM</strong> (<em>Bill of Materials</em>, la nomenclature). Conséquence directe : <strong>on n'écrit plus de <code>&lt;version&gt;</code></strong> pour les bibliothèques que Spring Boot connaît. Le driver PostgreSQL, par exemple, est fourni en <code>42.7.14</code> sans que tu l'écrives.</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Question</th><th>Réponse</th></tr></thead>
+<tbody>
+<tr><td>Quelle version ai-je reçue ?</td><td><code>mvn dependency:tree</code> l'affiche, ligne par ligne</td></tr>
+<tr><td>D'où vient-elle ?</td><td><code>mvn help:effective-pom</code> montre le pom complet, avec toutes les versions héritées</td></tr>
+<tr><td>Et si j'ai besoin d'une autre version ?</td><td>on redéfinit la propriété correspondante : <code>&lt;postgresql.version&gt;42.7.10&lt;/postgresql.version&gt;</code> dans <code>&lt;properties&gt;</code>. À faire seulement pour une vraie raison, comme un correctif de sécurité</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Écrire une <code>&lt;version&gt;</code> sur une dépendance gérée</strong> fonctionne, mais ça court-circuite la nomenclature : ta version n'a peut-être pas été testée avec le reste. IntelliJ le signale d'ailleurs, en grisant la version.</p>
+</div>
+
+<h3 id="java-version">2. <code>java.version</code></h3>
+
+<p>Spring Boot la traduit en <code>maven.compiler.release</code>, la propriété du module 0. Elle doit rester inférieure ou égale au JDK qui fait tourner Maven.</p>
+
+<h3 id="les-starters">3. Les starters</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Un starter, c'est un <strong>kit complet</strong> : au lieu d'acheter chaque ustensile séparément, tu prends « le kit pâtisserie », dont tous les éléments vont ensemble.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Un starter est une dépendance <strong>qui ne contient presque pas de code</strong>. Elle sert à <strong>tirer un ensemble cohérent</strong> de dépendances transitives :</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Starter</th><th>Ce qu'il apporte</th></tr></thead>
+<tbody>
+<tr><td><code>spring-boot-starter</code></td><td>le cœur : le conteneur IoC, l'autoconfiguration, les logs, la lecture de la configuration</td></tr>
+<tr><td><code>spring-boot-starter-test</code></td><td>JUnit Jupiter, AssertJ, Mockito, et les outils de test de Spring</td></tr>
+<tr><td><code>spring-boot-starter-web</code> (module 5)</td><td>Spring MVC, un serveur Tomcat intégré, Jackson pour le JSON</td></tr>
+<tr><td><code>spring-boot-starter-data-jpa</code> (module 4)</td><td>JPA, Hibernate, Spring Data, le pool de connexions HikariCP</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Comme <code>spring-boot-starter-test</code> fournit déjà JUnit, on <strong>ne déclare plus</strong> <code>junit-jupiter</code> soi-même. La version de JUnit vient de la nomenclature.</p>
+
+<h3 id="le-plugin-spring-boot">4. Le plugin Spring Boot</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Commande</th><th>Effet</th></tr></thead>
+<tbody>
+<tr><td><code>mvn spring-boot:run</code></td><td>compile et lance l'application</td></tr>
+<tr><td><code>mvn package</code></td><td>produit un <strong>jar exécutable</strong> dans <code>target/</code>, qui contient ton code <strong>et toutes ses dépendances</strong></td></tr>
+<tr><td><code>java -jar target/library-0.1.0-SNAPSHOT.jar</code></td><td>lance ce jar, sans Maven, sur n'importe quelle machine qui a Java</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Ce jar complet s'appelle souvent un <em>fat jar</em>. Le jar produit par Maven au module 0 ne contenait que ton code. Celui-ci contient tout : c'est lui qu'on mettra dans une image Docker au module 7.</p>
+
+<h3 id="ce-qu-on-retire-du-pom-xml-genere">Ce qu'on retire du <code>pom.xml</code> généré</h3>
+
+<p>Initializr ajoute des balises vides : <code>&lt;url/&gt;</code>, <code>&lt;licenses&gt;</code>, <code>&lt;developers&gt;</code>, <code>&lt;scm&gt;</code>. Elles servent à publier une bibliothèque sur Maven Central. Pour une application, on peut les supprimer.</p>
+
+<h2 id="le-maven-wrapper-mvnw"><span class="num">4</span> Le Maven Wrapper : <code>mvnw</code></h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Au lieu de demander à chaque cuisinier d'apporter son propre robot, la cuisine <strong>fournit le robot</strong>, toujours le même modèle.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p><code>mvnw</code> (et <code>mvnw.cmd</code> sous Windows) est un petit script qui <strong>télécharge la bonne version de Maven</strong> la première fois, puis l'utilise. La version est fixée dans <code>.mvn/wrapper/maven-wrapper.properties</code>, et commitée avec le projet.</p>
+</div>
+
+<ul>
+<li><strong>N'importe qui peut construire le projet sans installer Maven</strong>, et avec exactement la même version.</li>
+<li><strong>La CI</strong> (module 7) l'utilisera aussi : la machine de build n'a rien à installer.</li>
+</ul>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw test</code></pre>
+</figure>
+
+<p>Dans Git Bash, <code>./mvnw</code> remplace <code>mvn</code>. Sous PowerShell ou <code>cmd</code>, c'est <code>mvnw.cmd</code>.</p>
+
+<p><strong>Le fichier <code>.gitattributes</code></strong> fixe les fins de ligne des deux scripts : <code>mvnw</code> est un script Unix, qui ne fonctionne qu'avec des fins de ligne <code>LF</code>, et <code>mvnw.cmd</code> un script Windows, en <code>CRLF</code>. Sans ce fichier, Git pourrait convertir <code>mvnw</code> en <code>CRLF</code> sous Windows, et le script ne fonctionnerait plus sous Linux, c'est-à-dire en CI.</p>
+
+<p><strong>Le droit d'exécution.</strong> Sous Linux, un script ne se lance que s'il est marqué <strong>exécutable</strong>. Git enregistre cette information pour chaque fichier, mais Windows n'a pas cette notion : un <code>mvnw</code> ajouté depuis Windows est enregistré comme un simple fichier texte (mode <code>100644</code>), et la CI refuserait de le lancer avec <code>Permission denied</code>. On le marque exécutable dans Git, une fois pour toutes :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git update-index --chmod=+x mvnw</code></pre>
+</figure>
+
+<p><code>git ls-files -s mvnw</code> affiche alors le mode <strong><code>100755</code></strong>, celui d'un fichier exécutable.</p>
+
+<h2 id="la-classe-principale"><span class="num">5</span> La classe principale</h2>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">package com.exemple.library;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class LibraryApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(LibraryApplication.class, args);
+    }
+}</code></pre>
+</figure>
+
+<h3 id="springbootapplication-trois-annotations-en-une"><code>@SpringBootApplication</code> : trois annotations en une</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Annotation</th><th>Ce qu'elle fait</th><th>Étape</th></tr></thead>
+<tbody>
+<tr><td><code>@SpringBootConfiguration</code></td><td>la classe peut déclarer des objets à confier au conteneur</td><td>2</td></tr>
+<tr><td><code>@EnableAutoConfiguration</code></td><td>Spring Boot configure automatiquement ce qu'il trouve dans les dépendances : une base de données si un driver est présent, un serveur web si le starter web est là…</td><td>3</td></tr>
+<tr><td><code>@ComponentScan</code></td><td>Spring parcourt <strong>ce package et tous ses sous-packages</strong> pour trouver les classes à gérer</td><td>2</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>La classe principale doit être dans le package de base</strong>, au-dessus de tous les autres. Sinon, <code>@ComponentScan</code> ne voit pas les classes rangées à côté d'elle ou au-dessus.</p>
+</div>
+
+<h3 id="ce-que-fait-springapplication-run">Ce que fait <code>SpringApplication.run</code></h3>
+
+<ol>
+<li><strong>Créer le conteneur</strong>, qu'on appelle aussi le <strong>contexte d'application</strong> (<code>ApplicationContext</code>),</li>
+<li><strong>lire la configuration</strong> : <code>application.properties</code>, les variables d'environnement…,</li>
+<li><strong>appliquer l'autoconfiguration</strong>,</li>
+<li><strong>trouver tes classes</strong> et les créer (à partir de l'étape 2),</li>
+<li><strong>démarrer</strong> l'application.</li>
+</ol>
+
+<h3 id="lire-le-demarrage">Lire le démarrage</h3>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code> :: Spring Boot ::                (v4.1.2)
+INFO 39588 --- [library] [main] c.exemple.library.LibraryApplication : Starting LibraryApplication using Java 25.0.4.1 with PID 39588
+INFO 39588 --- [library] [main] c.exemple.library.LibraryApplication : No active profile set, falling back to 1 default profile: "default"
+INFO 39588 --- [library] [main] c.exemple.library.LibraryApplication : Started LibraryApplication in 0.607 seconds</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Morceau</th><th>Sens</th></tr></thead>
+<tbody>
+<tr><td><code>INFO</code></td><td>le niveau du message. Les autres : <code>TRACE</code>, <code>DEBUG</code>, <code>WARN</code>, <code>ERROR</code></td></tr>
+<tr><td><code>39588</code></td><td>le numéro du processus</td></tr>
+<tr><td><code>[library]</code></td><td>le nom de l'application, défini par <code>spring.application.name</code></td></tr>
+<tr><td><code>[main]</code></td><td>le <em>thread</em> qui écrit le message</td></tr>
+<tr><td><code>No active profile set</code></td><td>aucun <strong>profil</strong> actif. Les profils (<code>dev</code>, <code>test</code>, <code>prod</code>…) arrivent à l'étape 3</td></tr>
+<tr><td><code>Started … in 0.607 seconds</code></td><td>le conteneur est prêt</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Et pourquoi l'application s'arrête-t-elle aussitôt ?</strong> Parce qu'elle n'a <strong>rien à faire</strong> : une fois le conteneur prêt, le <code>main</code> se termine, et le programme avec lui. Au module 5, le starter web lancera un serveur qui <strong>attend</strong> les requêtes : l'application restera alors démarrée jusqu'à ce que tu l'arrêtes.</p>
+
+<h2 id="le-test-de-demarrage"><span class="num">6</span> Le test de démarrage</h2>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@SpringBootTest
+class LibraryApplicationTests {
+
+    @Test
+    void contextLoads() {
+    }
+}</code></pre>
+</figure>
+
+<p><strong>Un test vide, et pourtant il vérifie quelque chose.</strong> <code>@SpringBootTest</code> démarre <strong>tout le conteneur</strong> avant le test. Si le démarrage échoue (une configuration incorrecte, une dépendance introuvable…), le test échoue. Il prouve donc que <strong>l'application sait démarrer</strong>.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>Test unitaire</th><th>Test <code>@SpringBootTest</code></th></tr></thead>
+<tbody>
+<tr><td>Ce qu'il démarre</td><td>rien : tu crées tes objets avec <code>new</code></td><td>tout le conteneur Spring</td></tr>
+<tr><td>Vitesse</td><td>quelques millisecondes</td><td>une à plusieurs secondes</td></tr>
+<tr><td>Quand l'utiliser</td><td>les règles du modèle, les services</td><td>vérifier que les pièces s'assemblent</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Tes tests actuels (<code>WorkoutSessionTest</code>, <code>WorkoutServiceTest</code>…) <strong>restent des tests unitaires</strong> : ils n'ont pas besoin de Spring, et c'est une qualité. Ne mets pas <code>@SpringBootTest</code> partout : la suite de tests deviendrait lente pour rien.</p>
+
+<h2 id="organiser-le-code-par-fonctionnalite"><span class="num">7</span> Organiser le code par fonctionnalité</h2>
+
+<h3 id="par-couche-ou-par-fonctionnalite">Par couche ou par fonctionnalité ?</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>On peut ranger une cuisine <strong>par type d'ustensile</strong> (tous les couteaux ensemble, toutes les casseroles ensemble), ou <strong>par poste de travail</strong> (le poste pâtisserie a ses couteaux et ses casseroles, le poste grill aussi). Quand tu prépares un dessert, le second rangement t'évite de traverser toute la cuisine.</p>
+</div>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Par couche</th><th>Par fonctionnalité</th></tr></thead>
+<tbody>
+<tr><td><code>controller/</code>, <code>service/</code>, <code>repository/</code>, <code>model/</code></td><td><code>book/</code>, <code>member/</code>, <code>loan/</code></td></tr>
+<tr><td>Une modification touche <strong>plusieurs dossiers</strong></td><td>une modification reste <strong>dans un seul dossier</strong></td></tr>
+<tr><td>On ne voit pas ce que fait l'application en regardant les dossiers</td><td>les dossiers <strong>racontent</strong> ce que fait l'application</td></tr>
+<tr><td><code>public</code> partout, puisque tout se parle entre dossiers</td><td>ce qui est interne à une fonctionnalité peut rester <strong>package-private</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>La bibliothèque, rangée par fonctionnalité :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>com.exemple.library
+├── LibraryApplication.java        ← dans le package de base, au-dessus de tout
+├── book/
+│   ├── Book.java
+│   ├── Genre.java
+│   ├── BookRepository.java
+│   └── JdbcBookRepository.java
+├── member/
+│   └── …
+└── loan/
+    ├── Loan.java
+    ├── LoanService.java           ← utilise book et member
+    └── …</code></pre>
+</figure>
+
+<p>Les tests suivent <strong>les mêmes packages</strong> : <code>LoanServiceTest</code> va dans <code>src/test/java/com/exemple/library/loan/</code>.</p>
+
+<p><strong>Les dépendances vont dans un seul sens.</strong> Ici, <code>loan</code> utilise <code>book</code> et <code>member</code>, mais ni <code>book</code> ni <code>member</code> n'utilisent <code>loan</code>. Si deux packages dépendaient l'un de l'autre, on ne pourrait plus en comprendre un sans l'autre : c'est le signe qu'une classe est mal rangée.</p>
+
+<h3 id="la-visibilite-entre-packages">La visibilité entre packages</h3>
+
+<p>Tant que tout était dans le même package, la visibilité par défaut (<strong>package-private</strong>, sans mot-clé) suffisait. Dès qu'une classe change de package, ce qui n'est pas <code>public</code> devient <strong>invisible</strong> depuis les autres :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Mot-clé</th><th>Visible depuis…</th></tr></thead>
+<tbody>
+<tr><td><code>public</code></td><td>partout</td></tr>
+<tr><td><em>(aucun)</em> : package-private</td><td>uniquement le <strong>même package</strong></td></tr>
+<tr><td><code>private</code></td><td>uniquement la même classe</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Le compilateur le signale ainsi :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>error: reported is not public in Fake; cannot be accessed from outside package</code></pre>
+</figure>
+
+<p><strong>C'est une protection, pas une gêne.</strong> Une classe qui n'a pas besoin d'être vue ailleurs peut rester package-private : personne d'autre ne s'en servira par erreur. Quand une autre fonctionnalité en a vraiment besoin, on expose le <strong>strict nécessaire</strong>, par une méthode <code>public</code>, plutôt que d'ouvrir un attribut.</p>
+
+<h3 id="deplacer-des-classes-avec-intellij">Déplacer des classes avec IntelliJ</h3>
+
+<p><strong>Sélectionne la classe → Refactor → Move</strong> (<code>F6</code>). IntelliJ déplace le fichier, met à jour la ligne <code>package</code>, et corrige les <code>import</code> de toutes les classes qui l'utilisent. Tu peux sélectionner plusieurs classes à la fois dans l'arborescence.</p>
+
+<p>À la main, il faudrait déplacer le fichier, modifier sa ligne <code>package</code>, puis ajouter un <code>import</code> dans chaque fichier qui l'utilise : c'est exactement ce que fait le refactoring, sans risque d'oubli.</p>
+
+<h3 id="apres-un-deplacement-mvn-clean">⚠️ Après un déplacement : <code>mvn clean</code></h3>
+
+<p>Maven compile <strong>de façon incrémentale</strong> : il ne recompile que ce qui a changé, et <strong>il ne supprime jamais</strong> les <code>.class</code> dont la source a disparu. Après un déplacement, l'ancienne version compilée de chaque classe reste donc dans <code>target/</code>, à l'ancien emplacement.</p>
+
+<p>Résultat : Surefire trouve <strong>les deux versions de chaque test</strong>, l'ancienne et la nouvelle. L'ancienne cherche des classes qui n'existent plus à cet endroit, et elle échoue :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>[ERROR] com.maxime.forge.FileRecordNotifierTest.appendsOneLinePerRecord &lt;&lt;&lt; ERROR!
+Caused by: java.lang.ClassNotFoundException: com.maxime.forge.FileRecordNotifier
+[ERROR] Tests run: 29, Failures: 0, Errors: 2, Skipped: 0</code></pre>
+</figure>
+
+<p>Deux indices trahissent ce piège : <strong>plus de tests que prévu</strong> (29 au lieu de 27), et des noms de classes <strong>à l'ancien emplacement</strong>. La solution est de repartir de zéro :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw clean test</code></pre>
+</figure>
+
+<p><code>clean</code> supprime <code>target/</code>, et tout est recompilé à partir des sources actuelles. Prends le réflexe après chaque déplacement ou renommage de classe.</p>
+
+<h2 id="ce-que-spring-va-remplacer-dans-forge"><span class="num">8</span> Ce que Spring va remplacer dans Forge</h2>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Construit à la main</th><th>Remplacé par</th><th>Quand</th></tr></thead>
+<tbody>
+<tr><td><code>Main</code>, le point d'assemblage</td><td>le conteneur IoC</td><td>étape 2</td></tr>
+<tr><td><code>ConnectionFactory</code>, une connexion par requête</td><td>une <code>DataSource</code> configurée, avec le pool HikariCP</td><td>étape 3</td></tr>
+<tr><td>les identifiants lus avec <code>System.getenv</code></td><td>la configuration de Spring Boot</td><td>étape 3</td></tr>
+<tr><td><code>JdbcExerciseRepository</code>, le JDBC brut</td><td>Spring Data JPA</td><td>module 4</td></tr>
+<tr><td>ta <code>DataAccessException</code></td><td>la <code>DataAccessException</code> de Spring</td><td>module 4</td></tr>
+</tbody>
+</table>
+</div>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-03-spring-boot/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

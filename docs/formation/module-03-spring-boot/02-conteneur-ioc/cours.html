@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Le conteneur IoC · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 3 › Étape 2 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#du-point-d-assemblage-au-conteneur">1. Du point d'assemblage au conteneur</a></li>
+      <li><a href="#declarer-un-bean-avec-une-annotation">2. Déclarer un bean avec une annotation</a></li>
+      <li><a href="#l-injection-par-constructeur">3. L'injection par constructeur</a></li>
+      <li><a href="#declarer-un-bean-avec-bean">4. Déclarer un bean avec <code>@Bean</code></a></li>
+      <li><a href="#quand-spring-ne-trouve-pas-de-bean">5. Quand Spring ne trouve pas de bean</a></li>
+      <li><a href="#plusieurs-implementations-d-une-meme-interface">6. Plusieurs implémentations d'une même interface</a></li>
+      <li><a href="#executer-du-code-au-demarrage-commandlinerunner">7. Exécuter du code au démarrage : <code>CommandLineRunner</code></a></li>
+      <li><a href="#tester-avec-spring">8. Tester avec Spring</a></li>
+      <li><a href="#les-identifiants-de-la-base-env-et-value">9. Les identifiants de la base : <code>.env</code> et <code>@Value</code></a></li>
+      <li><a href="#ce-qui-se-passe-au-demarrage-en-resume">10. Ce qui se passe au démarrage, en résumé</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 3 · Spring Boot · Étape 2</p>
+      <h1>Le conteneur IoC</h1>
+      <p class="lead">Confier tes classes à Spring : le conteneur les crée, les assemble et les partage, exactement comme ton <code>Main</code> du module 1, mais automatiquement. Comment déclarer un bean, comment Spring l'injecte, ce qui se passe quand il n'en trouve aucun ou en trouve plusieurs, et comment exécuter du code au démarrage.</p>
+    </section>
+
+<p>Les exemples portent sur la <strong>bibliothèque</strong> : un <code>LoanService</code> qui utilise un <code>BookRepository</code> et un <code>EmailSender</code>. Tous les messages d'erreur cités ont été obtenus avec Spring Boot 4.1.2.</p>
+
+<h2 id="du-point-d-assemblage-au-conteneur"><span class="num">1</span> Du point d'assemblage au conteneur</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Au module 1, ton <code>Main</code> était le <strong>gérant</strong> de la cuisine : chaque matin, il achetait <strong>un</strong> frigo, <strong>un</strong> haut-parleur, puis les confiait aux cuisiniers. Le conteneur Spring, c'est <strong>un gérant automatique</strong> : tu lui remets la liste de ton personnel et de ton matériel, et il installe tout lui-même, dans le bon ordre.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Ce que faisait ton <code>Main</code>, ce que fait le conteneur :</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Ton <code>Main</code> (module 1)</th><th>Le conteneur Spring</th></tr></thead>
+<tbody>
+<tr><td><code>new InMemoryBookRepository()</code></td><td>il crée l'objet, parce que la classe porte une annotation (<code>@Repository</code>)</td></tr>
+<tr><td><code>new LoanService(bookRepository, emailSender)</code></td><td>il lit le <strong>constructeur</strong>, et lui passe les objets qu'il demande</td></tr>
+<tr><td><strong>une seule</strong> instance de chaque repository, partagée</td><td><strong>une seule</strong> instance de chaque bean, partagée par défaut</td></tr>
+<tr><td>l'ordre des <code>new</code>, écrit à la main</td><td>l'ordre est calculé : d'abord les dépendances, ensuite ceux qui les utilisent</td></tr>
+<tr><td>une dépendance oubliée → <code>NullPointerException</code> plus tard</td><td>une dépendance introuvable → <strong>l'application refuse de démarrer</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Un bean</strong>, c'est tout simplement <strong>un objet géré par le conteneur</strong> : créé par lui, rangé dans le contexte, et injecté là où on en a besoin.</p>
+
+<p><strong>Une seule instance par défaut.</strong> Le conteneur crée <strong>un seul</strong> objet par bean, et le donne à tous ceux qui le demandent : on dit que la portée (<em>scope</em>) par défaut est <strong>singleton</strong>. Le bug de l'expérience 2 du module 1 (deux repositories différents, et un exercice introuvable) ne peut donc plus se produire par accident.</p>
+
+<h2 id="declarer-un-bean-avec-une-annotation"><span class="num">2</span> Déclarer un bean avec une annotation</h2>
+
+<p>On pose une annotation sur la classe. Au démarrage, le <strong>scan des composants</strong> (<code>@ComponentScan</code>, inclus dans <code>@SpringBootApplication</code>) la trouve, et le conteneur la crée.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Annotation</th><th>Pour quoi</th><th>Exemple</th></tr></thead>
+<tbody>
+<tr><td><code>@Component</code></td><td>un composant quelconque</td><td><code>ConsoleEmailSender</code></td></tr>
+<tr><td><code>@Service</code></td><td>un service : la logique métier</td><td><code>LoanService</code></td></tr>
+<tr><td><code>@Repository</code></td><td>un accès aux données</td><td><code>JdbcBookRepository</code></td></tr>
+<tr><td><code>@Controller</code>, <code>@RestController</code></td><td>un point d'entrée web (module 5)</td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><code>@Service</code> et <code>@Repository</code> sont des <strong>variantes de <code>@Component</code></strong> : techniquement, elles font la même chose. Elles servent surtout à <strong>dire le rôle</strong> de la classe. <code>@Repository</code> ajoute une seule chose : Spring traduit les exceptions techniques de la base en exceptions Spring (on s'en servira au module 4).</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Service
+public class LoanService {
+
+    private final BookRepository bookRepository;
+    private final EmailSender emailSender;
+
+    public LoanService(BookRepository bookRepository, EmailSender emailSender) {
+        this.bookRepository = Objects.requireNonNull(bookRepository, "bookRepository est obligatoire");
+        this.emailSender = Objects.requireNonNull(emailSender, "emailSender est obligatoire");
+    }
+    // …
+}</code></pre>
+</figure>
+
+<p><strong>Le nom d'un bean</strong> est, par défaut, le nom de sa classe <strong>avec une minuscule</strong> au début : <code>loanService</code>, <code>consoleEmailSender</code>. Il servira au choix entre plusieurs implémentations (section 6).</p>
+
+<p><strong>Le scan part du package de la classe principale</strong>, et descend dans tous ses sous-packages. Une classe rangée <strong>ailleurs</strong> (au-dessus, ou dans un autre package racine) n'est pas trouvée, et <strong>aucune erreur ne le signale</strong>. C'est pour ça que <code>ForgeApplication</code> est dans le package de base.</p>
+
+<h2 id="l-injection-par-constructeur"><span class="num">3</span> L'injection par constructeur</h2>
+
+<p>Le conteneur regarde le <strong>constructeur</strong> de la classe, et lui fournit un bean pour chaque paramètre, d'après son <strong>type</strong>. Ici, il cherche un bean de type <code>BookRepository</code> et un bean de type <code>EmailSender</code>.</p>
+
+<ul>
+<li><strong>Avec un seul constructeur, aucune annotation n'est nécessaire.</strong> Dans les vieux projets, tu verras <code>@Autowired</code> au-dessus du constructeur : c'est devenu facultatif.</li>
+<li><strong>Les paramètres sont des interfaces.</strong> Spring cherche <strong>un bean qui implémente</strong> l'interface. Le service ne sait toujours pas quelle implémentation il reçoit : c'est le principe du module 1, appliqué automatiquement.</li>
+<li><strong>Tes tests unitaires ne changent pas.</strong> Une classe annotée <code>@Service</code> reste une classe Java ordinaire. Dans un test, tu la crées toujours avec <code>new</code>, en lui passant tes fakes. C'est le grand avantage de l'injection par constructeur.</li>
+</ul>
+
+<h3 id="les-autres-facons-d-injecter-et-pourquoi-on-les-evite">Les autres façons d'injecter, et pourquoi on les évite</h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Service
+public class LoanService {
+
+    @Autowired                                      // ⚠️ injection par attribut
+    private BookRepository bookRepository;
+}</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>Par constructeur ✅</th><th>Par attribut (<code>@Autowired</code> sur l'attribut)</th></tr></thead>
+<tbody>
+<tr><td>Attributs <code>final</code></td><td>✅ possible</td><td>❌ impossible : Spring les remplit après la construction</td></tr>
+<tr><td>Dépendances visibles</td><td>✅ dans la signature du constructeur</td><td>❌ cachées dans les attributs</td></tr>
+<tr><td>Test unitaire avec <code>new</code></td><td>✅ on passe les fakes au constructeur</td><td>❌ les attributs restent <code>null</code> sans Spring</td></tr>
+<tr><td>Dépendance manquante</td><td>✅ refus au démarrage</td><td>✅ refus au démarrage</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>La règle</strong> : par constructeur dans le code de l'application. L'injection par attribut n'est acceptable que dans les <strong>classes de test</strong> Spring (section 8), où il n'y a pas de constructeur à écrire.</p>
+
+<h2 id="declarer-un-bean-avec-bean"><span class="num">4</span> Déclarer un bean avec <code>@Bean</code></h2>
+
+<p>Une annotation sur la classe ne suffit pas toujours :</p>
+
+<ul>
+<li><strong>le constructeur demande une valeur qui n'est pas un bean</strong>, comme un chemin de fichier (<code>Path</code>) ou une URL,</li>
+<li><strong>la création demande un peu de logique</strong>, comme lire des variables d'environnement,</li>
+<li><strong>la classe ne t'appartient pas</strong> : une bibliothèque, que tu ne peux pas annoter.</li>
+</ul>
+
+<p>On écrit alors une <strong>classe de configuration</strong>, avec une méthode par bean :</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Configuration
+public class EmailConfig {
+
+    @Bean
+    public FileEmailSender fileEmailSender() {
+        return new FileEmailSender(Path.of("emails.log"));    // la valeur que Spring ne pouvait pas deviner
+    }
+}</code></pre>
+</figure>
+
+<ul>
+<li><strong><code>@Configuration</code></strong> : une classe qui déclare des beans. Elle est elle-même trouvée par le scan.</li>
+<li><strong><code>@Bean</code></strong> : ce que la méthode <strong>renvoie</strong> devient un bean. Son nom est celui de la méthode : <code>fileEmailSender</code>.</li>
+<li><strong>Une méthode <code>@Bean</code> peut avoir des paramètres</strong> : Spring lui passe les beans demandés, comme pour un constructeur.</li>
+</ul>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>Annotation sur la classe (<code>@Component</code>…)</th><th>Méthode <code>@Bean</code></th></tr></thead>
+<tbody>
+<tr><td>Quand</td><td>la classe est à toi, et son constructeur ne demande que des beans</td><td>valeurs à fournir, logique de création, classe d'une bibliothèque</td></tr>
+<tr><td>Où</td><td>sur la classe elle-même</td><td>dans une classe <code>@Configuration</code></td></tr>
+<tr><td>Nom du bean</td><td>le nom de la classe, avec une minuscule</td><td>le nom de la méthode</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Jamais les deux à la fois</strong> sur la même classe : tu obtiendrais deux beans du même type.</p>
+</div>
+
+<h2 id="quand-spring-ne-trouve-pas-de-bean"><span class="num">5</span> Quand Spring ne trouve pas de bean</h2>
+
+<p>Si un constructeur demande un type pour lequel <strong>aucun bean n'existe</strong>, l'application <strong>refuse de démarrer</strong>, et Spring Boot affiche un rapport :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Parameter 0 of constructor in com.maxime.forge.exercise.ExerciseService required a bean of type
+'com.maxime.forge.exercise.ExerciseRepository' that could not be found.
+
+Action:
+
+Consider defining a bean of type 'com.maxime.forge.exercise.ExerciseRepository' in your configuration.</code></pre>
+</figure>
+
+<p><strong>Comment le lire</strong> : <em>qui</em> demande (<code>Parameter 0 of constructor in …ExerciseService</code>), <em>quoi</em> (<code>a bean of type …ExerciseRepository</code>), et <em>ce qui manque</em> (<code>could not be found</code>). Les causes habituelles :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Cause</th><th>Correction</th></tr></thead>
+<tbody>
+<tr><td>l'implémentation n'a pas d'annotation</td><td>ajouter <code>@Repository</code>, <code>@Component</code>…</td></tr>
+<tr><td>elle est rangée en dehors du package de la classe principale</td><td>la déplacer sous le package de base</td></tr>
+<tr><td>il n'existe aucune implémentation dans <code>src/main</code></td><td>en écrire une, ou en déclarer une avec <code>@Bean</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>C'est le <em>fail fast</em> du module 1, appliqué à tout le programme : l'erreur apparaît <strong>au démarrage</strong>, avant la moindre requête, et le message dit exactement quoi corriger.</p>
+
+<h2 id="plusieurs-implementations-d-une-meme-interface"><span class="num">6</span> Plusieurs implémentations d'une même interface</h2>
+
+<p>Si <strong>plusieurs</strong> beans implémentent l'interface demandée, Spring ne sait pas lequel choisir :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Description:
+
+Parameter 2 of constructor in com.maxime.forge.workout.WorkoutService required a single bean, but 3 were found:
+	- celebrationRecordNotifier: defined in file [.../CelebrationRecordNotifier.class]
+	- consoleRecordNotifier: defined in file [.../ConsoleRecordNotifier.class]
+	- fileRecordNotifier: defined by method 'fileRecordNotifier' in class path resource [.../NotificationConfig.class]
+
+Action:
+
+Consider marking one of the beans as @Primary, updating the consumer to accept multiple beans, or using @Qualifier
+to identify the bean that should be consumed</code></pre>
+</figure>
+
+<p>Le message liste les candidats, <strong>avec leur nom de bean</strong>, et propose trois solutions :</p>
+
+<h3 id="primary-le-choix-par-defaut"><code>@Primary</code> : le choix par défaut</h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Component
+@Primary                                         // choisi quand on demande « un EmailSender » sans préciser
+public class ConsoleEmailSender implements EmailSender { … }</code></pre>
+</figure>
+
+<h3 id="qualifier-un-choix-precis-a-l-endroit-de-l-injection"><code>@Qualifier</code> : un choix précis, à l'endroit de l'injection</h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public LoanService(BookRepository bookRepository,
+                   @Qualifier("fileEmailSender") EmailSender emailSender) {    // le nom du bean voulu</code></pre>
+</figure>
+
+<p><code>@Qualifier</code> l'emporte sur <code>@Primary</code>. On l'utilise quand <strong>un</strong> consommateur a besoin d'une implémentation différente de celle par défaut.</p>
+
+<h3 id="une-liste-tous-les-beans-d-un-coup">Une liste : tous les beans d'un coup</h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public BroadcastEmailSender(List&lt;EmailSender&gt; senders) {    // tous les beans EmailSender, dans une liste</code></pre>
+</figure>
+
+<p>Utile pour <strong>prévenir tout le monde</strong> : on parcourt la liste, et on appelle chaque implémentation.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Situation</th><th>Solution</th></tr></thead>
+<tbody>
+<tr><td>Une implémentation est la bonne dans la plupart des cas</td><td><code>@Primary</code> sur elle</td></tr>
+<tr><td>Un consommateur veut une implémentation précise</td><td><code>@Qualifier("nomDuBean")</code> sur son paramètre</td></tr>
+<tr><td>On veut toutes les implémentations</td><td>un paramètre <code>List&lt;…&gt;</code></td></tr>
+<tr><td>L'implémentation dépend de l'environnement (développement, production…)</td><td>un <strong>profil</strong> (section 7, et étape 3)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Le message mentionne aussi <em>missing parameter name information</em>. Si le <strong>nom du paramètre</strong> correspond au nom d'un bean (<code>consoleRecordNotifier</code>), Spring le choisit. Ce mécanisme existe, mais il est fragile : un simple renommage de paramètre change le comportement. Préfère <code>@Primary</code> ou <code>@Qualifier</code>, qui disent clairement l'intention.</p>
+
+<h2 id="executer-du-code-au-demarrage-commandlinerunner"><span class="num">7</span> Exécuter du code au démarrage : <code>CommandLineRunner</code></h2>
+
+<p>Un bean qui implémente <strong><code>CommandLineRunner</code></strong> voit sa méthode <code>run</code> appelée <strong>une fois</strong>, juste après le démarrage du conteneur. Ses dépendances sont injectées comme pour n'importe quel bean : c'est le remplaçant naturel du scénario de ton ancien <code>Main</code>.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Component
+@Profile("demo")                                          // seulement si le profil « demo » est actif
+public class DemoLoans implements CommandLineRunner {
+
+    private final LoanService loanService;
+
+    public DemoLoans(LoanService loanService) {
+        this.loanService = Objects.requireNonNull(loanService, "loanService est obligatoire");
+    }
+
+    @Override
+    public void run(String... args) {
+        // … le scénario de démonstration
+    }
+}</code></pre>
+</figure>
+
+<h3 id="ecrire-la-methode-run">Écrire la méthode <code>run</code></h3>
+
+<p><code>run</code> est une méthode ordinaire : elle <strong>appelle les services</strong>, l'un après l'autre, comme le faisait le <code>main</code> d'un programme classique. Elle ne contient <strong>aucune règle métier</strong> : le scénario se contente de raconter une histoire, et ce sont les services qui travaillent.</p>
+
+<p>Voici le scénario de la bibliothèque : retrouver un livre déjà rangé en base, ouvrir un emprunt, y ajouter le livre, clôturer l'emprunt, puis vérifier qu'un ajout est refusé.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Override
+public void run(String... args) {
+    // 1. Lire ce qui existe déjà en base, et l'afficher
+    List&lt;Book&gt; books = catalogService.listBooks();
+    System.out.println("Livres en base : " + books.stream().map(Book::getTitle).toList());
+
+    // 2. Retrouver UN livre précis dans cette liste, et garder son identifiant
+    UUID duneId = books.stream()
+            .filter(book -&gt; book.getTitle().equals("Dune"))
+            .findFirst()
+            .orElseThrow(() -&gt; new IllegalStateException("Livre introuvable en base : Dune"))
+            .getId();
+
+    // 3. Démarrer : le service crée l'emprunt et le renvoie
+    UUID loanId = loanService.openLoan(LocalDate.now()).getId();
+
+    // 4. Agir : les services travaillent avec des identifiants
+    loanService.addBook(loanId, duneId);
+
+    // 5. Terminer, puis provoquer le refus, sans arrêter le programme
+    loanService.closeLoan(loanId);
+    try {
+        loanService.addBook(loanId, duneId);
+    } catch (IllegalStateException e) {
+        System.out.println(e.getMessage());
+    }
+}</code></pre>
+</figure>
+
+<p><strong>Retrouver un élément dans une liste</strong>, ligne par ligne :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Ligne</th><th>Ce qu'elle fait</th><th>Ce qu'on obtient</th></tr></thead>
+<tbody>
+<tr><td><code>books.stream()</code></td><td>parcourir les livres, un par un</td><td>un flux de <code>Book</code></td></tr>
+<tr><td><code>.filter(book -&gt; book.getTitle().equals("Dune"))</code></td><td>ne garder que ceux pour lesquels la condition est vraie</td><td>un flux réduit aux livres « Dune »</td></tr>
+<tr><td><code>.findFirst()</code></td><td>prendre le premier, s'il y en a un</td><td>un <code>Optional&lt;Book&gt;</code> : une boîte, peut-être vide</td></tr>
+<tr><td><code>.orElseThrow(() -&gt; new IllegalStateException(…))</code></td><td>ouvrir la boîte, ou lever une exception si elle est vide</td><td>un <code>Book</code></td></tr>
+<tr><td><code>.getId()</code></td><td>garder son identifiant</td><td>un <code>UUID</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Pourquoi un <code>try / catch</code> à la fin ?</strong> Le refus est <strong>attendu</strong> : c'est justement ce que le scénario veut montrer. Sans le <code>catch</code>, l'exception sortirait de <code>run</code>, et Spring Boot arrêterait l'application avec une erreur.</p>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Une exception qui sort de <code>run</code> fait échouer le démarrage.</strong> C'est le bon comportement pour une vraie erreur, comme un livre absent de la base : le message s'affiche, et l'application s'arrête.</p>
+</div>
+
+<h3 id="les-profils-en-bref">Les profils, en bref</h3>
+
+<p>Un <strong>profil</strong> est une étiquette d'environnement : <code>demo</code>, <code>dev</code>, <code>test</code>, <code>prod</code>… Un bean marqué <code>@Profile("demo")</code> <strong>n'existe que si ce profil est actif</strong>. Sans profil actif, Spring Boot utilise le profil <code>default</code>, comme l'affiche le démarrage :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>No active profile set, falling back to 1 default profile: "default"</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Pour lancer avec un profil</th><th>Commande</th></tr></thead>
+<tbody>
+<tr><td>avec Maven</td><td><code>./mvnw spring-boot:run -Dspring-boot.run.profiles=demo</code></td></tr>
+<tr><td>avec le jar</td><td><code>java -jar target/forge-0.1.0-SNAPSHOT.jar --spring.profiles.active=demo</code></td></tr>
+<tr><td>depuis IntelliJ</td><td>dans la configuration de lancement, <strong>Program arguments</strong> : <code>--spring.profiles.active=demo</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Le démarrage affiche alors <code>The following 1 profile is active: "demo"</code>.</p>
+
+<p><strong>Pourquoi un profil pour le scénario ?</strong> Sans lui, le scénario s'exécuterait à <strong>chaque</strong> démarrage, y compris dans les tests <code>@SpringBootTest</code>, qui démarrent eux aussi tout le conteneur. Les profils sont détaillés à l'étape 3.</p>
+
+<h2 id="tester-avec-spring"><span class="num">8</span> Tester avec Spring</h2>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@SpringBootTest
+class LibraryApplicationTests {
+
+    @Autowired                                          // en test, l'injection par attribut est acceptable
+    private EmailSender emailSender;
+
+    @Test
+    void usesConsoleSenderByDefault() {
+        assertInstanceOf(ConsoleEmailSender.class, emailSender);
+    }
+}</code></pre>
+</figure>
+
+<ul>
+<li><strong>Ce qu'on teste ainsi</strong> : <strong>l'assemblage</strong>. Le bon bean est-il injecté ? Le contexte démarre-t-il ?</li>
+<li><strong>Ce qu'on continue de tester sans Spring</strong> : les <strong>règles</strong>. Tes tests de <code>WorkoutSession</code> et de <code>WorkoutService</code> créent leurs objets avec <code>new</code> : ils restent rapides, et n'ont aucune raison de changer.</li>
+<li><strong><code>@SpringBootTest</code> cherche la classe principale en remontant les packages</strong> à partir du package du test. Si elle est rangée plus bas, dans un sous-package, il ne la trouve pas :</li>
+</ul>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>java.lang.IllegalStateException: Unable to find a @SpringBootConfiguration by searching packages upwards from the test.</code></pre>
+</figure>
+
+<h2 id="les-identifiants-de-la-base-env-et-value"><span class="num">9</span> Les identifiants de la base : <code>.env</code> et <code>@Value</code></h2>
+
+<h3 id="le-probleme">Le problème</h3>
+
+<p><code>System.getenv</code> ne voit que les variables <strong>du processus qui lance le programme</strong>. Or le fichier <code>.env</code> n'est lu <strong>que par Docker Compose</strong> : ni Java ni IntelliJ ne le connaissent. Il fallait donc recopier les identifiants à chaque endroit : dans le terminal, dans chaque configuration de lancement d'IntelliJ, dans le modèle JUnit… Un oubli, et l'application s'arrête :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Variable d'environnement manquante : POSTGRES_DB</code></pre>
+</figure>
+
+<h3 id="la-solution-spring-lit-le-env-lui-meme">La solution : Spring lit le <code>.env</code> lui-même</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Au lieu de photocopier le code du coffre pour chaque employé, on affiche <strong>un seul exemplaire</strong> dans le bureau du gérant, et lui seul le consulte.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Une ligne dans <code>application.properties</code> :</p>
+</div>
+
+<figure class="code">
+  <figcaption>Properties</figcaption>
+<pre><code class="language-properties">spring.config.import=optional:file:.env[.properties]</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Morceau</th><th>Sens</th></tr></thead>
+<tbody>
+<tr><td><code>spring.config.import</code></td><td>charger un fichier de configuration supplémentaire</td></tr>
+<tr><td><code>optional:</code></td><td>ne pas échouer si le fichier n'existe pas. En production, il n'y aura pas de <code>.env</code></td></tr>
+<tr><td><code>file:.env</code></td><td>le fichier <code>.env</code>, dans le dossier depuis lequel l'application est lancée : la racine du projet</td></tr>
+<tr><td><code>[.properties]</code></td><td>le lire au format <code>clé=valeur</code>. Spring ne reconnaît pas l'extension <code>.env</code>, on lui indique donc le format</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="lire-une-valeur-value">Lire une valeur : <code>@Value</code></h3>
+
+<p><code>@Value("${NOM}")</code> injecte une valeur de configuration, comme un bean, dans un paramètre ou un attribut :</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Configuration
+public class StorageConfig {
+
+    @Bean
+    public ConnectionFactory connectionFactory(
+            @Value("${LIBRARY_DB_NAME}") String database,
+            @Value("${LIBRARY_DB_USER}") String user,
+            @Value("${LIBRARY_DB_PASSWORD}") String password) {
+        return new ConnectionFactory("jdbc:postgresql://localhost:5432/" + database, user, password);
+    }
+}</code></pre>
+</figure>
+
+<p><strong>Si la valeur n'existe nulle part</strong>, l'application refuse de démarrer, avec un message qui nomme la clé :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Could not resolve placeholder 'POSTGRES_DB' in value "${POSTGRES_DB}"</code></pre>
+</figure>
+
+<h3 id="d-ou-vient-une-valeur-l-ordre-de-priorite">D'où vient une valeur ? L'ordre de priorité</h3>
+
+<p>Spring réunit plusieurs <strong>sources de configuration</strong>. Quand une clé existe à plusieurs endroits, la source la plus prioritaire gagne :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Priorité</th><th>Source</th><th>Usage</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>les arguments de la ligne de commande (<code>--cle=valeur</code>)</td><td>un essai ponctuel</td></tr>
+<tr><td>2</td><td>les <strong>variables d'environnement</strong></td><td><strong>la production</strong> (module 7)</td></tr>
+<tr><td>3</td><td>les fichiers importés, comme <code>.env</code></td><td><strong>le développement</strong></td></tr>
+<tr><td>4</td><td><code>application.properties</code></td><td>les valeurs communes à tous les environnements</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>C'est ce qui rend la solution <strong>définitive</strong> : en développement, Spring lit le <code>.env</code>. En production, il n'y a pas de <code>.env</code>, et les vraies variables d'environnement prennent le relais, <strong>sans changer une ligne de code</strong>.</p>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Le revers de cette priorité</strong> : une variable restée dans ton terminal, ou dans une configuration de lancement d'IntelliJ, <strong>l'emporte sur le <code>.env</code></strong>. Si une valeur semble ignorée, c'est la première chose à vérifier.</p>
+</div>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Le <code>.env</code> reste hors de Git.</strong> C'est toujours le <code>.gitignore</code> qui le protège.</p>
+</div>
+
+<p>À l'étape 3, ces identifiants passeront dans la configuration standard de Spring Boot (<code>spring.datasource.*</code>), qui remplacera <code>ConnectionFactory</code>.</p>
+
+<h2 id="ce-qui-se-passe-au-demarrage-en-resume"><span class="num">10</span> Ce qui se passe au démarrage, en résumé</h2>
+
+<ol>
+<li>Le <strong>scan</strong> parcourt le package de la classe principale et ses sous-packages, et note chaque classe annotée.</li>
+<li>Les classes <code>@Configuration</code> sont lues, et chaque méthode <code>@Bean</code> est notée.</li>
+<li>Le conteneur calcule <strong>l'ordre de création</strong> : un bean est créé après ceux dont son constructeur a besoin.</li>
+<li>Chaque bean est créé <strong>une seule fois</strong>, puis injecté partout où il est demandé.</li>
+<li>S'il manque un bean, s'il y en a plusieurs sans choix clair, ou si deux beans dépendent l'un de l'autre (une <strong>dépendance circulaire</strong>), le démarrage <strong>échoue</strong>, avec un rapport.</li>
+<li>Les <code>CommandLineRunner</code> sont exécutés.</li>
+<li>L'application est prête : <code>Started ForgeApplication in … seconds</code>.</li>
+</ol>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-03-spring-boot/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>La configuration et la base · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis tp.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 3 › Étape 3 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn " href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#travail-a-faire">Travail à faire</a></li>
+      <li><a href="#casse-le-expres">🔨 Casse-le exprès</a></li>
+      <li><a href="#criteres-de-validation">Critères de validation</a></li>
+      <li><a href="#commits-proposes">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 3 · Spring Boot · Étape 3 · Travaux pratiques</p>
+      <h1>La configuration et la base</h1>
+      <div class="meta"><span class="chip accent">✅ terminé</span></div>
+    </section>
+
+<p><strong>Objectif</strong> : confier à Spring Boot la connexion à PostgreSQL, remplacer le JDBC brut par <code>JdbcClient</code>, et choisir le notifier par la configuration. Le paquet <code>jdbc</code> que tu as écrit à la main disparaît : Spring Boot fait ce travail à sa place.</p>
+
+<p>La base doit tourner (<code>docker compose up -d</code>).</p>
+
+<h2 id="travail-a-faire">Travail à faire</h2>
+
+<h3 id="les-retouches-de-l-etape-2">0. Les retouches de l'étape 2</h3>
+
+<ul>
+<li><code>useConsoleNotifierByDefault</code> → <strong><code>usesConsoleNotifierByDefault</code></strong></li>
+<li>dans <code>DemoScenario</code> : retire le <code>throws Exception</code>, et corrige « introuvable <strong>an</strong> base »</li>
+</ul>
+
+<h3 id="le-starter-jdbc">1. Le starter JDBC</h3>
+
+<p>Dans le <code>pom.xml</code>, ajoute, <strong>sans version</strong> :</p>
+
+<figure class="code">
+  <figcaption>XML</figcaption>
+<pre><code class="language-xml">&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-starter-jdbc&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</figure>
+
+<p>Recharge Maven dans IntelliJ (<code>Ctrl+Shift+O</code>).</p>
+
+<h3 id="la-configuration">2. La configuration</h3>
+
+<p><strong>Supprime <code>src/main/resources/application.properties</code></strong>, puis crée ces trois fichiers.</p>
+
+<p><code>src/main/resources/application.yml</code> :</p>
+
+<figure class="code">
+  <figcaption>YAML</figcaption>
+<pre><code class="language-yaml">spring:
+  application:
+    name: forge
+  config:
+    import: "optional:file:.env[.properties]"
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+
+forge:
+  notification:
+    type: console
+    records-file: records.log</code></pre>
+</figure>
+
+<p><code>src/main/resources/application-demo.yml</code> :</p>
+
+<figure class="code">
+  <figcaption>YAML</figcaption>
+<pre><code class="language-yaml">forge:
+  notification:
+    type: celebration</code></pre>
+</figure>
+
+<p><code>src/test/resources/application-test.yml</code> :</p>
+
+<figure class="code">
+  <figcaption>YAML</figcaption>
+<pre><code class="language-yaml">spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/forge_test</code></pre>
+</figure>
+
+<h3 id="jdbcexerciserepository-avec-jdbcclient">3. <code>JdbcExerciseRepository</code> avec <code>JdbcClient</code></h3>
+
+<p>Réécris <code>JdbcExerciseRepository</code> sur le modèle de <code>JdbcBookRepository</code> (cours, section 5) :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Élément</th><th>Ce qu'il devient</th></tr></thead>
+<tbody>
+<tr><td>Le constructeur</td><td>reçoit un <strong><code>JdbcClient</code></strong>, à la place de <code>ConnectionFactory</code></td></tr>
+<tr><td><code>save</code></td><td>le même <em>upsert</em>, avec des paramètres nommés, puis <code>.update()</code></td></tr>
+<tr><td><code>findById</code></td><td><code>.query(this::toExercise).optional()</code></td></tr>
+<tr><td><code>findAll</code></td><td><code>.query(this::toExercise).list()</code>, toujours trié par nom</td></tr>
+<tr><td><code>toExercise</code></td><td>reçoit aussi un <code>int rowNumber</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Il ne doit plus rester aucun <code>try / catch</code>, ni aucun <code>Connection</code>, <code>PreparedStatement</code> ou <code>SQLException</code> en dehors de la signature de <code>toExercise</code>.</p>
+
+<p>Puis <strong>supprime tout le package <code>jdbc</code></strong> : <code>JdbcConfig</code>, <code>ConnectionFactory</code> et <code>DataAccessException</code>.</p>
+
+<h3 id="choisir-le-notifier-par-la-configuration">4. Choisir le notifier par la configuration</h3>
+
+<ol>
+<li>Crée le record <strong><code>NotificationProperties</code></strong> (package <code>notification</code>), lié au préfixe <code>forge.notification</code>, avec un seul composant : <code>Path recordsFile</code> (cours, section 7).</li>
+<li>Retire <code>@Component</code> et <code>@Primary</code> de <code>ConsoleRecordNotifier</code> et de <code>CelebrationRecordNotifier</code>.</li>
+<li><p>Réécris <strong><code>NotificationConfig</code></strong> (cours, section 8). La classe active <code>NotificationProperties</code>, et déclare <strong>trois</strong> méthodes <code>@Bean</code>, chacune conditionnée par la propriété <code>forge.notification.type</code> :</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Valeur</th><th>Bean</th><th>Remarque</th></tr></thead>
+<tbody>
+<tr><td><code>console</code></td><td><code>ConsoleRecordNotifier</code></td><td>aussi le choix par défaut, si la propriété est absente</td></tr>
+<tr><td><code>celebration</code></td><td><code>CelebrationRecordNotifier</code></td><td></td></tr>
+<tr><td><code>file</code></td><td><code>FileRecordNotifier</code></td><td>reçoit <code>NotificationProperties</code>, et utilise son <code>recordsFile()</code></td></tr>
+</tbody>
+</table>
+</div></li>
+</ol>
+
+<h3 id="les-tests">5. Les tests</h3>
+
+<p><strong><code>JdbcExerciseRepositoryTest</code></strong> : remplace le début de la classe par ce qui suit. ⚠️ Garde bien <code>@ActiveProfiles</code> et le garde-fou : ce test vide les tables.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@SpringBootTest
+@ActiveProfiles("test")
+public class JdbcExerciseRepositoryTest {
+
+    @Autowired
+    private JdbcClient jdbcClient;
+
+    @Autowired
+    private ExerciseRepository repository;
+
+    @BeforeEach
+    void cleanDatabase() {
+        String database = jdbcClient.sql("SELECT current_database()").query(String.class).single();
+        assertEquals("forge_test", database);
+
+        jdbcClient.sql("TRUNCATE set_entries, workout_sessions, exercises").update();
+    }
+    // … les 5 tests
+}</code></pre>
+</figure>
+
+<p>Dans <strong><code>refusesDuplicateName</code></strong>, l'exception attendue devient <strong><code>DuplicateKeyException</code></strong>, de Spring. La vérification de la cause (<code>23505</code>) ne change pas.</p>
+
+<p><strong><code>ForgeApplicationTests</code></strong> : ajoute <code>@ActiveProfiles("test")</code>.</p>
+
+<p><strong><code>NotificationSelectionTests</code></strong> (nouveau, package <code>notification</code>) : un test <strong><code>selectsNotifierFromConfiguration</code></strong>, qui démarre le contexte avec la propriété <code>forge.notification.type=celebration</code> (cours, section 9), et vérifie que le <code>RecordNotifier</code> injecté est un <code>CelebrationRecordNotifier</code>. N'oublie pas <code>@ActiveProfiles("test")</code>.</p>
+
+<p>✅ <code>./mvnw clean test</code> doit afficher <strong><code>Tests run: 29</code></strong>.</p>
+
+<h3 id="verifier-le-demarrage">6. Vérifier le démarrage</h3>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw spring-boot:run -Dspring-boot.run.profiles=demo</code></pre>
+</figure>
+
+<p><strong>Attendu</strong> : le profil <code>demo</code> choisit le notifier festif, et le pool de connexions démarre à la première requête.</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>The following 1 profile is active: "demo"
+Started ForgeApplication in … seconds
+HikariPool-1 - Starting...
+HikariPool-1 - Start completed.
+Exercices en base : [Développé couché, Squat]
+*** RECORD *** Développé couché : 101,3 kg
+*** RECORD *** Développé couché : 102,0 kg
+La séance est terminée, impossible d'ajouter une série</code></pre>
+</figure>
+
+<h2 id="casse-le-expres">🔨 Casse-le exprès</h2>
+
+<ol>
+<li><p><strong>Le garde-fou</strong> : retire <code>@ActiveProfiles("test")</code> de <code>JdbcExerciseRepositoryTest</code>, puis lance <code>./mvnw test</code>. Quel message obtiens-tu ? Vérifie ensuite que ta base <code>forge</code> contient toujours ses 2 exercices, puis remets l'annotation.</p>
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">docker compose exec db psql -U forge -d forge -c "SELECT name FROM exercises"</code></pre>
+</figure></li>
+<li><p><strong>Qui l'emporte ?</strong> Lance le scénario avec un type de notifier passé en argument, alors que <code>application-demo.yml</code> en demande un autre. Où sont passés les records ? Ouvre <code>records.log</code>.</p>
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw spring-boot:run -Dspring-boot.run.profiles=demo -Dspring-boot.run.arguments=--forge.notification.type=file</code></pre>
+</figure>
+<p>Essaie ensuite la valeur <code>sms</code>, et lis le rapport d'échec : pourquoi Spring ne trouve-t-il plus aucun <code>RecordNotifier</code> ?</p></li>
+</ol>
+
+<h2 id="criteres-de-validation">Critères de validation</h2>
+
+<ul class="checklist" data-key="m03-e03-tp-1">
+<li><input type="checkbox" id="m03-e03-tp-1-c1" checked><label for="m03-e03-tp-1-c1">La configuration est dans <code>application.yml</code>, et <code>application.properties</code> n'existe plus</label></li>
+<li><input type="checkbox" id="m03-e03-tp-1-c2" checked><label for="m03-e03-tp-1-c2">Le package <code>jdbc</code> est supprimé</label></li>
+<li><input type="checkbox" id="m03-e03-tp-1-c3" checked><label for="m03-e03-tp-1-c3"><code>JdbcExerciseRepository</code> utilise <code>JdbcClient</code>, sans <code>try / catch</code></label></li>
+<li><input type="checkbox" id="m03-e03-tp-1-c4" checked><label for="m03-e03-tp-1-c4">Le notifier se choisit par la propriété <code>forge.notification.type</code>, sans <code>@Primary</code></label></li>
+<li><input type="checkbox" id="m03-e03-tp-1-c5" checked><label for="m03-e03-tp-1-c5">Le profil <code>demo</code> affiche les records au format festif</label></li>
+<li><input type="checkbox" id="m03-e03-tp-1-c6" checked><label for="m03-e03-tp-1-c6">Les tests utilisent la base <code>forge_test</code>, protégée par le garde-fou</label></li>
+<li><input type="checkbox" id="m03-e03-tp-1-c7" checked><label for="m03-e03-tp-1-c7"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 29</code></strong>, <code>BUILD SUCCESS</code></label></li>
+<li><input type="checkbox" id="m03-e03-tp-1-c8" checked><label for="m03-e03-tp-1-c8">Les 2 expériences du « casse-le exprès » sont faites, et le code est remis en ordre</label></li>
+<li><input type="checkbox" id="m03-e03-tp-1-c9" checked><label for="m03-e03-tp-1-c9">Les commits sont au format conventionnel, et poussés</label></li>
+</ul>
+
+<h2 id="commits-proposes">Commits proposés</h2>
+
+<ul>
+<li><code>feat(jdbc): confie la connexion à Spring Boot et passe à JdbcClient</code></li>
+<li><code>feat(notification): choisit le notifier par la configuration</code></li>
+<li><code>docs(module-03): valide l'étape 2 et ajoute le cours et le TP de l'étape 3</code></li>
+</ul>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-03-spring-boot/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

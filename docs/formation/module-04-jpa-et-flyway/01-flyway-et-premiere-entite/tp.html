@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flyway et la première entité JPA · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis tp.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 4 › Étape 1 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn " href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#travail-a-faire">Travail à faire</a></li>
+      <li><a href="#casse-le-expres">🔨 Casse-le exprès</a></li>
+      <li><a href="#criteres-de-validation">Critères de validation</a></li>
+      <li><a href="#commits-proposes">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 4 · JPA, Hibernate, Spring Data et Flyway · Étape 1 · Travaux pratiques</p>
+      <h1>Flyway et la première entité JPA</h1>
+      <div class="meta"><span class="chip accent">✅ terminé</span></div>
+    </section>
+
+<p><strong>Objectif</strong> : confier l'évolution du schéma à Flyway, puis passer les exercices à JPA. À la fin, <code>JdbcExerciseRepository</code> n'existe plus : tu déclares une interface, et Spring Data écrit le reste.</p>
+
+<p>La base doit tourner (<code>docker compose up -d</code>).</p>
+
+<h2 id="travail-a-faire">Travail à faire</h2>
+
+<h3 id="la-branche-du-module">0. La branche du module</h3>
+
+<p>À faire <strong>en premier</strong> : les supports de cette étape sont déjà dans ton dossier, et ils suivront la nouvelle branche.</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git switch -c module-04-jpa-et-flyway</code></pre>
+</figure>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git push -u origin module-04-jpa-et-flyway</code></pre>
+</figure>
+
+<p>Profites-en pour supprimer la ligne qui ne contient qu'un <code>;</code> dans le constructeur de <code>WorkoutService</code>.</p>
+
+<h3 id="les-dependances">1. Les dépendances</h3>
+
+<p>Dans le <code>pom.xml</code>, <strong>remplace</strong> <code>spring-boot-starter-jdbc</code> par ces trois dépendances, sans version :</p>
+
+<figure class="code">
+  <figcaption>XML</figcaption>
+<pre><code class="language-xml">&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-starter-data-jpa&lt;/artifactId&gt;
+&lt;/dependency&gt;
+&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-starter-flyway&lt;/artifactId&gt;
+&lt;/dependency&gt;
+&lt;dependency&gt;
+    &lt;groupId&gt;org.flywaydb&lt;/groupId&gt;
+    &lt;artifactId&gt;flyway-database-postgresql&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</figure>
+
+<p>Recharge Maven (<code>Ctrl+Shift+O</code>).</p>
+
+<h3 id="la-configuration">2. La configuration</h3>
+
+<p>Dans <code>application.yml</code>, ajoute sous <code>spring:</code>, au même niveau que <code>datasource:</code> :</p>
+
+<figure class="code">
+  <figcaption>YAML</figcaption>
+<pre><code class="language-yaml">  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    baseline-on-migrate: true</code></pre>
+</figure>
+
+<p>Dans <code>application-demo.yml</code>, ajoute à la fin, pour voir le SQL généré :</p>
+
+<figure class="code">
+  <figcaption>YAML</figcaption>
+<pre><code class="language-yaml">logging:
+  level:
+    org.hibernate.SQL: debug</code></pre>
+</figure>
+
+<h3 id="les-migrations">3. Les migrations</h3>
+
+<p>Dans <strong><code>src/main/resources/db/migration/</code></strong> :</p>
+
+<ol>
+<li><strong><code>V1__create_schema.sql</code></strong> : le contenu de <code>db/schema.sql</code>, <strong>sans les trois <code>DROP TABLE</code></strong>.</li>
+<li><strong><code>V2__refuse_blank_exercise_names.sql</code></strong> : une contrainte <code>CHECK</code> nommée <code>exercises_name_not_blank</code> sur la table <code>exercises</code>, qui refuse un nom vide ou composé d'espaces. Utilise <code>ALTER TABLE … ADD CONSTRAINT</code>, et la fonction <code>btrim(name)</code>, qui retire les espaces au début et à la fin.</li>
+</ol>
+
+<p>Puis <strong>supprime <code>db/schema.sql</code></strong> : Flyway le remplace. Garde <code>db/seed.sql</code> et <code>db/queries.sql</code>.</p>
+
+<h3 id="exercise-devient-une-entite">4. <code>Exercise</code> devient une entité</h3>
+
+<p>Sur le modèle de <code>Book</code> (cours, section 3) :</p>
+
+<ul>
+<li><code>@Entity</code>, et <code>@Table(name = "exercises")</code>,</li>
+<li><code>@Id</code> sur l'identifiant,</li>
+<li><code>@Enumerated(EnumType.STRING)</code> sur le groupe musculaire,</li>
+<li>les attributs ne sont plus <code>final</code>,</li>
+<li>un constructeur <strong><code>protected</code></strong> sans paramètre.</li>
+</ul>
+
+<p>Les deux constructeurs publics et leurs <code>requireNonNull</code> ne changent pas.</p>
+
+<h3 id="exerciserepository-devient-une-interface-spring-data">5. <code>ExerciseRepository</code> devient une interface Spring Data</h3>
+
+<ol>
+<li><p><strong><code>ExerciseRepository</code></strong> hérite de <code>Repository&lt;Exercise, UUID&gt;</code> (cours, section 4), et déclare :</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Méthode</th><th>Rôle</th></tr></thead>
+<tbody>
+<tr><td><code>Exercise save(Exercise exercise)</code></td><td>enregistre ou remplace</td></tr>
+<tr><td><code>Optional&lt;Exercise&gt; findById(UUID exerciseId)</code></td><td>cherche par identifiant</td></tr>
+<tr><td><code>Optional&lt;Exercise&gt; findByName(String name)</code></td><td>cherche par nom</td></tr>
+<tr><td><code>List&lt;Exercise&gt; findAllByOrderByNameAsc()</code></td><td>tous les exercices, triés par nom</td></tr>
+</tbody>
+</table>
+</div></li>
+<li><strong>Supprime <code>JdbcExerciseRepository</code>.</strong></li>
+<li><p><strong><code>ExerciseService</code></strong> :</p>
+<ul>
+<li><code>createExercise</code> renvoie <strong>ce que renvoie <code>save</code></strong> (cours, section 5),</li>
+<li><code>listExercises</code> utilise <code>findAllByOrderByNameAsc()</code>,</li>
+<li>ajoute <code>Optional&lt;Exercise&gt; findByName(String name)</code>.</li>
+</ul></li>
+<li><strong><code>InMemoryExerciseRepository</code></strong> (dans les tests) implémente le nouveau contrat : <code>save</code> renvoie l'exercice, <code>findByName</code> cherche dans la map, et <code>findAllByOrderByNameAsc</code> trie par nom.</li>
+<li><strong><code>DemoScenario</code></strong> : remplace ta recherche avec <code>stream().filter(…).findFirst()</code> par <code>exerciseService.findByName("Développé couché")</code>.</li>
+</ol>
+
+<h3 id="les-tests">6. Les tests</h3>
+
+<div class="callout tech">
+<p>✅ <strong>Les trois nouveaux tests ont été écrits pour toi.</strong> À partir de maintenant, les tests sont fournis : ton travail consiste à les <strong>lancer</strong> avec <code>./mvnw clean test</code>, et à les garder au vert. Ce qui suit décrit ce qu'ils vérifient.</p>
+</div>
+
+<p>Renomme <strong><code>JdbcExerciseRepositoryTest</code></strong> en <strong><code>ExerciseRepositoryTest</code></strong> (<code>Shift+F6</code>). ⚠️ <strong>Garde <code>@ActiveProfiles("test")</code> et le garde-fou <code>forge_test</code>.</strong></p>
+
+<p><strong>À adapter :</strong></p>
+
+<ul>
+<li><code>findsAllSortedByName</code> et <code>updatesExistingExercise</code> utilisent <code>findAllByOrderByNameAsc()</code>,</li>
+<li><code>refusesDuplicateName</code> attend une <strong><code>DataIntegrityViolationException</code></strong>, et lit la cause avec <strong><code>getMostSpecificCause()</code></strong> (cours, section 7).</li>
+</ul>
+
+<p><strong>À ajouter :</strong></p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Test</th><th>Scénario</th><th>Attendu</th></tr></thead>
+<tbody>
+<tr><td><code>findsByName</code></td><td>ranger « Squat »</td><td><code>findByName("Squat")</code> le trouve, et <code>findByName("Inconnu")</code> renvoie une boîte vide</td></tr>
+<tr><td><code>refusesBlankName</code></td><td>ranger un exercice nommé <code>"   "</code></td><td>une <code>DataIntegrityViolationException</code>, avec le code <strong><code>23514</code></strong> (violation d'un <code>CHECK</code>)</td></tr>
+<tr><td><code>appliesAllMigrations</code></td><td>compter dans <code>flyway_schema_history</code> les lignes où <code>version = '2' AND success</code></td><td><code>1</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Ces trois tests sont expliqués pas à pas, sur la bibliothèque, dans le cours (section 8).</p>
+
+<p>✅ <code>./mvnw clean test</code> doit afficher <strong><code>Tests run: 32</code></strong>.</p>
+
+<h3 id="verifier">7. Vérifier</h3>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw spring-boot:run -Dspring-boot.run.profiles=demo</code></pre>
+</figure>
+
+<p><strong>Attendu</strong> : au premier lancement sur ta base <code>forge</code>, Flyway pose la version 1, applique la V2, puis le scénario s'exécute avec le SQL généré par Hibernate.</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Successfully baselined schema with version: 1
+Migrating schema "public" to version "2 - refuse blank exercise names"
+Successfully applied 1 migration to schema "public", now at version v2
+Started ForgeApplication in … seconds
+select e1_0.id,e1_0.muscle_group,e1_0.name from exercises e1_0 order by e1_0.name
+Exercices en base : [Développé couché, Squat]
+select e1_0.id,e1_0.muscle_group,e1_0.name from exercises e1_0 where e1_0.name=?
+…
+*** RECORD *** Développé couché : 101,3 kg
+*** RECORD *** Développé couché : 102,0 kg
+La séance est terminée, impossible d'ajouter une série</code></pre>
+</figure>
+
+<p>Regarde ensuite le carnet d'entretien de ta base :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">docker compose exec db psql -U forge -d forge -c "SELECT installed_rank, version, description, type, success FROM flyway_schema_history ORDER BY installed_rank"</code></pre>
+</figure>
+
+<h2 id="casse-le-expres">🔨 Casse-le exprès</h2>
+
+<ol>
+<li><strong>Réécrire l'histoire</strong> : modifie une lettre du SQL de <code>V2__refuse_blank_exercise_names.sql</code>, puis lance l'application. Que dit Flyway ? Annule ta modification avec <code>git restore</code>, ou à la main si le fichier n'est pas encore commité.</li>
+<li><strong>L'enum sans <code>STRING</code></strong> : retire <code>@Enumerated(EnumType.STRING)</code> de <code>Exercise</code>, puis lance l'application. Quel type de colonne Hibernate attendait-il, et pourquoi ? Remets l'annotation.</li>
+</ol>
+
+<h2 id="criteres-de-validation">Critères de validation</h2>
+
+<ul class="checklist" data-key="m04-e01-tp-1">
+<li><input type="checkbox" id="m04-e01-tp-1-c1" checked><label for="m04-e01-tp-1-c1">Le travail est sur la branche <code>module-04-jpa-et-flyway</code>, poussée sur GitHub</label></li>
+<li><input type="checkbox" id="m04-e01-tp-1-c2" checked><label for="m04-e01-tp-1-c2">Le schéma est dans <code>db/migration</code> (V1 et V2), et <code>db/schema.sql</code> est supprimé</label></li>
+<li><input type="checkbox" id="m04-e01-tp-1-c3" checked><label for="m04-e01-tp-1-c3"><code>ddl-auto</code> vaut <code>validate</code></label></li>
+<li><input type="checkbox" id="m04-e01-tp-1-c4" checked><label for="m04-e01-tp-1-c4"><code>Exercise</code> est une entité, sans setter, avec un constructeur <code>protected</code> sans paramètre</label></li>
+<li><input type="checkbox" id="m04-e01-tp-1-c5" checked><label for="m04-e01-tp-1-c5"><code>ExerciseRepository</code> est une interface Spring Data, et <code>JdbcExerciseRepository</code> est supprimé</label></li>
+<li><input type="checkbox" id="m04-e01-tp-1-c6" checked><label for="m04-e01-tp-1-c6"><code>flyway_schema_history</code> contient la version 1 (<em>baseline</em>) et la version 2 dans <code>forge</code></label></li>
+<li><input type="checkbox" id="m04-e01-tp-1-c7" checked><label for="m04-e01-tp-1-c7"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 32</code></strong>, <code>BUILD SUCCESS</code></label></li>
+<li><input type="checkbox" id="m04-e01-tp-1-c8" checked><label for="m04-e01-tp-1-c8">Les 2 expériences du « casse-le exprès » sont faites, et le code est remis en ordre</label></li>
+<li><input type="checkbox" id="m04-e01-tp-1-c9" checked><label for="m04-e01-tp-1-c9">Les commits sont au format conventionnel, et poussés</label></li>
+</ul>
+
+<h2 id="commits-proposes">Commits proposés</h2>
+
+<ul>
+<li><code>feat(db): versionne le schéma avec Flyway</code></li>
+<li><code>feat(exercise): passe les exercices à JPA et Spring Data</code></li>
+<li><code>docs(module-04): ajoute le cours et le TP de l'étape 1</code></li>
+</ul>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-04-jpa-et-flyway/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

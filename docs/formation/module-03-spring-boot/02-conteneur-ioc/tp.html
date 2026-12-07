@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Le conteneur IoC · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis tp.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 3 › Étape 2 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn " href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#travail-a-faire">Travail à faire</a></li>
+      <li><a href="#casse-le-expres">🔨 Casse-le exprès</a></li>
+      <li><a href="#criteres-de-validation">Critères de validation</a></li>
+      <li><a href="#commits-proposes">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 3 · Spring Boot · Étape 2 · Travaux pratiques</p>
+      <h1>Le conteneur IoC</h1>
+      <div class="meta"><span class="chip accent">✅ terminé</span></div>
+    </section>
+
+<p><strong>Objectif</strong> : confier les services, les repositories et les notifiers de Forge au conteneur Spring, puis rejouer le scénario de ton ancien <code>Main</code> au démarrage. Le conteneur devient ton point d'assemblage : plus aucun <code>new</code> de service ou de repository dans le code de l'application.</p>
+
+<p>L'étape avance <strong>par erreurs successives</strong> : tu ajoutes une pièce, tu lances l'application, et Spring te dit ce qui manque. Lis chaque rapport <code>APPLICATION FAILED TO START</code> en entier : c'est lui qui te guide.</p>
+
+<p><strong>Pour lancer l'application</strong>, la base doit tourner (<code>docker compose up -d</code>). Une fois le point 2 terminé, Spring lit lui-même le fichier <code>.env</code> : plus aucune variable à définir, ni dans le terminal, ni dans IntelliJ.</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw spring-boot:run</code></pre>
+</figure>
+
+<h2 id="travail-a-faire">Travail à faire</h2>
+
+<h3 id="le-reste-de-l-etape-1">0. Le reste de l'étape 1</h3>
+
+<p><code>WorkoutService</code> est resté dans le package de base. Déplace-le dans <code>workout</code> (<code>F6</code>). Profites-en pour supprimer la ligne qui ne contient qu'un <code>;</code>, dans son constructeur. Puis :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw clean test</code></pre>
+</figure>
+
+<p>Le package de base ne doit plus contenir que <code>ForgeApplication</code>.</p>
+
+<h3 id="les-services">1. Les services</h3>
+
+<p>Annote <code>ExerciseService</code> et <code>WorkoutService</code> avec <code>@Service</code>, puis lance l'application.</p>
+
+<p><strong>Attendu</strong> : l'application refuse de démarrer. Lis le rapport : quel bean manque, et qui le demande ?</p>
+
+<h3 id="les-repositories">2. Les repositories</h3>
+
+<ul>
+<li><strong><code>JdbcExerciseRepository</code></strong> : annote-le avec <code>@Repository</code>.</li>
+<li><p><strong><code>ConnectionFactory</code></strong> : son constructeur demande trois <code>String</code>, que Spring ne peut pas deviner. Déclare-le avec une méthode <strong><code>@Bean</code></strong>, dans une classe <strong><code>JdbcConfig</code></strong> (package <code>jdbc</code>), annotée <code>@Configuration</code>. Les identifiants viennent du fichier <code>.env</code>, lu par Spring (cours, section 9) :</p>
+<ol>
+<li><p>Dans <code>application.properties</code>, ajoute :</p>
+<figure class="code">
+  <figcaption>Properties</figcaption>
+<pre><code class="language-properties">spring.config.import=optional:file:.env[.properties]</code></pre>
+</figure></li>
+<li><p>Écris <code>JdbcConfig</code> :</p>
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Configuration
+public class JdbcConfig {
+
+    @Bean
+    public ConnectionFactory connectionFactory(
+            @Value("${POSTGRES_DB}") String database,
+            @Value("${POSTGRES_USER}") String user,
+            @Value("${POSTGRES_PASSWORD}") String password) {
+        return new ConnectionFactory("jdbc:postgresql://localhost:5432/" + database, user, password);
+    }
+}</code></pre>
+</figure></li>
+<li>Dans <code>ConnectionFactory</code>, supprime les deux méthodes <code>fromEnvironment</code> et <code>requiredEnv</code> : plus rien ne lit <code>System.getenv</code>.</li>
+<li><p><strong><code>JdbcExerciseRepositoryTest</code></strong> utilisait <code>fromEnvironment("forge_test")</code>. Il lit maintenant ses identifiants par Spring, et vise toujours <strong><code>forge_test</code></strong> :</p>
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@SpringBootTest
+public class JdbcExerciseRepositoryTest {
+
+    @Value("${POSTGRES_USER}")
+    private String user;
+
+    @Value("${POSTGRES_PASSWORD}")
+    private String password;
+
+    private ConnectionFactory connections;
+    private JdbcExerciseRepository repository;
+
+    @BeforeEach
+    void setUp() throws SQLException {
+        connections = new ConnectionFactory("jdbc:postgresql://localhost:5432/forge_test", user, password);
+        repository = new JdbcExerciseRepository(connections);
+
+        try (Connection connection = connections.open();
+             PreparedStatement statement = connection.prepareStatement("TRUNCATE set_entries, workout_sessions, exercises")) {
+            statement.executeUpdate();
+        }
+    }
+    // … les 5 tests ne changent pas
+}</code></pre>
+</figure></li>
+</ol>
+<p>Les attributs <code>@Value</code> ne sont remplis <strong>qu'après</strong> la construction de l'objet : c'est pour ça que <code>connections</code> et <code>repository</code> sont créés dans le <code>@BeforeEach</code>, et non à leur déclaration.</p></li>
+<li><strong><code>InMemorySessionRepository</code></strong> : il n'existe pas encore de repository des séances branché sur la base. En attendant JPA au module 4, la version en mémoire redevient <strong>le repository de l'application</strong> : ramène-la dans <code>src/main/java</code>, dans le package <code>workout</code>, et annote-la avec <code>@Repository</code>. Tes tests continueront de l'utiliser.</li>
+</ul>
+
+<p>Lance l'application. <strong>Attendu</strong> : un nouveau refus. Quel bean manque, cette fois ?</p>
+
+<h3 id="les-notifiers">3. Les notifiers</h3>
+
+<ul>
+<li><strong><code>ConsoleRecordNotifier</code></strong> et <strong><code>CelebrationRecordNotifier</code></strong> : annote-les avec <code>@Component</code>.</li>
+<li><strong><code>FileRecordNotifier</code></strong> : son constructeur demande un <code>Path</code>. Déclare-le avec une méthode <code>@Bean</code>, dans une classe <strong><code>NotificationConfig</code></strong> (package <code>notification</code>), qui renvoie un <code>FileRecordNotifier</code> sur <code>Path.of("records.log")</code>.</li>
+</ul>
+
+<p>Lance l'application. <strong>Attendu</strong> : un refus d'un autre genre. Lis la liste des candidats, puis rends <strong><code>ConsoleRecordNotifier</code></strong> prioritaire avec <code>@Primary</code>.</p>
+
+<p>Lance encore : tu dois voir <code>Started ForgeApplication</code>.</p>
+
+<h3 id="le-scenario-au-demarrage">4. Le scénario au démarrage</h3>
+
+<ol>
+<li>Ajoute à <code>ExerciseService</code> une méthode <strong><code>listExercises()</code></strong>, qui renvoie tous les exercices du repository.</li>
+<li><p>Crée <strong><code>DemoScenario</code></strong>, dans un nouveau package <strong><code>demo</code></strong> :</p>
+<ul>
+<li>un <code>@Component</code>, actif seulement avec le profil <strong><code>demo</code></strong> (<code>@Profile("demo")</code>),</li>
+<li>qui implémente <code>CommandLineRunner</code>,</li>
+<li>qui reçoit <code>ExerciseService</code> et <code>WorkoutService</code> par son constructeur.</li>
+</ul></li>
+<li><p>Dans <code>run</code>, rejoue le scénario de ton ancien <code>Main</code>, avec une différence : les exercices <strong>existent déjà en base</strong> (ton <code>seed.sql</code>), donc tu ne les crées pas. La méthode ne contient <strong>que des appels aux deux services</strong>, dans cet ordre (exemple complet sur la bibliothèque : cours, section 7, « Écrire la méthode <code>run</code> ») :</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>#</th><th>Ce que fait le scénario</th><th>L'appel à utiliser</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Récupérer les exercices, et afficher leurs noms</td><td><code>exerciseService.listExercises()</code></td></tr>
+<tr><td>2</td><td>Retrouver « Développé couché » dans cette liste, et garder son id. S'il n'y est pas, lever une <code>IllegalStateException</code> explicite</td><td><code>stream()</code>, <code>filter</code>, <code>findFirst</code>, <code>orElseThrow</code>, <code>getId()</code></td></tr>
+<tr><td>3</td><td>Démarrer une séance <code>PUSH</code> à la date du jour, et garder son id</td><td><code>workoutService.startSession(LocalDate.now(), SessionType.PUSH)</code></td></tr>
+<tr><td>4</td><td>Enregistrer 80 kg × 8 @7, 85 kg × 6 @8 et 90 kg × 3 @9</td><td><code>workoutService.logSet(sessionId, exerciseId, reps, weightKg, rpe)</code>, trois fois</td></tr>
+<tr><td>5</td><td>Terminer la séance</td><td><code>workoutService.finishSession(sessionId)</code></td></tr>
+<tr><td>6</td><td>Tenter une 4e série, dans un <code>try / catch (IllegalStateException e)</code> qui affiche <code>e.getMessage()</code></td><td><code>workoutService.logSet(…)</code></td></tr>
+</tbody>
+</table>
+</div></li>
+</ol>
+
+<p>Lance avec le profil :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw spring-boot:run -Dspring-boot.run.profiles=demo</code></pre>
+</figure>
+
+<p><strong>Attendu</strong> :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>The following 1 profile is active: "demo"
+Started ForgeApplication in … seconds
+Exercices en base : [Développé couché, Squat]
+Nouveau record sur Développé couché : 1RM estimé 101,3 kg
+Nouveau record sur Développé couché : 1RM estimé 102,0 kg
+La séance est terminée, impossible d'ajouter une série</code></pre>
+</figure>
+
+<p>Lance aussi <strong>sans</strong> le profil : le scénario ne doit pas s'exécuter.</p>
+
+<p>Si les accents s'affichent mal dans Git Bash, c'est l'encodage de la console, pas ton code. Dans IntelliJ, ils s'affichent correctement.</p>
+
+<h3 id="le-test-de-l-assemblage">5. Le test de l'assemblage</h3>
+
+<p>Dans <code>ForgeApplicationTests</code>, ajoute un test <strong><code>usesConsoleNotifierByDefault</code></strong> :</p>
+
+<ul>
+<li>un attribut <code>RecordNotifier</code>, injecté avec <code>@Autowired</code>,</li>
+<li>qui vérifie, avec <code>assertInstanceOf</code>, que c'est bien un <code>ConsoleRecordNotifier</code>.</li>
+</ul>
+
+<p>✅ <code>./mvnw clean test</code> doit afficher <strong><code>Tests run: 28</code></strong>.</p>
+
+<h2 id="casse-le-expres">🔨 Casse-le exprès</h2>
+
+<ol>
+<li><strong>Choisir autrement</strong> : retire <code>@Primary</code>, et lance l'application. Puis, sur le paramètre <code>RecordNotifier</code> du constructeur de <code>WorkoutService</code>, ajoute <code>@Qualifier("celebrationRecordNotifier")</code>, et relance le scénario. Quel notifier annonce les records ? Ton <code>WorkoutServiceTest</code> a-t-il été affecté, et pourquoi ? Remets <code>@Primary</code>, et retire le <code>@Qualifier</code>.</li>
+<li><strong>La classe principale mal rangée</strong> : déplace <code>ForgeApplication</code> dans un sous-package <code>com.maxime.forge.app</code>, puis lance le scénario avec le profil <code>demo</code>. L'application démarre-t-elle ? Le scénario s'exécute-t-il ? Lance ensuite <code>./mvnw clean test</code>, et lis l'erreur de <code>ForgeApplicationTests</code>. Remets <code>ForgeApplication</code> à sa place.</li>
+</ol>
+
+<h2 id="criteres-de-validation">Critères de validation</h2>
+
+<ul class="checklist" data-key="m03-e02-tp-1">
+<li><input type="checkbox" id="m03-e02-tp-1-c1" checked><label for="m03-e02-tp-1-c1">Le package de base ne contient plus que <code>ForgeApplication</code></label></li>
+<li><input type="checkbox" id="m03-e02-tp-1-c2" checked><label for="m03-e02-tp-1-c2">L'application et les tests démarrent <strong>sans aucune variable d'environnement</strong> : les identifiants viennent du <code>.env</code>, lu par Spring</label></li>
+<li><input type="checkbox" id="m03-e02-tp-1-c3" checked><label for="m03-e02-tp-1-c3">Les services, les repositories et les notifiers sont des beans : par annotation, ou par une méthode <code>@Bean</code> quand leur constructeur demande des valeurs</label></li>
+<li><input type="checkbox" id="m03-e02-tp-1-c4" checked><label for="m03-e02-tp-1-c4"><code>ConsoleRecordNotifier</code> est le notifier par défaut, avec <code>@Primary</code></label></li>
+<li><input type="checkbox" id="m03-e02-tp-1-c5" checked><label for="m03-e02-tp-1-c5">Le scénario s'exécute avec le profil <code>demo</code>, et seulement avec lui</label></li>
+<li><input type="checkbox" id="m03-e02-tp-1-c6" checked><label for="m03-e02-tp-1-c6">Plus aucun <code>new</code> de service, de repository ou de notifier dans <code>src/main</code>, en dehors des méthodes <code>@Bean</code></label></li>
+<li><input type="checkbox" id="m03-e02-tp-1-c7" checked><label for="m03-e02-tp-1-c7"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 28</code></strong>, <code>BUILD SUCCESS</code></label></li>
+<li><input type="checkbox" id="m03-e02-tp-1-c8" checked><label for="m03-e02-tp-1-c8">Les 2 expériences du « casse-le exprès » sont faites, et le code est remis en ordre</label></li>
+<li><input type="checkbox" id="m03-e02-tp-1-c9" checked><label for="m03-e02-tp-1-c9">Les commits sont au format conventionnel, et poussés</label></li>
+</ul>
+
+<h2 id="commits-proposes">Commits proposés</h2>
+
+<ul>
+<li><code>refactor(workout): déplace WorkoutService dans le package workout</code></li>
+<li><code>feat: confie les services, les repositories et les notifiers au conteneur Spring</code></li>
+<li><code>feat(demo): rejoue le scénario de démonstration au démarrage, avec le profil demo</code></li>
+<li><code>test: vérifie le notifier injecté par défaut</code></li>
+<li><code>docs(module-03): valide l'étape 1 et ajoute le cours et le TP de l'étape 2</code></li>
+</ul>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-03-spring-boot/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

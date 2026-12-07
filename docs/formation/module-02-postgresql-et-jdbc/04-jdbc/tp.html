@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JDBC, se connecter et lire · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis tp.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 2 › Étape 4 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn " href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#travail-a-faire">Travail à faire</a></li>
+      <li><a href="#casse-le-expres">🔨 Casse-le exprès</a></li>
+      <li><a href="#criteres-de-validation">Critères de validation</a></li>
+      <li><a href="#commits-proposes">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 2 · PostgreSQL et JDBC · Étape 4 · Travaux pratiques</p>
+      <h1>JDBC, se connecter et lire</h1>
+      <div class="meta"><span class="chip accent">✅ terminé</span></div>
+    </section>
+
+<p><strong>Objectif</strong> : écrire un petit programme Java qui se connecte à la base de Forge, et y retrouve les exercices, les séries de ta séance et ton meilleur 1RM. Les requêtes, tu les as déjà écrites à l'étape 3 : il s'agit maintenant de les envoyer depuis Java, et d'en lire les résultats.</p>
+
+<p>Tout se passe sur la branche <code>module-02-postgresql-jdbc</code>. La base doit tourner (<code>docker compose up -d</code>), avec le jeu de données de <code>seed.sql</code>.</p>
+
+<h2 id="travail-a-faire">Travail à faire</h2>
+
+<h3 id="le-driver-postgresql">1. Le driver PostgreSQL</h3>
+
+<p>Ajoute la dépendance dans le <code>pom.xml</code> :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>groupId</th><th>artifactId</th><th>version</th><th>scope</th></tr></thead>
+<tbody>
+<tr><td><code>org.postgresql</code></td><td><code>postgresql</code></td><td><code>42.7.14</code> (la dernière sur Maven Central)</td><td><code>runtime</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Recharge Maven dans IntelliJ, puis vérifie :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">mvn dependency:tree</code></pre>
+</figure>
+
+<p>Tu dois y voir la ligne <code>org.postgresql:postgresql:jar:42.7.14:runtime</code>.</p>
+
+<h3 id="la-classe-jdbcdemo">2. La classe <code>JdbcDemo</code></h3>
+
+<p>Dans <code>com.maxime.forge</code>, crée une classe <code>JdbcDemo</code>, avec :</p>
+
+<ul>
+<li><strong>une méthode <code>main</code></strong>, qui déclare <code>throws SQLException</code>,</li>
+<li><strong>une méthode privée <code>requiredEnv(String name)</code></strong>, qui lit une variable d'environnement et lève une <code>IllegalStateException</code> explicite si elle est absente ou vide,</li>
+<li><strong>l'URL de connexion</strong>, construite avec la variable <code>POSTGRES_DB</code> : <code>jdbc:postgresql://localhost:5432/</code> suivi du nom de la base.</li>
+</ul>
+
+<p>L'utilisateur et le mot de passe viennent de <code>POSTGRES_USER</code> et <code>POSTGRES_PASSWORD</code>. <strong>Aucun secret dans le code.</strong></p>
+
+<h3 id="les-variables-d-environnement">3. Les variables d'environnement</h3>
+
+<ol>
+<li>Lance <code>JdbcDemo</code> une première fois depuis IntelliJ. Il doit <strong>échouer immédiatement</strong>, avec ton message « Variable d'environnement manquante ». C'est ton <em>fail fast</em> qui fonctionne.</li>
+<li><p><strong>Run → Edit Configurations…</strong>, choisis <code>JdbcDemo</code>, puis remplis <strong>Environment variables</strong>. Si le champ n'apparaît pas, passe par <strong>Modify options → Environment variables</strong>.</p>
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>POSTGRES_USER=forge;POSTGRES_PASSWORD=ton-mot-de-passe;POSTGRES_DB=forge</code></pre>
+</figure></li>
+<li>Relance.</li>
+</ol>
+
+<h3 id="ce-que-le-programme-doit-afficher">4. Ce que le programme doit afficher</h3>
+
+<p>Une seule <code>Connection</code>, ouverte au début dans un <code>try-with-resources</code>. Chaque <code>PreparedStatement</code> et chaque <code>ResultSet</code> a aussi son propre <code>try-with-resources</code>. Les requêtes sont écrites dans des blocs de texte <code>"""</code>, et nomment leurs colonnes (pas de <code>SELECT *</code>).</p>
+
+<p><strong>a. La version de la base</strong></p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Connecté à PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2)</code></pre>
+</figure>
+
+<p><strong>b. Les exercices, triés par nom</strong></p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Développé couché (CHEST)
+Squat (LEGS)</code></pre>
+</figure>
+
+<p><strong>c. Les séries de la séance</strong>, dans l'ordre. L'identifiant de la séance est passé en <strong>paramètre <code>?</code></strong>, et non écrit dans le texte de la requête.</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Série 1 : Développé couché, 80.00 kg × 8 @7.0
+Série 2 : Développé couché, 85.00 kg × 6 @8.0
+Série 3 : Développé couché, 90.00 kg × 3 @9.0</code></pre>
+</figure>
+
+<p><strong>d. Le meilleur 1RM par exercice</strong> (ta requête <strong>e</strong> de l'étape 3)</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Meilleur 1RM, Développé couché : 102.00 kg</code></pre>
+</figure>
+
+<h3 id="une-question-pour-preparer-l-etape-5">5. Une question pour préparer l'étape 5</h3>
+
+<p>Essaie de construire un objet <code>Exercise</code> à partir d'une ligne que tu viens de lire. <strong>À observer</strong> : que devient l'identifiant lu en base ? Ne cherche pas à corriger : ce sera le point de départ de l'étape 5.</p>
+
+<h2 id="casse-le-expres">🔨 Casse-le exprès</h2>
+
+<p>Lis à chaque fois le message complet de l'exception, puis remets tout en ordre.</p>
+
+<ol>
+<li><strong>La base est arrêtée</strong> : <code>docker compose stop</code>, puis lance le programme. Relance la base ensuite avec <code>docker compose start</code>.</li>
+<li><strong>Le mauvais mot de passe</strong> : change-le dans la configuration de lancement.</li>
+<li><strong>Le driver absent</strong> : mets la dépendance PostgreSQL en commentaire, puis recharge Maven. <strong>À observer</strong> : ton code <strong>compile-t-il</strong> toujours ? Et à l'exécution ?</li>
+<li><strong>Une colonne qui n'existe pas</strong> : lis <code>rows.getString("nom")</code> au lieu de <code>"name"</code>.</li>
+<li><strong>Le curseur oublié</strong> : pour les exercices, remplace ta boucle <code>while (rows.next())</code> par une lecture directe de la première ligne, sans appeler <code>next()</code>.</li>
+</ol>
+
+<h2 id="criteres-de-validation">Critères de validation</h2>
+
+<ul class="checklist" data-key="m02-e04-tp-1">
+<li><input type="checkbox" id="m02-e04-tp-1-c1" checked><label for="m02-e04-tp-1-c1">Le driver est dans le <code>pom.xml</code>, en version <code>42.7.14</code> et en scope <code>runtime</code></label></li>
+<li><input type="checkbox" id="m02-e04-tp-1-c2" checked><label for="m02-e04-tp-1-c2">Aucun secret dans le code : les trois valeurs viennent des variables d'environnement, avec un <em>fail fast</em> si l'une manque</label></li>
+<li><input type="checkbox" id="m02-e04-tp-1-c3" checked><label for="m02-e04-tp-1-c3">Le programme affiche la version de la base, les 2 exercices, les 3 séries et le meilleur 1RM (102.00 kg)</label></li>
+<li><input type="checkbox" id="m02-e04-tp-1-c4" checked><label for="m02-e04-tp-1-c4">L'identifiant de la séance est passé en paramètre <code>?</code></label></li>
+<li><input type="checkbox" id="m02-e04-tp-1-c5" checked><label for="m02-e04-tp-1-c5">Chaque <code>Connection</code>, <code>PreparedStatement</code> et <code>ResultSet</code> est fermé par un <code>try-with-resources</code></label></li>
+<li><input type="checkbox" id="m02-e04-tp-1-c6" checked><label for="m02-e04-tp-1-c6">Les 5 expériences du « casse-le exprès » sont faites, et le code est remis en ordre</label></li>
+<li><input type="checkbox" id="m02-e04-tp-1-c7" checked><label for="m02-e04-tp-1-c7">Les commits sont au format conventionnel, et poussés</label></li>
+</ul>
+
+<h2 id="commits-proposes">Commits proposés</h2>
+
+<ul>
+<li><code>build: ajoute le driver JDBC PostgreSQL</code></li>
+<li><code>feat(jdbc): lit les exercices, les séries et les records avec JDBC</code></li>
+<li><code>docs(module-02): ajoute le cours et le TP de l'étape 4</code></li>
+</ul>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-02-postgresql-et-jdbc/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

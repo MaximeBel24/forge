@@ -35,9 +35,9 @@ docs/
 | `formation/module-XX/NN-étape/tp.html` | Les consignes de l'étape, les critères de validation et les commits attendus | Pendant que tu codes |
 | [`decisions/`](decisions) | Les ADR : une page courte par choix technique (contexte, options, décision, conséquences). Elles décrivent le projet, pas la formation | Chaque fois qu'on choisit une techno ou une architecture |
 
-Jusqu'à l'étape 2 du module 4, les cours et les TP sont en Markdown (`cours.md`, `tp.md`). Depuis l'étape 3 du module 4, ce sont des pages HTML. Le dossier d'une étape peut aussi accueillir ses fichiers annexes : un schéma, des exemples de requêtes, une capture.
+Les cours et les TP sont des pages HTML, qui partagent le style et les scripts de [`assets/`](assets). Les plus anciens ont été écrits en Markdown, puis convertis : leur contenu n'a pas changé. Le [sommaire HTML](index.html) relie toutes les étapes et cherche un mot dans toute la formation. Son index de recherche se reconstruit après chaque nouveau support : `node docs/tools/build-search-index.mjs`. Le dossier d'une étape peut aussi accueillir ses fichiers annexes : un schéma, des exemples de requêtes, une capture.
 
-**Astuce IntelliJ** : clic droit sur une page HTML → **Open In** → **Browser** pour l'ouvrir dans ton navigateur, à côté de ton code. Pour un ancien support `.md`, le bouton **Preview**, en haut à droite du fichier, affiche le rendu mis en forme.
+**Astuce IntelliJ** : clic droit sur `docs/index.html` → **Open In** → **Browser** pour ouvrir le sommaire dans ton navigateur, à côté de ton code. Pour un fichier `.md` (les sommaires des modules, les ADR), le bouton **Preview**, en haut à droite du fichier, affiche le rendu mis en forme.
 
 ## Progression
 
@@ -106,7 +106,7 @@ Chaque module livre une vraie fonctionnalité de Forge. La théorie arrive au mo
 | Module | Ce que Forge sait faire à la fin | « Casse-le exprès » |
 |---|---|---|
 | 9 | Un endpoint qui envoie une question au modèle et renvoie sa réponse, avec le nombre de tokens et le coût de l'appel | Même question 5 fois à température 0, puis à 1. Prompt de 10 lignes contre prompt de 2 000 lignes : compare le coût |
-| 10 | « Squat 4×8 à 100 kg, dernière série dure » devient une `WorkoutSession` validée et enregistrée | Phrases ambiguës (« 3 séries de pompes »), unités mélangées (lbs/kg), JSON invalide : tu gères l'erreur, la validation et le nouvel essai |
+| 10 | « Squat 4×8 à 100 kg, dernière série dure » devient un `Workout` validé et enregistré | Phrases ambiguës (« 3 séries de pompes »), unités mélangées (lbs/kg), JSON invalide : tu gères l'erreur, la validation et le nouvel essai |
 | 11 | Une suite JUnit de 30 phrases de saisie avec l'objet attendu, lancée à chaque modification de prompt | Tu « améliores » le prompt et tu regardes les evals montrer ce qui a régressé ailleurs |
 | 12 | Le coach répond mot à mot dans l'app, pendant qu'il génère | Même réponse longue avec et sans streaming : compare le ressenti. Coupe le réseau en plein milieu |
 | 13 | « Est-ce que je progresse au développé couché depuis 2 mois ? » : le modèle appelle tes services de statistiques et répond avec tes vrais chiffres | Un outil mal décrit et le modèle se trompe d'appel. Tente de lire les séances d'un autre utilisateur, puis bloque-le |

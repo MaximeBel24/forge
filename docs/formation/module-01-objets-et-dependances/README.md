@@ -16,10 +16,10 @@
 
 | Étape | Cours | TP | État |
 |---|---|---|---|
-| 1. Le modèle | [Cours](01-modele/cours.md) | [TP](01-modele/tp.md) | ✅ |
-| 2. Les services, version naïve | [Cours](02-services/cours.md) | [TP](02-services/tp.md) | ✅ |
-| 3. L'injection de dépendances | [Cours](03-injection-de-dependances/cours.md) | [TP](03-injection-de-dependances/tp.md) | ✅ |
-| 4. Casse-le exprès : ce que l'injection de dépendances a changé | [Cours](04-casse-le-expres/cours.md) | [TP](04-casse-le-expres/tp.md) | ✅ |
+| 1. Le modèle | [Cours](01-modele/cours.html) | [TP](01-modele/tp.html) | ✅ |
+| 2. Les services, version naïve | [Cours](02-services/cours.html) | [TP](02-services/tp.html) | ✅ |
+| 3. L'injection de dépendances | [Cours](03-injection-de-dependances/cours.html) | [TP](03-injection-de-dependances/tp.html) | ✅ |
+| 4. Casse-le exprès : ce que l'injection de dépendances a changé | [Cours](04-casse-le-expres/cours.html) | [TP](04-casse-le-expres/tp.html) | ✅ |
 
 Tout le code va dans le package `com.maxime.forge`.
 

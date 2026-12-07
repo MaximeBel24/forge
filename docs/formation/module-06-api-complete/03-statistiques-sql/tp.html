@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Les statistiques en SQL avancé · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 6 › Étape 3 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn" href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#t1">1. Renommer la base</a></li>
+      <li><a href="#t2">2. Le volume par semaine</a></li>
+      <li><a href="#t3">3. La progression d'un exercice</a></li>
+      <li><a href="#t4">4. Les tests</a></li>
+      <li><a href="#t5">5. Mesurer sur un million de séries</a></li>
+      <li><a href="#t6">6. L'index</a></li>
+      <li><a href="#t7">7. L'atelier git bisect</a></li>
+      <li><a href="#casse">🔨 Casse-le exprès</a></li>
+      <li><a href="#criteres">Critères de validation</a></li>
+      <li><a href="#commits">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 6 · Étape 3 · Travaux pratiques</p>
+      <h1>Les statistiques en SQL avancé</h1>
+      <p class="lead">La base parle enfin la langue du code. Puis Forge apprend à compter : ton volume semaine après semaine, ta progression exercice par exercice. Tu mesures ensuite ce que coûte une requête sur un million de séries, et tu traques un bug à travers quarante commits.</p>
+      <div class="meta">
+        <span class="chip accent">🔄 En cours</span>
+        <span class="chip">Branche module-06-api-complete</span>
+        <span class="chip">Cible : 103 tests</span>
+      </div>
+    </section>
+
+    <div class="callout ok">
+      <div class="callout-title">✅ Déjà fait pour toi</div>
+      <p>Le code Java parle déjà de <code>Workout</code> : <code>Workout</code>, <code>WorkoutService</code>, <code>WorkoutRepository</code>, et <code>WorkoutController</code> sur <code>/api/workouts</code> (l'ancienne adresse <code>/api/sessions</code> n'existe plus). C'est le commit <code>refactor(workout)</code>. La base, elle, dit encore <code>workout_sessions</code> : c'est la section 1.</p>
+      <p>Les nouveaux tests sont dans ton dossier, et les huit anciens qui écrivaient du SQL utilisent déjà les nouveaux noms (<code>workouts</code>, <code>workout_id</code>). Ils ne compileront qu'une fois les sections 2 et 3 terminées : c'est normal. Le dossier de l'étape contient aussi deux scripts, pour les sections 5 et 7.</p>
+    </div>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t1">
+      <h3><span class="step">1</span> Renommer la base</h3>
+      <div class="files">
+        <span class="chip">db/migration/V4__rename_sessions_to_workouts.sql</span>
+        <span class="chip">workout/Workout.java</span>
+      </div>
+
+      <p><strong>a. Sauvegarder, et refaire une copie fraîche.</strong> L'application arrêtée, dans Git Bash. La copie de l'étape 2 date d'avant la V3 : on la remplace.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">docker compose exec -T db pg_dump -U forge forge &gt; forge-backup.sql
+docker compose exec db dropdb -U forge forge_copie
+docker compose exec db createdb -U forge forge_copie
+docker compose exec -T db psql -U forge -d forge_copie &lt; forge-backup.sql</code></pre>
+      </figure>
+
+      <p><strong>b. Repérer ce qui porte encore le mot « session ».</strong></p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">docker compose exec db psql -U forge -d forge_copie -c "SELECT conrelid::regclass AS table_name, conname, contype FROM pg_constraint WHERE conname LIKE '%session%' ORDER BY 1, 2"</code></pre>
+      </figure>
+      <p class="question">❓ Lesquelles faut-il renommer, et lesquelles peuvent garder leur nom ? (<a href="cours.html#renommer">cours, section 1</a>)</p>
+
+      <p><strong>c. Écrire la V4.</strong> Sur le modèle de la boutique :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Aujourd'hui</th><th>Demain</th></tr></thead>
+          <tbody>
+            <tr><td>table <code>workout_sessions</code></td><td><code>workouts</code></td></tr>
+            <tr><td>colonnes <code>session_date</code>, <code>session_type</code></td><td><code>workout_date</code>, <code>workout_type</code></td></tr>
+            <tr><td>colonne <code>set_entries.session_id</code></td><td><code>workout_id</code></td></tr>
+            <tr><td>index <code>one_session_in_progress</code></td><td><code>one_workout_in_progress</code></td></tr>
+            <tr><td>les contraintes de type <code>p</code>, <code>f</code> et <code>c</code> trouvées en <strong>b</strong></td><td>le même nom, avec la nouvelle table et la nouvelle colonne : <code>workouts_pkey</code>, <code>workouts_workout_type_check</code>…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p><strong>d. Lancer sur la copie, sans toucher à <code>Workout</code>.</strong></p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">POSTGRES_DB=forge_copie ./mvnw spring-boot:run -Dmaven.test.skip=true</code></pre>
+      </figure>
+      <p class="question">❓ La V4 est-elle appliquée ? Pourquoi l'application refuse-t-elle quand même de démarrer ? (<a href="cours.html#renommer">cours, section 1</a>, « L'entité suit »)</p>
+
+      <p><strong>e. Mettre <code>Workout</code> à jour</strong> : <code>@Table</code>, les deux <code>@Column</code> et le <code>@JoinColumn</code>. Relance la même commande : cette fois, l'application démarre. Vérifie le résultat :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">docker compose exec db psql -U forge -d forge_copie -c "\d workouts"
+docker compose exec db psql -U forge -d forge_copie -c "\d set_entries"</code></pre>
+      </figure>
+      <p>Aucun « session » dans les noms affichés, et le <code>CHECK</code> parle de <code>workout_type</code>.</p>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Une V4 à corriger après coup ?</div>
+        <p>Une fois appliquée sur la copie, Flyway refusera le fichier modifié. Recommence la copie (les trois dernières commandes de <strong>a</strong>), en relisant bien le nom de la base : <strong><code>forge_copie</code></strong>.</p>
+      </div>
+
+      <p><strong>f. La vraie base.</strong> La répétition est concluante : <code>./mvnw spring-boot:run</code>. Dans un autre onglet, <code>curl "http://localhost:8090/api/workouts?size=2"</code> liste toujours tes séances.</p>
+    </section>
+
+    <section class="task" id="t2">
+      <h3><span class="step">2</span> Le volume par semaine</h3>
+      <div class="files">
+        <span class="chip">stats/WeeklyVolume.java</span>
+        <span class="chip">stats/WeeklyVolumeResponse.java</span>
+        <span class="chip">stats/StatsRepository.java</span>
+        <span class="chip">stats/StatsService.java</span>
+        <span class="chip">stats/StatsController.java</span>
+      </div>
+      <p>Un nouveau package <code>com.maxime.forge.stats</code>, sur le modèle des ventes par semaine de la boutique (<a href="cours.html#semaines">cours, sections 2</a>, <a href="cours.html#fenetres">3</a> et <a href="cours.html#api">4</a>).</p>
+      <ol>
+        <li><strong><code>WeeklyVolume</code></strong> : <code>LocalDate weekStart</code>, <code>long workouts</code>, <code>double volumeKg</code>, <code>double movingAverageKg</code>.</li>
+        <li><strong><code>StatsRepository</code></strong>, une classe <code>@Repository</code> avec un <code>JdbcClient</code> : <code>List&lt;WeeklyVolume&gt; weeklyVolume(LocalDate from, LocalDate to)</code>.
+          <ul>
+            <li>une ligne par semaine <strong>entière</strong>, du lundi de <code>from</code> à la semaine de <code>to</code>, semaines vides comprises,</li>
+            <li>seulement les séances <code>FINISHED</code>,</li>
+            <li>le volume : la somme des <code>reps × weight_kg</code> ; <code>workouts</code> : le nombre de séances,</li>
+            <li>la moyenne mobile sur les quatre dernières semaines, arrondie au dixième.</li>
+          </ul>
+        </li>
+        <li><strong><code>StatsService</code></strong> : <code>List&lt;WeeklyVolume&gt; weeklyVolume(LocalDate from, LocalDate to)</code>. Si <code>from</code> est après <code>to</code> : <code>IllegalArgumentException</code>, message exact <code>La date de début doit précéder la date de fin.</code></li>
+        <li><strong><code>WeeklyVolumeResponse</code></strong> : <code>List&lt;WeeklyVolume&gt; weeks</code>.</li>
+        <li><strong><code>StatsController</code></strong>, sous <code>/api/stats</code> : <code>GET /api/stats/weekly-volume?from=2026-11-02&amp;to=2026-11-29</code>, les deux dates obligatoires, au format ISO.</li>
+      </ol>
+      <p><strong>Conseil</strong> : écris d'abord la requête dans psql, avec des dates en dur, sur ta vraie base. Un <code>SELECT</code> ne modifie rien. Puis colle-la dans Java, avec <code>:from</code> et <code>:to</code> à la place des dates.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · essayer une requête</figcaption>
+<pre><code class="language-bash">docker compose exec -T db psql -U forge -d forge &lt;&lt;'SQL'
+SELECT date_trunc('week', DATE '2026-11-04')::date;
+SQL</code></pre>
+      </figure>
+    </section>
+
+    <section class="task" id="t3">
+      <h3><span class="step">3</span> La progression d'un exercice</h3>
+      <div class="files">
+        <span class="chip">stats/ExerciseProgress.java</span>
+        <span class="chip">stats/ExerciseProgression.java</span>
+        <span class="chip">stats/StatsRepository.java</span>
+        <span class="chip">stats/StatsService.java</span>
+        <span class="chip">stats/StatsController.java</span>
+      </div>
+      <p>Sur le modèle de l'historique des prix (<a href="cours.html#fenetres">cours, section 3</a>, « <code>lag</code> »).</p>
+      <ol>
+        <li><strong><code>ExerciseProgress</code></strong> : <code>LocalDate date</code>, <code>double topWeightKg</code>, <code>Double previousTopWeightKg</code>, <code>double bestSoFarKg</code>, <code>boolean personalRecord</code>.</li>
+        <li><strong><code>StatsRepository</code></strong> : <code>List&lt;ExerciseProgress&gt; progression(UUID exerciseId)</code>, une ligne par séance <code>FINISHED</code> qui contient l'exercice, dans l'ordre chronologique (puis par identifiant) :
+          <ul>
+            <li><code>topWeightKg</code> : la charge la plus lourde de la séance pour cet exercice,</li>
+            <li><code>previousTopWeightKg</code> : celle de la séance précédente, vide pour la première,</li>
+            <li><code>bestSoFarKg</code> : la plus lourde jusqu'ici, cette séance comprise,</li>
+            <li><code>personalRecord</code> : strictement plus lourde que toutes les précédentes. La première séance en est un.</li>
+          </ul>
+        </li>
+        <li><strong><code>ExerciseProgression</code></strong> : <code>UUID exerciseId</code>, <code>String exerciseName</code>, <code>List&lt;ExerciseProgress&gt; workouts</code>.</li>
+        <li><strong><code>StatsService</code></strong> : <code>ExerciseProgression progression(UUID exerciseId)</code>, qui passe par <code>ExerciseService.getExercise</code> : un exercice inconnu donne un <code>404</code>.</li>
+        <li><strong><code>StatsController</code></strong> : <code>GET /api/stats/exercises/{exerciseId}/progression</code>.</li>
+      </ol>
+      <p>Pourquoi la charge, et pas le 1RM estimé ? <a href="cours.html#fenetres">Cours, section 3</a>, « Ce qu'on ne calcule pas en SQL ».</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="t4">
+      <h2><span class="num">4</span> Les tests</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Classe</th><th>Tests</th><th>Ce qu'ils prouvent</th></tr></thead>
+          <tbody>
+            <tr><td><code>DatabaseSchemaTest</code></td><td>4</td><td>la table, les colonnes, l'index et les contraintes portent les nouveaux noms ; l'index de la section 6 existe</td></tr>
+            <tr><td><code>StatsRepositoryTest</code></td><td>7</td><td>les semaines vides, la moyenne sur quatre semaines, les semaines entières, la séance en cours ignorée ; la progression, la première séance, un exercice jamais fait</td></tr>
+            <tr><td><code>StatsControllerTest</code></td><td>6</td><td>les deux endpoints, les trois <code>400</code> et le <code>404</code></td></tr>
+            <tr><td>8 classes existantes</td><td>0</td><td>seulement leur SQL, passé aux nouveaux noms</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure class="code terminal">
+        <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw clean test</code></pre>
+      </figure>
+      <p>Attendu à ce stade : <code>Tests run: 103</code>, avec <strong>un seul échec</strong>, <code>DatabaseSchemaTest.setsAreIndexedByExercise</code> : il attend l'index de la section 6.</p>
+      <p>Puis essaie tes endpoints sur ta vraie base, l'application lancée :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">curl "http://localhost:8090/api/stats/weekly-volume?from=2026-10-01&amp;to=2026-12-06"
+curl "http://localhost:8090/api/exercises"
+curl "http://localhost:8090/api/stats/exercises/&lt;id du développé couché&gt;/progression"</code></pre>
+      </figure>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t5">
+      <h3><span class="step">5</span> Mesurer sur un million de séries</h3>
+      <div class="files"><span class="chip">03-statistiques-sql/donnees-de-charge.sql</span></div>
+      <p>Tes quelques séances ne suffisent pas à mesurer quoi que ce soit (<a href="cours.html#index">cours, section 6</a>, « Quand l'index n'aide pas »). On fabrique une base de charge : <code>forge_perf</code>, une copie de ta base en V4, plus 50 000 séances et un million de séries.</p>
+
+      <p><strong>a. La base de charge.</strong> L'application arrêtée :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">docker compose exec -T db pg_dump -U forge forge &gt; forge-v4-backup.sql
+docker compose exec db createdb -U forge forge_perf
+docker compose exec -T db psql -U forge -d forge_perf &lt; forge-v4-backup.sql
+docker compose exec -T db psql -U forge -d forge_perf &lt; docs/formation/module-06-api-complete/03-statistiques-sql/donnees-de-charge.sql</code></pre>
+      </figure>
+      <p>Le script s'arrête tout seul sur une autre base que <code>forge_perf</code>. Il finit par compter : 30 exercices, 50 000 séances et 1 000 000 de séries <strong>de plus</strong> que dans ta base. L'exercice <code>…000000000007</code> est rare (environ 800 séries), l'exercice <code>…000000000001</code> est dans la moitié des séries.</p>
+
+      <p><strong>b. Les mesures, sans index.</strong> Lance chaque requête <strong>deux fois</strong>, et note la seconde (<a href="cours.html#explain">cours, section 5</a>) :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · un modèle de mesure</figcaption>
+<pre><code class="language-bash">docker compose exec -T db psql -U forge -d forge_perf &lt;&lt;'SQL'
+EXPLAIN ANALYZE SELECT * FROM set_entries WHERE exercise_id = '00000000-0000-0000-0000-000000000007';
+SQL</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Mesure</th><th>Ce qu'il faut écrire après <code>EXPLAIN ANALYZE</code></th></tr></thead>
+          <tbody>
+            <tr><td>A. les séries d'un exercice rare</td><td>le <code>SELECT</code> du modèle</td></tr>
+            <tr><td>B. la progression d'un exercice rare</td><td><strong>ta</strong> requête de <code>progression</code>, avec <code>'00000000-0000-0000-0000-000000000007'</code> à la place de <code>:exerciseId</code></td></tr>
+            <tr><td>C. les séries d'un exercice fréquent</td><td>le <code>SELECT</code> du modèle, avec l'exercice <code>…001</code></td></tr>
+            <tr><td>D. supprimer un exercice sans série</td><td>voir ci-dessous : dans une transaction annulée</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure class="code terminal">
+        <figcaption>Git Bash · la mesure D</figcaption>
+<pre><code class="language-bash">docker compose exec -T db psql -U forge -d forge_perf &lt;&lt;'SQL'
+BEGIN;
+INSERT INTO exercises VALUES ('00000000-0000-0000-0000-000000000999', 'Exercice jamais fait', 'ARMS');
+EXPLAIN ANALYZE DELETE FROM exercises WHERE id = '00000000-0000-0000-0000-000000000999';
+ROLLBACK;
+SQL</code></pre>
+      </figure>
+      <p>Pour chaque mesure, note le nœud qui lit <code>set_entries</code> et l'<code>Execution Time</code>. Pour D, la ligne <code>Trigger for constraint …</code>.</p>
+      <p class="question">❓ Pour A, combien de lignes PostgreSQL lit-il pour rien ? Pourquoi D est-il lent, alors que l'exercice supprimé n'a aucune série ?</p>
+    </section>
+
+    <section class="task" id="t6">
+      <h3><span class="step">6</span> L'index</h3>
+      <div class="files"><span class="chip">db/migration/V5__index_sets_by_exercise.sql</span></div>
+
+      <p><strong>a. Sur <code>forge_perf</code> d'abord.</strong> Crée l'index nommé <code>set_entries_exercise_id_idx</code>, sur <code>set_entries (exercise_id)</code>, avec le même modèle de commande, puis refais les quatre mesures.</p>
+      <p class="question">❓ Quels nœuds ont changé ? Pourquoi C gagne-t-il si peu ? Pourquoi B gagne-t-il moins que A ? (<a href="cours.html#index">cours, section 6</a>)</p>
+
+      <p><strong>b. Une dernière mesure</strong>, l'index en place : la mesure A, avec <code>exercise_id::text</code> à la place de <code>exercise_id</code>.</p>
+      <p class="question">❓ L'index est là. Pourquoi PostgreSQL ne s'en sert-il plus ?</p>
+
+      <p><strong>c. La V5.</strong> L'index a fait ses preuves : il entre dans une migration, avec le même nom. Lance l'application, puis les tests.</p>
+      <p>✅ Attendu : <strong><code>Tests run: 103</code></strong>, <code>BUILD SUCCESS</code>.</p>
+      <p>Garde <code>forge_perf</code> pour le deuxième « casse-le », puis supprime-la : <code>docker compose exec db dropdb -U forge forge_perf</code>. Elle pèse une centaine de mégaoctets.</p>
+    </section>
+
+    <section class="task" id="t7">
+      <h3><span class="step">7</span> L'atelier git bisect</h3>
+      <div class="files"><span class="chip">03-statistiques-sql/atelier-bisect.sh</span></div>
+      <p>Le script fabrique, <strong>à côté</strong> de Forge, un petit dépôt Java de 40 commits. Forge n'est pas touché : rien à commiter dans cette section.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash, depuis la racine de Forge</figcaption>
+<pre><code class="language-bash">bash docs/formation/module-06-api-complete/03-statistiques-sql/atelier-bisect.sh
+cd ../forge-atelier-bisect/projet
+sh ../verifie.sh</code></pre>
+      </figure>
+      <p>Le juge annonce <code>FAUX : volume = 674.0 au lieu de 675.0</code>. Au premier commit, le calcul était juste. Le coupable est quelque part entre les deux.</p>
+      <ol>
+        <li><strong>À la main</strong> (<a href="cours.html#bisect">cours, section 7</a>) : démarre une session, donne le mauvais et le bon commit. À chaque commit proposé, lance <code>sh ../verifie.sh</code>, et réponds selon ce qu'il affiche : <code>OK</code>, <code>FAUX</code> ou <code>NE COMPILE PAS</code>. Compte tes essais, note le coupable, puis <code>git bisect reset</code>.</li>
+        <li><strong>Automatiquement</strong> : la même recherche avec <code>git bisect run sh ../verifie.sh</code>. Le même coupable ?</li>
+        <li><strong>Comprendre</strong> : <code>git show &lt;coupable&gt;</code>.</li>
+        <li><strong>Réparer</strong> : <code>git revert &lt;coupable&gt;</code>, puis <code>sh ../verifie.sh</code>.</li>
+      </ol>
+      <p class="question">❓ Pourquoi 674 et pas 675 ? Combien d'essais pour 40 commits, et combien en faudrait-il pour 1 000 ?</p>
+      <p>Pour revenir dans Forge : <code>cd ../../forge</code>. Une fois le deuxième « casse-le » fait, tu peux supprimer le dossier <code>forge-atelier-bisect</code>.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="casse">
+      <h2><span class="num">🔨</span> Casse-le exprès</h2>
+      <div class="breaker">
+        <h3>1. Le statut au mauvais endroit</h3>
+        <ol>
+          <li>Dans <code>weeklyVolume</code>, retire la condition sur le statut du <code>LEFT JOIN … ON</code>, et mets-la dans un <code>WHERE</code>, juste avant le <code>GROUP BY</code>.</li>
+          <li>Lance <code>StatsRepositoryTest</code>. Combien de tests échouent ?</li>
+          <li>Quelles semaines ont disparu ? Pourquoi justement celles-là ?</li>
+          <li>Remets la condition dans le <code>ON</code>.</li>
+        </ol>
+        <p class="question">❓ La séance en cours de la dernière semaine est-elle comptée dans l'une ou l'autre version ? (<a href="cours.html#semaines">cours, section 2</a>)</p>
+      </div>
+      <div class="breaker">
+        <h3>2. Un juge qui ment</h3>
+        <ol>
+          <li>Dans le dossier <code>forge-atelier-bisect</code>, copie <code>verifie.sh</code> en <code>juge-sans-125.sh</code>, et remplace son <code>exit 125</code> par <code>exit 1</code>.</li>
+          <li>Depuis <code>projet</code>, ton <code>revert</code> a réparé <code>HEAD</code> : pars du commit d'avant, <code>git bisect start HEAD~1 $(git rev-list --max-parents=0 HEAD)</code>, puis <code>git bisect run sh ../juge-sans-125.sh</code>.</li>
+          <li>Quel commit est accusé ? Lis-le avec <code>git show</code> : est-il coupable ?</li>
+          <li><code>git bisect reset</code>.</li>
+        </ol>
+        <p class="question">❓ Pourquoi git l'accuse-t-il ? Que faudrait-il prévoir pour lancer un jour <code>git bisect run</code> avec <code>./mvnw test</code> sur Forge ? (<a href="cours.html#bisect">cours, section 7</a>)</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="criteres">
+      <h2><span class="num">✓</span> Critères de validation</h2>
+      <div class="progress"><div data-progress-for="m06-e03"></div></div>
+      <p class="progress-label" data-progress-label-for="m06-e03"></p>
+      <ul class="checklist" data-key="m06-e03">
+        <li><input type="checkbox" id="c1"><label for="c1">La V4 a été répétée sur <code>forge_copie</code>, puis appliquée sur <code>forge</code></label></li>
+        <li><input type="checkbox" id="c2"><label for="c2">La table, ses colonnes, l'index et les contraintes citées par les messages portent les nouveaux noms, et <code>Workout</code> les suit</label></li>
+        <li><input type="checkbox" id="c3"><label for="c3"><code>GET /api/stats/weekly-volume</code> renvoie toutes les semaines, vides comprises, avec la moyenne mobile sur quatre semaines</label></li>
+        <li><input type="checkbox" id="c4"><label for="c4"><code>GET /api/stats/exercises/{id}/progression</code> renvoie la progression, et un <code>404</code> pour un exercice inconnu</label></li>
+        <li><input type="checkbox" id="c5"><label for="c5">Les quatre mesures sont faites avant et après l'index, et tu sais dire pourquoi C et B gagnent peu</label></li>
+        <li><input type="checkbox" id="c6"><label for="c6">La V5 crée l'index sur <code>forge</code></label></li>
+        <li><input type="checkbox" id="c7"><label for="c7"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 103</code></strong>, <code>BUILD SUCCESS</code></label></li>
+        <li><input type="checkbox" id="c8"><label for="c8">Le coupable de l'atelier est trouvé à la main, puis par <code>git bisect run</code>, et réparé par <code>git revert</code></label></li>
+        <li><input type="checkbox" id="c9"><label for="c9">Les deux « casse-le » sont faits, le code est remis en ordre, <code>forge_perf</code> est supprimée</label></li>
+        <li><input type="checkbox" id="c10"><label for="c10">Les commits sont au format conventionnel, et poussés</label></li>
+      </ul>
+    </section>
+
+    <section id="commits">
+      <h2><span class="num">⎇</span> Commits proposés</h2>
+      <div class="commit"><code>feat(db): renomme les séances en workouts dans la base</code></div>
+      <div class="commit"><code>feat(stats): ajoute le volume par semaine et la progression par exercice</code></div>
+      <div class="commit"><code>perf(db): indexe les séries par exercice</code></div>
+      <p>Les tests installés pour toi partent avec ces commits : l'ancien SQL et <code>DatabaseSchemaTest</code> avec le premier, les tests de <code>stats</code> avec le deuxième.</p>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-06-api-complete/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

@@ -17,8 +17,8 @@
 
 | Étape | Cours | TP | État |
 |---|---|---|---|
-| 1. Flyway et la première entité : les migrations, `Exercise` en JPA, le repository Spring Data | [Cours](01-flyway-et-premiere-entite/cours.md) | [TP](01-flyway-et-premiere-entite/tp.md) | ✅ |
-| 2. L'agrégat séance : `WorkoutSession` et ses séries en base, `@Transactional` | [Cours](02-agregat-seance/cours.md) | [TP](02-agregat-seance/tp.md) | ✅ |
+| 1. Flyway et la première entité : les migrations, `Exercise` en JPA, le repository Spring Data | [Cours](01-flyway-et-premiere-entite/cours.html) | [TP](01-flyway-et-premiere-entite/tp.html) | ✅ |
+| 2. L'agrégat séance : `WorkoutSession` et ses séries en base, `@Transactional` | [Cours](02-agregat-seance/cours.html) | [TP](02-agregat-seance/tp.html) | ✅ |
 | 3. Les requêtes sur mesure : le problème N+1, `@Query` en JPQL, la recherche, l'injection SQL | [Cours](03-requetes-sur-mesure/cours.html) | [TP](03-requetes-sur-mesure/tp.html) | ✅ |
 
 Tout le travail se fait sur la branche `module-04-jpa-et-flyway`, et le module se termine par une pull request.

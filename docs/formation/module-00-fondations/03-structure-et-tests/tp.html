@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Les dossiers, les packages et le premier test · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis tp.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 0 › Étape 3 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn " href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout no-toc">
+
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 0 · les fondations · Étape 3 · Travaux pratiques</p>
+      <h1>Les dossiers, les packages et le premier test</h1>
+      <div class="meta"><span class="chip accent">✅ terminé</span></div>
+    </section>
+
+<p><strong>Contexte</strong> : première vraie règle de Forge, le <strong>1RM estimé</strong> (formule d'Epley).</p>
+
+<p><strong>Travail à faire</strong></p>
+
+<ol>
+<li>Crée la structure <code>src/main/java</code>, <code>src/main/resources</code>, <code>src/test/java</code>, puis le package <code>com.maxime.forge</code> dans <code>main</code> et dans <code>test</code>.</li>
+<li><p>Crée <code>OneRepMax</code> avec <code>public static double estimate(double weightKg, int reps)</code> :</p>
+<ul>
+<li>si <code>reps == 1</code> : renvoie <code>weightKg</code>,</li>
+<li>sinon : <code>weightKg * (1 + reps / 30.0)</code>.</li>
+</ul></li>
+<li>Crée <code>OneRepMaxTest</code>, avec un <code>@DisplayName</code> sur chaque test :</li>
+</ol>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Test</th><th>Entrée</th><th>Attendu</th></tr></thead>
+<tbody>
+<tr><td><code>returnsLiftedWeightForSingleRep</code></td><td>100 kg × 1</td><td><code>100.0</code></td></tr>
+<tr><td><code>appliesEpleyFormulaFor8Reps</code></td><td>80 kg × 8</td><td><code>101.33</code> (marge <code>0.01</code>)</td></tr>
+<tr><td><code>appliesEpleyFormulaFor6Reps</code></td><td>85 kg × 6</td><td><code>102.0</code> (marge <code>0.01</code>)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Critères de validation</strong></p>
+
+<ul class="checklist" data-key="m00-e03-tp-1">
+<li><input type="checkbox" id="m00-e03-tp-1-c1" checked><label for="m00-e03-tp-1-c1">Les classes sont dans <code>com.maxime.forge</code>, pas dans le package par défaut</label></li>
+<li><input type="checkbox" id="m00-e03-tp-1-c2" checked><label for="m00-e03-tp-1-c2"><code>mvn test</code> affiche <code>Tests run: 3, Failures: 0</code> et <code>BUILD SUCCESS</code></label></li>
+</ul>
+
+<p><strong>🔨 Casse-le exprès</strong></p>
+
+<ol>
+<li>Remplace <code>30.0</code> par <code>30</code>. Quels tests échouent, et que dit le message ?</li>
+<li>Retire la marge du test 80 × 8.</li>
+<li>Renomme la classe de test en <code>OneRepMaxCheck</code>. Combien de tests s'exécutent ?</li>
+<li>Change la ligne <code>package</code> du test en <code>package com.maxime;</code>.</li>
+</ol>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-00-fondations/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

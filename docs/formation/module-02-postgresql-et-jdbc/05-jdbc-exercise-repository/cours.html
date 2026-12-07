@@ -1,0 +1,841 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Un repository JDBC · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 2 › Étape 5 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#reconstituer-un-objet-lu-en-base">1. Reconstituer un objet lu en base</a></li>
+      <li><a href="#une-exception-maison-pour-les-erreurs-de-stockage">2. Une exception maison pour les erreurs de stockage</a></li>
+      <li><a href="#une-fabrique-de-connexions">3. Une fabrique de connexions</a></li>
+      <li><a href="#save-ranger-ou-remplacer">4. <code>save</code> : ranger, ou remplacer</a></li>
+      <li><a href="#les-enums-entre-java-et-la-base">5. Les enums entre Java et la base</a></li>
+      <li><a href="#un-repository-jdbc-complet">6. Un repository JDBC complet</a></li>
+      <li><a href="#tester-un-repository-jdbc-le-test-d-integration">7. Tester un repository JDBC : le test d'intégration</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 2 · PostgreSQL et JDBC · Étape 5</p>
+      <h1>Un repository JDBC</h1>
+      <p class="lead">Écrire une vraie implémentation de <code>ExerciseRepository</code>, branchée sur PostgreSQL, et la tester contre une vraie base. En chemin : reconstituer un objet lu en base, transformer une <code>SQLException</code> en exception maison, et confier l'ouverture des connexions à un seul objet.</p>
+    </section>
+
+<h2 id="reconstituer-un-objet-lu-en-base"><span class="num">1</span> Reconstituer un objet lu en base</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Ton moule actuel, le constructeur d'<code>Exercise</code>, <strong>tamponne un nouveau numéro</strong> sur chaque objet. C'est parfait pour un exercice qui <strong>naît</strong> dans le programme. Mais pour un exercice qui <strong>existe déjà</strong> dans l'archive, il faut un <strong>second moule</strong>, qui accepte le numéro d'origine au lieu d'en inventer un.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>On écrit donc <strong>deux constructeurs</strong>, et le premier <strong>délègue</strong> au second avec <code>this(…)</code> :</p>
+</div>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public class Book {
+
+    private final UUID id;
+    private final String title;
+
+    public Book(String title) {                    // un livre qui NAÎT dans le programme
+        this(UUID.randomUUID(), title);            // → délègue au constructeur complet
+    }
+
+    public Book(UUID id, String title) {           // un livre qui EXISTE DÉJÀ (lu en base)
+        this.id = Objects.requireNonNull(id, "id est obligatoire");
+        this.title = Objects.requireNonNull(title, "title est obligatoire");
+    }
+}</code></pre>
+</figure>
+
+<ul>
+<li><strong><code>this(…)</code></strong> appelle un autre constructeur de la même classe. Il doit être la <strong>toute première instruction</strong> du constructeur.</li>
+<li><strong>Les règles sont écrites une seule fois</strong>, dans le constructeur complet. Les deux façons de créer un livre passent donc par les mêmes vérifications.</li>
+</ul>
+
+<p><strong>Une alternative que tu croiseras : les méthodes de fabrique nommées.</strong> Le constructeur devient <code>private</code>, et deux méthodes <code>static</code> disent clairement l'intention : <code>Book.create(title)</code> et <code>Book.restore(id, title)</code>. C'est plus explicite, mais il faut alors remplacer tous les <code>new Book(…)</code> du projet. Pour Forge, les deux constructeurs suffisent.</p>
+
+<h2 id="une-exception-maison-pour-les-erreurs-de-stockage"><span class="num">2</span> Une exception maison pour les erreurs de stockage</h2>
+
+<h3 id="le-probleme">Le problème</h3>
+
+<p>Presque toutes les méthodes de JDBC peuvent lever une <code>SQLException</code>, qui est une exception <strong>vérifiée</strong>. Or ton interface <code>ExerciseRepository</code> ne la déclare pas, et ne doit pas la déclarer :</p>
+
+<ul>
+<li><strong>l'interface est un contrat indépendant du stockage.</strong> <code>InMemoryExerciseRepository</code> ne lève jamais de <code>SQLException</code>. Si l'interface la déclarait, elle serait soudée à JDBC : c'est le couplage du module 1,</li>
+<li><strong>les services ne sauraient pas quoi en faire.</strong> Un service ne peut rien réparer quand la base est injoignable. L'obliger à attraper ou à déclarer cette exception ne ferait qu'encombrer tout le code.</li>
+</ul>
+
+<h3 id="la-solution-emballer-en-gardant-la-cause">La solution : emballer, en gardant la cause</h3>
+
+<p>Comme pour l'<code>IOException</code> de ton <code>FileRecordNotifier</code>, on attrape l'exception vérifiée, et on lève une exception <strong>non vérifiée</strong> à la place. Cette fois, on crée <strong>sa propre classe d'exception</strong> :</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public class StorageException extends RuntimeException {    // RuntimeException → non vérifiée
+
+    public StorageException(String message, Throwable cause) {
+        super(message, cause);                               // le constructeur de RuntimeException fait le travail
+    }
+}</code></pre>
+</figure>
+
+<p>Et dans un repository :</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">} catch (SQLException e) {
+    throw new StorageException("Impossible de lire le livre " + id, e);
+}</code></pre>
+</figure>
+
+<ul>
+<li><strong>Le message dit ce que tu essayais de faire</strong>, avec le contexte (l'identifiant). L'exception d'origine dit seulement ce que la base a répondu.</li>
+<li><strong>La cause (<code>e</code>) est conservée.</strong> La stack trace affichera ton message en haut, puis la <code>SQLException</code> d'origine, dans une section <code>Caused by:</code>. Sans la cause, la vraie raison de l'échec serait <strong>perdue</strong>.</li>
+</ul>
+
+<div class="callout tech">
+<p>💡 Spring fait exactement ça : il transforme toutes les <code>SQLException</code> en une famille d'exceptions non vérifiées, dont la mère s'appelle… <code>DataAccessException</code>.</p>
+</div>
+
+<h2 id="une-fabrique-de-connexions"><span class="num">3</span> Une fabrique de connexions</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Plutôt que chaque repository garde dans un coin le numéro de téléphone et le code d'accès de l'archiviste, on confie ces informations à <strong>un seul standardiste</strong>. Quand un repository a besoin d'une ligne, il la lui demande.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Une petite classe connaît l'URL, l'utilisateur et le mot de passe, et sait <strong>ouvrir une connexion</strong>. Les repositories la <strong>reçoivent par leur constructeur</strong> : c'est encore l'injection de dépendances.</p>
+</div>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public class ConnectionFactory {
+
+    private final String url;
+    private final String user;
+    private final String password;
+
+    public ConnectionFactory(String url, String user, String password) {
+        this.url = Objects.requireNonNull(url, "url est obligatoire");
+        this.user = Objects.requireNonNull(user, "user est obligatoire");
+        this.password = Objects.requireNonNull(password, "password est obligatoire");
+    }
+
+    public static ConnectionFactory fromEnvironment(String database) {     // méthode de fabrique
+        return new ConnectionFactory(
+                "jdbc:postgresql://localhost:5432/" + database,
+                requiredEnv("LIBRARY_DB_USER"),
+                requiredEnv("LIBRARY_DB_PASSWORD"));
+    }
+
+    public Connection open() throws SQLException {
+        return DriverManager.getConnection(url, user, password);
+    }
+
+    private static String requiredEnv(String name) { /* … comme dans JdbcDemo … */ }
+}</code></pre>
+</figure>
+
+<p><strong>Une connexion par opération.</strong> Chaque méthode du repository ouvre sa connexion, l'utilise, puis la ferme avec un <code>try-with-resources</code>. C'est simple et sûr : aucune connexion ne reste ouverte par erreur.</p>
+
+<p>Le prix : ouvrir une connexion prend quelques millisecondes (réseau, authentification). Les vraies applications utilisent donc un <strong>pool de connexions</strong>, qui garde quelques connexions ouvertes et les prête à la demande. Spring Boot en fournit un automatiquement, <strong>HikariCP</strong>, au module 3.</p>
+
+<h2 id="save-ranger-ou-remplacer"><span class="num">4</span> <code>save</code> : ranger, ou remplacer</h2>
+
+<p>Dans ton <code>InMemoryExerciseRepository</code>, <code>save</code> fait un <code>put</code> dans la <code>HashMap</code> : il <strong>ajoute</strong> l'exercice, ou le <strong>remplace</strong> si l'identifiant existe déjà. Ton implémentation JDBC doit respecter <strong>le même contrat</strong>.</p>
+
+<p>Un simple <code>INSERT</code> ne suffit pas : il échouerait au second <code>save</code> du même exercice, à cause de la clé primaire. PostgreSQL propose un <strong><code>INSERT … ON CONFLICT</code></strong>, qu'on appelle aussi <em>upsert</em> (<em>update</em> + <em>insert</em>) :</p>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">INSERT INTO books (id, title, genre)
+VALUES (?, ?, ?)
+ON CONFLICT (id) DO UPDATE           -- si cet id existe déjà…
+SET title = EXCLUDED.title,          -- … remplace par les nouvelles valeurs
+    genre = EXCLUDED.genre;</code></pre>
+</figure>
+
+<p><code>EXCLUDED</code> désigne la ligne qu'on <strong>essayait</strong> d'insérer.</p>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><code>ON CONFLICT (id)</code> ne gère que les conflits <strong>sur l'identifiant</strong>. Un doublon sur une autre contrainte, par exemple un nom déjà pris par un <strong>autre</strong> exercice, lève toujours une erreur. C'est voulu : c'est la contrainte <code>UNIQUE</code> qui fait son travail.</p>
+</div>
+
+<p>Pour un <code>INSERT</code>, un <code>UPDATE</code> ou un <code>DELETE</code>, on appelle <strong><code>executeUpdate()</code></strong>, qui renvoie le <strong>nombre de lignes</strong> touchées.</p>
+
+<p>Pour ranger un enum dans une colonne, et pour le relire : voir la section suivante. La méthode <code>save</code> complète, case par case, est détaillée en section 6.2.</p>
+
+<h2 id="les-enums-entre-java-et-la-base"><span class="num">5</span> Les enums entre Java et la base</h2>
+
+<h3 id="le-principe-deux-langues-et-un-traducteur-dans-chaque-sens">Le principe : deux langues, et un traducteur dans chaque sens</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>La base et ton code ne parlent pas la même langue :</p>
+</div>
+
+<ul>
+<li><strong>la base ne connaît que du texte.</strong> Dans la colonne <code>genre</code>, il est écrit <code>'NOVEL'</code>, c'est tout,</li>
+<li><strong>ton code Java veut un enum.</strong> Le constructeur de <code>Book</code> attend un <code>Genre</code>, pas un <code>String</code>, et le compilateur refuse tout le reste.</li>
+</ul>
+
+<p>Il faut donc un <strong>traducteur dans chaque sens</strong> :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Sens</th><th>Traducteur</th><th>Il prend…</th><th>Il rend…</th></tr></thead>
+<tbody>
+<tr><td><strong>Base → Java</strong> (lire)</td><td><code>Genre.valueOf(texte)</code></td><td>un <code>String</code> : <code>"NOVEL"</code></td><td>un <code>Genre</code> : <code>Genre.NOVEL</code></td></tr>
+<tr><td><strong>Java → base</strong> (écrire)</td><td><code>genre.name()</code></td><td>un <code>Genre</code> : <code>Genre.NOVEL</code></td><td>un <code>String</code> : <code>"NOVEL"</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Ces deux méthodes existent <strong>dans tous les enums</strong>, sans que tu aies à les écrire : Java les génère automatiquement.</p>
+
+<p>Les exemples de cette section ajoutent un <strong>genre</strong> au livre : <code>Book(UUID id, String title, Genre genre)</code>, avec <code>enum Genre { NOVEL, SCIENCE, COMIC }</code>.</p>
+
+<h3 id="lire-d-abord-lire-le-texte-ensuite-le-convertir">Lire : d'abord lire le texte, ensuite le convertir</h3>
+
+<p>Le chemin complet, type par type :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>colonne genre  →  rows.getString("genre")  →  "NOVEL"   →  Genre.valueOf(…)  →  Genre.NOVEL  →  constructeur
+  (en base)                                    (String)                          (Genre) ✅</code></pre>
+</figure>
+
+<p><strong>La version détaillée</strong>, avec le type de chaque variable :</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">private Book toBook(ResultSet rows) throws SQLException {
+    UUID id          = rows.getObject("id", UUID.class);
+    String title     = rows.getString("title");
+    String genreText = rows.getString("genre");       // 1. lire : un String, "NOVEL"
+    Genre genre      = Genre.valueOf(genreText);       // 2. convertir : un Genre, Genre.NOVEL
+    return new Book(id, title, genre);                 // le constructeur reçoit bien un Genre ✅
+}</code></pre>
+</figure>
+
+<p>Le <code>String</code> <code>genreText</code> ne va <strong>jamais</strong> dans le constructeur. Il sert seulement à nourrir <code>valueOf</code>, et c'est <strong>ce que renvoie <code>valueOf</code></strong> qu'on passe au constructeur.</p>
+
+<p><strong>La version courte</strong>, sans variable intermédiaire. Java exécute les appels imbriqués <strong>de l'intérieur vers l'extérieur</strong> : d'abord <code>getString</code>, ensuite <code>valueOf</code>.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">return new Book(rows.getObject("id", UUID.class),
+                rows.getString("title"),
+                Genre.valueOf(rows.getString("genre")));</code></pre>
+</figure>
+
+<p>Les deux versions font exactement la même chose. La version détaillée est plus facile à relire et à déboguer : on voit le type de chaque étape.</p>
+
+<p>💡 <strong>Nomme différemment les deux formes de la même donnée</strong> : <code>genreText</code> pour le texte, <code>genre</code> pour l'enum. Avec deux noms trop proches, une valeur en dur (<code>Genre.valueOf("NOVEL")</code>) peut se glisser à la place de la variable, sans aucune erreur, et tous tes objets auraient alors le même genre.</p>
+
+<h3 id="ecrire-name-puis-setstring">Écrire : <code>name()</code>, puis <code>setString</code></h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">statement.setObject(1, book.getId());
+statement.setString(2, book.getTitle());
+statement.setString(3, book.getGenre().name());      // Genre.NOVEL → "NOVEL"</code></pre>
+</figure>
+
+<p>La colonne est de type <code>text</code> : on y écrit le <strong>texte</strong> de la constante, avec <code>setString</code>.</p>
+
+<h3 id="les-erreurs-classiques-et-leurs-messages">Les erreurs classiques, et leurs messages</h3>
+
+<p>J'ai provoqué chacune de ces erreurs. Voici ce que répondent Java et le driver :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Erreur</th><th>Ce qui se passe</th><th>Message</th></tr></thead>
+<tbody>
+<tr><td><code>Genre.valueOf("genre")</code> : le <strong>nom de la colonne</strong> au lieu de <strong>son contenu</strong></td><td><code>valueOf</code> cherche une constante appelée <code>genre</code></td><td><code>IllegalArgumentException : No enum constant …Genre.genre</code></td></tr>
+<tr><td><code>Genre.valueOf("novel")</code></td><td><strong>les majuscules comptent</strong> : la constante s'appelle <code>NOVEL</code></td><td><code>IllegalArgumentException : No enum constant …Genre.novel</code></td></tr>
+<tr><td><code>Genre.valueOf("NOVEL ")</code></td><td><strong>une espace en trop suffit</strong></td><td><code>IllegalArgumentException : No enum constant …Genre.NOVEL </code></td></tr>
+<tr><td><code>Genre.valueOf(null)</code></td><td>la colonne était vide (<code>NULL</code>)</td><td><code>NullPointerException : Name is null</code></td></tr>
+<tr><td><code>rows.getString("genr")</code></td><td>une <strong>faute dans le nom de la colonne</strong></td><td><code>Le nom de colonne genr n'a pas été trouvé dans ce ResultSet.</code></td></tr>
+<tr><td><code>rows.getObject("genre", Genre.class)</code></td><td>le driver ne sait pas convertir du texte en <strong>ton</strong> enum</td><td><code>PSQLException : conversion to class … from text not supported</code></td></tr>
+<tr><td><code>new Book(id, title, rows.getString("genre"))</code></td><td>un <code>String</code> passé là où le constructeur attend un <code>Genre</code></td><td><strong>erreur de compilation</strong> : le code ne compile même pas</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>La dernière ligne est la meilleure des protections : c'est le <strong>typage</strong> qui t'empêche de te tromper. L'erreur apparaît avant même de lancer le programme.</p>
+
+<h3 id="pourquoi-la-conversion-ne-devrait-jamais-echouer-chez-toi">Pourquoi la conversion ne devrait jamais échouer chez toi</h3>
+
+<p>Ta table contient une contrainte <code>CHECK (genre IN ('NOVEL', 'SCIENCE', 'COMIC'))</code> : la base <strong>refuse</strong> toute autre valeur. Tant que la liste du <code>CHECK</code> et les constantes de l'enum sont <strong>identiques</strong>, <code>valueOf</code> trouvera toujours une constante correspondante.</p>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Le jour où tu renommes ou supprimes une constante</strong>, il faut <strong>aussi</strong> :</p>
+</div>
+
+<ul>
+<li>mettre à jour les lignes existantes en base (<code>UPDATE books SET genre = 'FICTION' WHERE genre = 'NOVEL'</code>),</li>
+<li>et modifier la contrainte <code>CHECK</code>.</li>
+</ul>
+
+<p>Sinon, les anciennes lignes contiennent encore l'ancien texte, et <code>valueOf</code> échoue à la lecture. Au module 4, Flyway rangera ce genre de changement dans une <strong>migration</strong> versionnée.</p>
+
+<h3 id="ce-qu-on-n-utilise-pas-et-pourquoi">Ce qu'on n'utilise pas, et pourquoi</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Méthode</th><th>Ce qu'elle renvoie</th><th>Pourquoi on ne s'en sert pas pour la base</th></tr></thead>
+<tbody>
+<tr><td><code>genre.toString()</code></td><td>par défaut, le même texte que <code>name()</code></td><td><strong>elle peut être redéfinie</strong> pour un affichage (<code>"Roman"</code>). Le jour où quelqu'un le fait, tout ce qui est écrit en base change. <code>name()</code>, lui, ne peut <strong>jamais</strong> être redéfini</td></tr>
+<tr><td><code>genre.ordinal()</code></td><td>la <strong>position</strong> de la constante dans l'enum : 0, 1, 2…</td><td><strong>un simple réordonnancement change tous les numéros.</strong> Ajoute <code>ESSAY</code> en tête de l'enum, et tous les romans déjà rangés sous le numéro 0 deviennent des essais, sans aucune erreur</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout tech">
+<p>💡 <strong>À retenir pour le module 4</strong> : JPA propose les deux façons de ranger un enum, <code>@Enumerated(EnumType.STRING)</code> (le texte) et <code>@Enumerated(EnumType.ORDINAL)</code> (la position). Et c'est <strong><code>ORDINAL</code> qui est choisi par défaut</strong>. Tu sauras pourquoi il faut toujours écrire <code>STRING</code>.</p>
+</div>
+
+<h3 id="et-les-enums-natifs-de-postgresql">Et les enums natifs de PostgreSQL ?</h3>
+
+<p>PostgreSQL sait créer un vrai type énuméré : <code>CREATE TYPE genre AS ENUM ('NOVEL', 'SCIENCE', 'COMIC')</code>. On ne l'utilise pas dans Forge :</p>
+
+<ul>
+<li><strong>en JDBC, une colonne de ce type n'accepte pas directement un <code>setString</code></strong>, il faut une conversion explicite dans la requête,</li>
+<li><strong>supprimer ou renommer une valeur</strong> d'un type énuméré est bien plus contraignant que de modifier un <code>CHECK</code>.</li>
+</ul>
+
+<p>Une colonne <code>text</code> avec un <code>CHECK</code> offre la même protection, en restant plus simple à faire évoluer.</p>
+
+<h2 id="un-repository-jdbc-complet"><span class="num">6</span> Un repository JDBC complet</h2>
+
+<p>On reprend le livre avec son genre (section 5) : <code>Book(UUID id, String title, Genre genre)</code>, rangé dans cette table :</p>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">CREATE TABLE books (
+    id    uuid PRIMARY KEY,
+    title text NOT NULL,
+    genre text NOT NULL CHECK (genre IN ('NOVEL', 'SCIENCE', 'COMIC'))
+);</code></pre>
+</figure>
+
+<p>Tout le code de cette section a été exécuté sur une vraie base PostgreSQL avant d'être écrit ici.</p>
+
+<h3 id="6-1-le-squelette-commun-a-toutes-les-methodes">6.1 Le squelette commun à toutes les méthodes</h3>
+
+<p>Que la méthode lise ou écrive, elle suit toujours les mêmes étapes :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Étape</th><th>Ce qu'on fait</th><th>En code</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><strong>Écrire la requête</strong>, avec un <code>?</code> par valeur</td><td>un bloc de texte <code>"""</code></td></tr>
+<tr><td>2</td><td><strong>Ouvrir la connexion et préparer la requête</strong></td><td>dans les parenthèses d'un <code>try-with-resources</code></td></tr>
+<tr><td>3</td><td><strong>Remplir les cases <code>?</code></strong>, dans l'ordre</td><td><code>setObject</code>, <code>setString</code>, <code>setInt</code>…</td></tr>
+<tr><td>4</td><td><strong>Exécuter</strong></td><td><code>executeUpdate()</code> pour écrire, <code>executeQuery()</code> pour lire</td></tr>
+<tr><td>5</td><td><strong>Lire le résultat</strong> <em>(seulement pour une lecture)</em></td><td><code>if (rows.next())</code> ou <code>while (rows.next())</code>, puis <code>toBook</code></td></tr>
+<tr><td>6</td><td><strong>Traduire l'erreur</strong></td><td><code>catch (SQLException e)</code> → <code>throw new StorageException(…, e)</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="6-2-save-ecrire-une-ligne">6.2 <code>save</code> : écrire une ligne</h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Override
+public void save(Book book) {
+    Objects.requireNonNull(book, "book est obligatoire");        // fail fast, avant tout accès à la base
+
+    String sql = """
+            INSERT INTO books (id, title, genre)
+            VALUES (?, ?, ?)
+            ON CONFLICT (id) DO UPDATE
+            SET title = EXCLUDED.title,
+                genre = EXCLUDED.genre
+            """;                                                   // 1. la requête : 3 cases à remplir
+
+    try (Connection connection = connections.open();               // 2. ouvrir…
+         PreparedStatement statement = connection.prepareStatement(sql)) {   // … et préparer
+
+        statement.setObject(1, book.getId());                      // 3. case 1 : l'id (un UUID → setObject)
+        statement.setString(2, book.getTitle());                   //    case 2 : le titre (un String)
+        statement.setString(3, book.getGenre().name());            //    case 3 : le genre, traduit en texte
+
+        statement.executeUpdate();                                 // 4. exécuter l'écriture
+
+    } catch (SQLException e) {                                     // 6. traduire l'erreur, en gardant la cause
+        throw new StorageException("Impossible d'enregistrer le livre " + book.getId(), e);
+    }
+}</code></pre>
+</figure>
+
+<p><strong>Les cases, une par une :</strong></p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Case</th><th>Colonne</th><th>Valeur Java</th><th>Méthode</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>id</code></td><td><code>book.getId()</code>, un <code>UUID</code></td><td><code>setObject</code></td></tr>
+<tr><td>2</td><td><code>title</code></td><td><code>book.getTitle()</code>, un <code>String</code></td><td><code>setString</code></td></tr>
+<tr><td>3</td><td><code>genre</code></td><td><code>book.getGenre().name()</code>, le texte de l'enum</td><td><code>setString</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>L'ordre des cases suit <strong>l'ordre des <code>?</code> dans le texte de la requête</strong>, c'est-à-dire ici l'ordre des colonnes du <code>VALUES</code>. Les <code>EXCLUDED.…</code> du <code>ON CONFLICT</code> ne sont pas des cases : ils réutilisent les valeurs déjà fournies.</p>
+
+<p><strong>Pas de <code>ResultSet</code> dans une écriture.</strong> Un <code>INSERT</code> ne renvoie pas de lignes à lire : il n'y a donc ni <code>executeQuery</code>, ni <code>rows.next()</code>.</p>
+
+<p><strong>Ce que renvoie <code>executeUpdate()</code></strong> : le <strong>nombre de lignes</strong> touchées, sous la forme d'un <code>int</code>. Pour l'<em>upsert</em>, c'est toujours <strong>1</strong> : une ligne insérée, ou une ligne mise à jour. On peut donc l'ignorer ici. Il devient précieux pour un <code>UPDATE … WHERE id = ?</code> : <strong>0</strong> veut dire qu'aucune ligne ne porte cet identifiant.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">int updated = statement.executeUpdate();
+if (updated == 0) {
+    throw new IllegalArgumentException("Livre introuvable : " + book.getId());
+}</code></pre>
+</figure>
+
+<p><strong>Pourquoi le <code>requireNonNull</code> en première ligne ?</strong> Sans lui, un <code>save(null)</code> planterait plus loin, sur <code>book.getId()</code>, avec une <code>NullPointerException</code> sans message. Avec lui, le refus est immédiat, et le message dit exactement ce qui manque.</p>
+
+<h3 id="6-3-findbyid-lire-au-plus-une-ligne">6.3 <code>findById</code> : lire au plus une ligne</h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Override
+public Optional&lt;Book&gt; findById(UUID id) {
+    String sql = """
+            SELECT id, title, genre
+            FROM books
+            WHERE id = ?
+            """;
+
+    try (Connection connection = connections.open();
+         PreparedStatement statement = connection.prepareStatement(sql)) {
+
+        statement.setObject(1, id);                                // remplir la case AVANT d'exécuter
+
+        try (ResultSet rows = statement.executeQuery()) {          // d'où ce second try, imbriqué
+            if (rows.next()) {                                     // au plus une ligne : un if, pas un while
+                return Optional.of(toBook(rows));
+            }
+            return Optional.empty();                               // aucune ligne : la boîte vide
+        }
+
+    } catch (SQLException e) {
+        throw new StorageException("Impossible de lire le livre " + id, e);
+    }
+}</code></pre>
+</figure>
+
+<p><strong>Pourquoi deux <code>try</code> ?</strong> Il faut <strong>remplir la case</strong> (<code>setObject</code>) <strong>avant</strong> d'exécuter la requête. Or on ne peut pas écrire d'instruction entre les parenthèses d'un <code>try-with-resources</code>. On ouvre donc le <code>ResultSet</code> dans un second <code>try</code>, une fois la case remplie.</p>
+
+<h3 id="6-4-findall-lire-plusieurs-lignes">6.4 <code>findAll</code> : lire plusieurs lignes</h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Override
+public List&lt;Book&gt; findAll() {
+    String sql = """
+            SELECT id, title, genre
+            FROM books
+            ORDER BY title
+            """;
+
+    try (Connection connection = connections.open();
+         PreparedStatement statement = connection.prepareStatement(sql);
+         ResultSet rows = statement.executeQuery()) {              // pas de case à remplir : un seul try suffit
+
+        List&lt;Book&gt; books = new ArrayList&lt;&gt;();                      // la liste à remplir
+        while (rows.next()) {                                      // une itération par ligne
+            books.add(toBook(rows));
+        }
+        return books;
+
+    } catch (SQLException e) {
+        throw new StorageException("Impossible de lire les livres", e);
+    }
+}</code></pre>
+</figure>
+
+<ul>
+<li><strong>Un seul <code>try</code>.</strong> Il n'y a aucune case à remplir : on peut exécuter la requête directement dans les parenthèses du <code>try</code>, et les trois ressources sont fermées ensemble.</li>
+<li><strong><code>ORDER BY title</code>.</strong> Sans tri explicite, l'ordre des lignes n'est pas garanti (étape 4).</li>
+<li><strong>Pas besoin de copie défensive.</strong> La liste est <strong>créée à chaque appel</strong> : personne d'autre ne la possède, contrairement à la liste interne d'une séance. On peut donc la renvoyer telle quelle.</li>
+<li><strong>Aucune ligne ?</strong> La boucle ne tourne pas, et la méthode renvoie une liste <strong>vide</strong>, jamais <code>null</code>.</li>
+</ul>
+
+<h3 id="6-5-tobook-une-ligne-un-objet">6.5 <code>toBook</code> : une ligne → un objet</h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">private Book toBook(ResultSet rows) throws SQLException {
+    UUID id = rows.getObject("id", UUID.class);
+    String title = rows.getString("title");
+    Genre genre = Genre.valueOf(rows.getString("genre"));
+    return new Book(id, title, genre);                             // le constructeur qui GARDE l'id
+}</code></pre>
+</figure>
+
+<ul>
+<li><strong>Elle lit la ligne sur laquelle se trouve le curseur.</strong> C'est la méthode appelante qui a fait le <code>next()</code>, <code>toBook</code> ne le fait jamais.</li>
+<li><strong>Elle déclare <code>throws SQLException</code></strong>, parce que les <code>get…</code> peuvent en lever une. Ce n'est pas un problème : c'est une méthode <code>private</code>, appelée seulement à l'intérieur des <code>try</code> des méthodes publiques, qui se chargent de traduire l'erreur.</li>
+<li><strong><code>findById</code> et <code>findAll</code> l'utilisent toutes les deux.</strong> La transformation d'une ligne en objet n'est écrite qu'une seule fois. C'est très exactement le travail qu'<strong>Hibernate</strong> fera à ta place au module 4.</li>
+</ul>
+
+<h3 id="6-6-la-classe-complete">6.6 La classe complète</h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public class JdbcBookRepository implements BookRepository {
+
+    private final ConnectionFactory connections;
+
+    public JdbcBookRepository(ConnectionFactory connections) {
+        this.connections = Objects.requireNonNull(connections, "connections est obligatoire");
+    }
+
+    @Override
+    public void save(Book book) {
+        Objects.requireNonNull(book, "book est obligatoire");
+        String sql = """
+                INSERT INTO books (id, title, genre)
+                VALUES (?, ?, ?)
+                ON CONFLICT (id) DO UPDATE
+                SET title = EXCLUDED.title,
+                    genre = EXCLUDED.genre
+                """;
+        try (Connection connection = connections.open();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, book.getId());
+            statement.setString(2, book.getTitle());
+            statement.setString(3, book.getGenre().name());
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new StorageException("Impossible d'enregistrer le livre " + book.getId(), e);
+        }
+    }
+
+    @Override
+    public Optional&lt;Book&gt; findById(UUID id) {
+        String sql = """
+                SELECT id, title, genre
+                FROM books
+                WHERE id = ?
+                """;
+        try (Connection connection = connections.open();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, id);
+            try (ResultSet rows = statement.executeQuery()) {
+                if (rows.next()) {
+                    return Optional.of(toBook(rows));
+                }
+                return Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw new StorageException("Impossible de lire le livre " + id, e);
+        }
+    }
+
+    @Override
+    public List&lt;Book&gt; findAll() {
+        String sql = """
+                SELECT id, title, genre
+                FROM books
+                ORDER BY title
+                """;
+        try (Connection connection = connections.open();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet rows = statement.executeQuery()) {
+            List&lt;Book&gt; books = new ArrayList&lt;&gt;();
+            while (rows.next()) {
+                books.add(toBook(rows));
+            }
+            return books;
+        } catch (SQLException e) {
+            throw new StorageException("Impossible de lire les livres", e);
+        }
+    }
+
+    private Book toBook(ResultSet rows) throws SQLException {
+        UUID id = rows.getObject("id", UUID.class);
+        String title = rows.getString("title");
+        Genre genre = Genre.valueOf(rows.getString("genre"));
+        return new Book(id, title, genre);
+    }
+}</code></pre>
+</figure>
+
+<p>Les imports : <code>java.sql.Connection</code>, <code>PreparedStatement</code>, <code>ResultSet</code> et <code>SQLException</code>, puis <code>java.util.ArrayList</code>, <code>List</code>, <code>Objects</code>, <code>Optional</code> et <code>UUID</code>.</p>
+
+<h3 id="6-7-ecrire-ou-lire-le-recapitulatif">6.7 Écrire ou lire : le récapitulatif</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>Écrire (<code>save</code>)</th><th>Lire une ligne (<code>findById</code>)</th><th>Lire plusieurs lignes (<code>findAll</code>)</th></tr></thead>
+<tbody>
+<tr><td>Requête</td><td><code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code></td><td><code>SELECT … WHERE id = ?</code></td><td><code>SELECT … ORDER BY …</code></td></tr>
+<tr><td>Exécution</td><td><code>executeUpdate()</code></td><td><code>executeQuery()</code></td><td><code>executeQuery()</code></td></tr>
+<tr><td>Ce qu'on récupère</td><td>un <code>int</code> : le nombre de lignes touchées</td><td>un <code>ResultSet</code></td><td>un <code>ResultSet</code></td></tr>
+<tr><td>Lecture</td><td>aucune</td><td><code>if (rows.next())</code></td><td><code>while (rows.next())</code></td></tr>
+<tr><td>Ce que renvoie la méthode</td><td>rien (<code>void</code>)</td><td>un <code>Optional</code></td><td>une <code>List</code>, éventuellement vide</td></tr>
+<tr><td>Nombre de <code>try</code></td><td>un</td><td>deux : la case est remplie avant l'exécution</td><td>un : aucune case à remplir</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="tester-un-repository-jdbc-le-test-d-integration"><span class="num">7</span> Tester un repository JDBC : le test d'intégration</h2>
+
+<h3 id="test-unitaire-ou-test-d-integration">Test unitaire ou test d'intégration ?</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>Test unitaire</th><th>Test d'intégration</th></tr></thead>
+<tbody>
+<tr><td>Ce qu'il vérifie</td><td>une classe seule, isolée</td><td>une classe <strong>avec</strong> ce qu'elle utilise réellement : ici, une vraie base PostgreSQL</td></tr>
+<tr><td>Vitesse</td><td>quelques millisecondes</td><td>plus lent : il faut se connecter à la base</td></tr>
+<tr><td>Ce qu'il lui faut</td><td>rien</td><td><strong>la base doit tourner</strong></td></tr>
+<tr><td>Dans Forge</td><td><code>WorkoutSessionTest</code>, <code>WorkoutServiceTest</code>…</td><td><code>JdbcExerciseRepositoryTest</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Un fake ne servirait à rien ici : ce qu'on veut vérifier, ce sont <strong>tes requêtes SQL</strong> et <strong>ta transformation des lignes en objets</strong>. Seule une vraie base peut le faire.</p>
+
+<h3 id="une-base-dediee-aux-tests">Une base dédiée aux tests</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>On ne fait pas les essais de cuisine dans la vaisselle du service.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Les tests <strong>effacent</strong> les tables avant chaque test, pour partir d'un état connu. On ne le fait donc <strong>jamais</strong> dans la base de développement, qui contient tes données : on crée une <strong>seconde base</strong>, sur le même serveur, réservée aux tests.</p>
+</div>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@BeforeEach
+void cleanDatabase() throws SQLException {
+    try (Connection connection = connections.open();
+         PreparedStatement statement = connection.prepareStatement("TRUNCATE loans, books, members")) {
+        statement.executeUpdate();
+    }
+}</code></pre>
+</figure>
+
+<ul>
+<li><strong><code>TRUNCATE</code></strong> vide des tables d'un coup, bien plus vite qu'un <code>DELETE</code>. On liste ensemble les tables qui se référencent, sinon les clés étrangères le refuseraient.</li>
+<li><strong>Un test peut déclarer <code>throws SQLException</code></strong>, comme un <code>main</code>. Si l'exception survient, le test échoue avec son message.</li>
+</ul>
+
+<h3 id="les-variables-d-environnement-des-tests">Les variables d'environnement des tests</h3>
+
+<p>Les tests ont besoin de l'utilisateur et du mot de passe, eux aussi :</p>
+
+<ul>
+<li><strong>dans IntelliJ</strong> : <strong>Run → Edit Configurations… → Edit configuration templates… → JUnit → Environment variables</strong>. Ce modèle s'applique aux configurations de test créées <strong>ensuite</strong>. Supprime les anciennes, pour qu'IntelliJ les recrée.</li>
+<li><strong>dans Git Bash</strong> : <code>set -a; source .env; set +a</code>, puis <code>mvn test</code>.</li>
+</ul>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Le prix à payer</strong> : à partir de maintenant, <code>mvn test</code> exige que <strong>Docker tourne</strong> et que les <strong>variables soient définies</strong>. C'est contraignant, et c'est exactement le problème que réglera <strong>Testcontainers</strong> au module 6 : chaque exécution des tests lancera elle-même une base PostgreSQL toute neuve, puis la jettera.</p>
+</div>
+
+<h3 id="quoi-tester-sur-un-repository-et-pourquoi">Quoi tester sur un repository, et pourquoi</h3>
+
+<p>Un repository promet un <strong>contrat</strong> : ranger, retrouver, lister, remplacer. Chaque test vérifie <strong>une promesse</strong> de ce contrat, et doit pouvoir <strong>échouer</strong> si la promesse n'est pas tenue. Les exemples utilisent <code>JdbcBookRepository</code> (section 6). Grâce au <code>TRUNCATE</code> du <code>@BeforeEach</code>, <strong>chaque test démarre avec une base vide</strong>.</p>
+
+<h4 id="ranger-puis-retrouver-rien-ne-se-perd-en-route">1. Ranger, puis retrouver : rien ne se perd en route</h4>
+
+<p><strong>La promesse</strong> : ce qu'on range, on le retrouve à l'identique, <strong>identifiant compris</strong>.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Test
+void savesAndFindsById() {
+    Book book = new Book("Dune", Genre.NOVEL);                 // l'id aléatoire suffit : on réutilise book.getId()
+    repository.save(book);
+
+    Book found = repository.findById(book.getId()).orElseThrow();
+
+    assertEquals(book.getId(), found.getId());                  // l'identifiant a survécu à l'aller-retour
+    assertEquals("Dune", found.getTitle());
+    assertEquals(Genre.NOVEL, found.getGenre());
+}</code></pre>
+</figure>
+
+<p><code>orElseThrow()</code> ouvre la boîte. Si elle est vide, le test échoue tout de suite avec <code>NoSuchElementException: No value present</code>, au lieu de planter plus loin sur un <code>null</code>.</p>
+
+<h4 id="chercher-ce-qui-n-existe-pas-une-boite-vide-pas-une-erreur">2. Chercher ce qui n'existe pas : une boîte vide, pas une erreur</h4>
+
+<p><strong>La promesse</strong> : <code>findById</code> d'un identifiant inconnu renvoie <code>Optional.empty()</code>. Ni <code>null</code>, ni exception.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Test
+void returnsEmptyForUnknownId() {
+    Optional&lt;Book&gt; found = repository.findById(UUID.randomUUID());   // un id que personne n'a rangé
+
+    assertTrue(found.isEmpty());
+}</code></pre>
+</figure>
+
+<p>Il n'y a <strong>rien à préparer</strong> : la base est vide. Le test échouerait si la méthode renvoyait <code>null</code>, si elle levait une exception, ou si elle oubliait le <code>if (rows.next())</code>.</p>
+
+<h4 id="lister-tout-et-dans-le-bon-ordre">3. Lister : tout, et dans le bon ordre</h4>
+
+<p><strong>La promesse</strong> : <code>findAll</code> renvoie <strong>toutes</strong> les lignes, <strong>triées</strong>, quel que soit l'ordre dans lequel elles ont été rangées.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Test
+void findsAllSortedByTitle() {
+    repository.save(new Book("Fondation", Genre.NOVEL));        // rangés dans l'ordre INVERSE
+    repository.save(new Book("Dune", Genre.NOVEL));             // de l'ordre alphabétique
+
+    List&lt;Book&gt; all = repository.findAll();
+
+    List&lt;String&gt; titles = all.stream().map(Book::getTitle).toList();
+    assertEquals(List.of("Dune", "Fondation"), titles);
+}</code></pre>
+</figure>
+
+<ul>
+<li><strong>Pourquoi ranger dans l'ordre inverse ?</strong> Si tu rangeais « Dune » en premier, le test passerait <strong>même sans <code>ORDER BY</code></strong> : la base renverrait les lignes dans leur ordre d'insertion, qui serait aussi le bon. C'est le piège de l'étape 4. En rangeant à l'envers, seul un vrai tri peut faire passer le test.</li>
+<li><strong><code>all.stream().map(Book::getTitle).toList()</code></strong> transforme la liste de livres en une liste de titres : un titre par livre, dans le même ordre. On compare ensuite deux <code>List&lt;String&gt;</code> avec <code>assertEquals</code>, élément par élément. Ici, aucune marge n'est nécessaire : des textes se comparent exactement, contrairement à des <code>double</code>.</li>
+<li><strong>Ce test vérifie aussi le nombre</strong> : une liste de trois titres ne serait pas égale à <code>List.of("Dune", "Fondation")</code>.</li>
+</ul>
+
+<h4 id="ranger-a-nouveau-le-meme-livre-il-est-remplace-pas-duplique">4. Ranger à nouveau le même livre : il est remplacé, pas dupliqué</h4>
+
+<p><strong>La promesse</strong> : <code>save</code> d'un objet dont l'identifiant existe déjà <strong>remplace</strong> la ligne, exactement comme le <code>put</code> d'une <code>HashMap</code>.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Test
+void updatesExistingBook() {
+    Book original = new Book("Dune", Genre.NOVEL);
+    repository.save(original);
+
+    Book renamed = new Book(original.getId(), "Dune, édition collector", Genre.NOVEL);   // MÊME id, nouveau titre
+    repository.save(renamed);
+
+    assertEquals("Dune, édition collector", repository.findById(original.getId()).orElseThrow().getTitle());
+    assertEquals(1, repository.findAll().size());               // remplacé, pas ajouté
+}</code></pre>
+</figure>
+
+<ul>
+<li><strong>Pourquoi un deuxième objet, et pas une modification du premier ?</strong> Parce que <code>Book</code> est <strong>immuable</strong> : ses attributs sont <code>final</code>, et il n'a pas de setter. Pour « changer » son titre, on crée <strong>une nouvelle version du même livre</strong>, c'est-à-dire un nouvel objet qui porte <strong>le même identifiant</strong>. C'est la notion d'entité du module 1 : un livre, c'est son identifiant, pas l'objet Java qui le représente à un instant donné. C'est ici que le constructeur à <strong>trois</strong> paramètres devient indispensable.</li>
+<li><strong>Pourquoi deux vérifications ?</strong> La première prouve que la ligne a été <strong>mise à jour</strong>. La seconde prouve qu'<strong>aucune ligne n'a été ajoutée</strong> : la table ne contient qu'un seul livre.</li>
+</ul>
+
+<h4 id="une-contrainte-violee-traduite-en-exception-maison-avec-sa-cause">5. Une contrainte violée : traduite en exception maison, avec sa cause</h4>
+
+<p><strong>La promesse</strong> : quand la base refuse une écriture, le repository lève <strong>son</strong> exception (<code>StorageException</code>), et garde l'erreur d'origine en cause.</p>
+
+<p>Exemple avec un adhérent, dont l'e-mail est <code>UNIQUE</code> :</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Test
+void refusesDuplicateEmail() {
+    repository.save(new Member("Alice", "alice@exemple.com"));
+
+    StorageException e = assertThrows(StorageException.class,
+            () -&gt; repository.save(new Member("Alice bis", "alice@exemple.com")));   // un AUTRE adhérent, même e-mail
+
+    SQLException cause = assertInstanceOf(SQLException.class, e.getCause());       // la cause est gardée…
+    assertEquals("23505", cause.getSQLState());                                     // … et c'est une violation d'unicité
+    assertEquals(1, repository.findAll().size());                                   // le refus n'a laissé aucune trace
+}</code></pre>
+</figure>
+
+<ul>
+<li><strong>La différence avec le test 4</strong> : ici, le second objet a <strong>un autre identifiant</strong> (le constructeur à deux paramètres en tire un au hasard). Le <code>ON CONFLICT (id)</code> ne s'applique donc pas, et c'est la contrainte <code>UNIQUE</code> qui refuse.</li>
+<li><strong><code>assertInstanceOf(Type.class, objet)</code></strong> vérifie que l'objet est bien de ce type, <strong>et le renvoie converti</strong> dans ce type. On peut ainsi appeler <code>getSQLState()</code> dessus.</li>
+<li><strong><code>getSQLState()</code></strong> renvoie le <strong>code d'erreur standard</strong> de la base, sur 5 caractères. Les codes qui commencent par <code>23</code> désignent une violation de contrainte :</li>
+</ul>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Code</th><th>Contrainte violée</th></tr></thead>
+<tbody>
+<tr><td><code>23505</code></td><td><code>UNIQUE</code> (ou clé primaire)</td></tr>
+<tr><td><code>23503</code></td><td>clé étrangère</td></tr>
+<tr><td><code>23514</code></td><td><code>CHECK</code></td></tr>
+<tr><td><code>23502</code></td><td><code>NOT NULL</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Ces codes serviront au module 5 : un <code>23505</code> deviendra une réponse HTTP « 409 Conflict : cet e-mail est déjà utilisé ».</p>
+
+<ul>
+<li><strong>La dernière ligne</strong> reprend un principe du module 1 : <strong>un refus ne laisse aucune trace</strong>.</li>
+</ul>
+
+<h4 id="recapitulatif">Récapitulatif</h4>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Test</th><th>Ce qu'on fait</th><th>Ce qu'on vérifie</th><th>Le bug qu'il attrape</th></tr></thead>
+<tbody>
+<tr><td>ranger et retrouver</td><td><code>save</code>, puis <code>findById</code></td><td>l'id, le titre, le genre</td><td>un constructeur qui perd l'id, une colonne mal lue</td></tr>
+<tr><td>id inconnu</td><td><code>findById</code> d'un id au hasard</td><td><code>isEmpty()</code></td><td>un <code>null</code>, une exception, un <code>next()</code> oublié</td></tr>
+<tr><td>lister</td><td>2 <code>save</code> <strong>dans le désordre</strong>, puis <code>findAll</code></td><td>les titres, dans l'ordre</td><td>un <code>ORDER BY</code> oublié, une ligne perdue</td></tr>
+<tr><td>remplacer</td><td><code>save</code>, puis <code>save</code> d'un autre objet <strong>avec le même id</strong></td><td>le nouveau titre, et <strong>une seule</strong> ligne</td><td>un <code>save</code> qui insère au lieu de remplacer</td></tr>
+<tr><td>contrainte violée</td><td><code>save</code>, puis <code>save</code> d'un objet <strong>avec un autre id</strong> et la même valeur unique</td><td>une <code>StorageException</code>, la cause <code>23505</code>, et <strong>une seule</strong> ligne</td><td>une <code>SQLException</code> qui s'échappe, une cause perdue</td></tr>
+</tbody>
+</table>
+</div>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-02-postgresql-et-jdbc/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

@@ -16,10 +16,10 @@
 
 | Étape | Cours | TP | État |
 |---|---|---|---|
-| 1. Maven et le `pom.xml` | [Cours](01-maven/cours.md) | [TP](01-maven/tp.md) | ✅ |
-| 2. L'environnement Java | [Cours](02-environnement-java/cours.md) | [TP](02-environnement-java/tp.md) | ✅ |
-| 3. La structure du projet et les tests | [Cours](03-structure-et-tests/cours.md) | [TP](03-structure-et-tests/tp.md) | ✅ |
-| 4. Git | [Cours](04-git/cours.md) | [TP](04-git/tp.md) | ✅ |
+| 1. Maven et le `pom.xml` | [Cours](01-maven/cours.html) | [TP](01-maven/tp.html) | ✅ |
+| 2. L'environnement Java | [Cours](02-environnement-java/cours.html) | [TP](02-environnement-java/tp.html) | ✅ |
+| 3. La structure du projet et les tests | [Cours](03-structure-et-tests/cours.html) | [TP](03-structure-et-tests/tp.html) | ✅ |
+| 4. Git | [Cours](04-git/cours.html) | [TP](04-git/tp.html) | ✅ |
 
 ## Lexique
 
