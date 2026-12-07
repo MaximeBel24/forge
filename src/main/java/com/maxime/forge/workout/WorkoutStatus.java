@@ -1,6 +1,6 @@
 package com.maxime.forge.workout;
 
-public enum SessionStatus {
+public enum WorkoutStatus {
     IN_PROGRESS,
     FINISHED
 }

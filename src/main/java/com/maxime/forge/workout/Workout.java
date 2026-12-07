@@ -21,7 +21,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "workout_sessions")
-public class WorkoutSession {
+public class Workout {
 
     @Id
     private UUID id;
@@ -31,10 +31,10 @@ public class WorkoutSession {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "session_type")
-    private SessionType type;
+    private WorkoutType type;
 
     @Enumerated(EnumType.STRING)
-    private SessionStatus status;
+    private WorkoutStatus status;
 
     @ElementCollection
     @CollectionTable(name = "set_entries",
@@ -43,32 +43,32 @@ public class WorkoutSession {
     @ListIndexBase(1)
     private List<SetEntry> sets = new ArrayList<>();
 
-    protected WorkoutSession() {
+    protected Workout() {
     }
 
-    public WorkoutSession(LocalDate date, SessionType type) {
+    public Workout(LocalDate date, WorkoutType type) {
         this.id = UUID.randomUUID();
         this.date = date;
         this.type = type;
-        this.status = SessionStatus.IN_PROGRESS;
+        this.status = WorkoutStatus.IN_PROGRESS;
     }
 
     public void addSet(SetEntry set) {
         Objects.requireNonNull(set, "la série est obligatoire");
-        if (status == SessionStatus.FINISHED) {
+        if (status == WorkoutStatus.FINISHED) {
             throw new IllegalStateException("La séance est terminée, impossible d'ajouter une série");
         }
         sets.add(set);
     }
 
     public void finish() {
-        if (status == SessionStatus.FINISHED) {
+        if (status == WorkoutStatus.FINISHED) {
             throw new IllegalStateException("La séance est déjà terminée.");
         }
         if (sets.isEmpty()) {
             throw new IllegalStateException("Impossible de terminer une séance sans série.");
         }
-        status = SessionStatus.FINISHED;
+        status = WorkoutStatus.FINISHED;
     }
 
     public double totalVolume() {
@@ -97,11 +97,11 @@ public class WorkoutSession {
         return date;
     }
 
-    public SessionType getType() {
+    public WorkoutType getType() {
         return type;
     }
 
-    public SessionStatus getStatus() {
+    public WorkoutStatus getStatus() {
         return status;
     }
 
@@ -110,7 +110,7 @@ public class WorkoutSession {
     }
 
     private int modifiableIndex(int setNumber) {
-        if (status == SessionStatus.FINISHED) {
+        if (status == WorkoutStatus.FINISHED) {
             throw new IllegalStateException("La séance est terminée, impossible de modifier une série");
         }
         if (setNumber < 1 || setNumber > sets.size()) {

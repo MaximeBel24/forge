@@ -18,23 +18,23 @@ import static org.junit.jupiter.api.Assertions.*;
 public class WorkoutServiceTest {
 
     private final ExerciseRepository exerciseRepository = new InMemoryExerciseRepository();
-    private final SessionRepository sessionRepository = new InMemorySessionRepository();
+    private final WorkoutRepository workoutRepository = new InMemoryWorkoutRepository();
     private final FakeRecordNotifier recordNotifier = new FakeRecordNotifier();
     private final ExerciseService exerciseService = new ExerciseService(exerciseRepository);
-    private final WorkoutService workoutService = new WorkoutService(sessionRepository, exerciseRepository, recordNotifier);
+    private final WorkoutService workoutService = new WorkoutService(workoutRepository, exerciseRepository, recordNotifier);
 
     private UUID benchPressId;
-    private UUID sessionId;
+    private UUID workoutId;
 
     @BeforeEach
     void setup() {
         benchPressId = exerciseService.createExercise("Développé couché", MuscleGroup.CHEST).getId();
-        sessionId = workoutService.startSession(LocalDate.now(), SessionType.PUSH).getId();
+        workoutId = workoutService.startWorkout(LocalDate.now(), WorkoutType.PUSH).getId();
     }
 
     @Test
     void firstSetOfAnExerciseIsARecord() {
-        workoutService.logSet(sessionId, benchPressId, 10, 80, 8);
+        workoutService.logSet(workoutId, benchPressId, 10, 80, 8);
 
         int notificationCount = recordNotifier.reportedOneRepMaxesCopy().size();
 
@@ -43,8 +43,8 @@ public class WorkoutServiceTest {
 
     @Test
     void worseThanRecordDoesNotTriggerNotification() {
-        workoutService.logSet(sessionId, benchPressId, 6, 85, 8);
-        workoutService.logSet(sessionId, benchPressId, 5, 80, 8);
+        workoutService.logSet(workoutId, benchPressId, 6, 85, 8);
+        workoutService.logSet(workoutId, benchPressId, 5, 80, 8);
 
         int notificationCount = recordNotifier.reportedOneRepMaxesCopy().size();
 
@@ -53,8 +53,8 @@ public class WorkoutServiceTest {
 
     @Test
     void betterSetTriggersNewRecord() {
-        workoutService.logSet(sessionId, benchPressId, 8, 80, 8);
-        workoutService.logSet(sessionId, benchPressId, 6, 85, 8);
+        workoutService.logSet(workoutId, benchPressId, 8, 80, 8);
+        workoutService.logSet(workoutId, benchPressId, 6, 85, 8);
 
         int notificationCount = recordNotifier.reportedOneRepMaxesCopy().size();
         double secondRecord = recordNotifier.reportedOneRepMaxesCopy().get(1);
@@ -65,10 +65,10 @@ public class WorkoutServiceTest {
 
     @Test
     void recordsAreTrackedPerExercise() {
-        workoutService.logSet(sessionId, benchPressId, 5, 100, 8);
+        workoutService.logSet(workoutId, benchPressId, 5, 100, 8);
 
         Exercise squat = exerciseService.createExercise("Squat", MuscleGroup.LEGS);
-        workoutService.logSet(sessionId, squat.getId(), 5, 60, 8);
+        workoutService.logSet(workoutId, squat.getId(), 5, 60, 8);
 
         int notificationCount = recordNotifier.reportedOneRepMaxesCopy().size();
 
@@ -81,16 +81,16 @@ public class WorkoutServiceTest {
         UUID unknowsExerciseId = UUID.randomUUID();
 
         NotFoundException e = assertThrows(NotFoundException.class,
-                () -> workoutService.logSet(sessionId, unknowsExerciseId, 6, 60, 7));
+                () -> workoutService.logSet(workoutId, unknowsExerciseId, 6, 60, 7));
         assertTrue(e.getMessage().contains("Exercice introuvable"));
     }
 
     @Test
     void refusedSetDoesNotAnnounceRecord() {
-        workoutService.logSet(sessionId, benchPressId, 8, 80, 7);       // une séance vide ne peut pas être terminée : premier record
-        workoutService.finishSession(sessionId);
+        workoutService.logSet(workoutId, benchPressId, 8, 80, 7);       // une séance vide ne peut pas être terminée : premier record
+        workoutService.finishWorkout(workoutId);
         IllegalStateException e = assertThrows(IllegalStateException.class,
-                () -> workoutService.logSet(sessionId, benchPressId, 6, 100, 7));
+                () -> workoutService.logSet(workoutId, benchPressId, 6, 100, 7));
         assertTrue(e.getMessage().contains("La séance est terminée"));
 
         int notificationCount = recordNotifier.reportedOneRepMaxesCopy().size();
@@ -99,17 +99,17 @@ public class WorkoutServiceTest {
     }
 
     @Test
-    void refusesASecondSessionInProgress() {
+    void refusesASecondWorkoutInProgress() {
         IllegalStateException e = assertThrows(IllegalStateException.class,
-                () -> workoutService.startSession(LocalDate.now(), SessionType.LEGS));
+                () -> workoutService.startWorkout(LocalDate.now(), WorkoutType.LEGS));
         assertTrue(e.getMessage().contains("déjà en cours"));
     }
 
     @Test
-    void startsAnotherSessionOnceFinished() {
-        workoutService.logSet(sessionId, benchPressId, 8, 80, 8);
-        workoutService.finishSession(sessionId);
+    void startsAnotherWorkoutOnceFinished() {
+        workoutService.logSet(workoutId, benchPressId, 8, 80, 8);
+        workoutService.finishWorkout(workoutId);
 
-        assertNotNull(workoutService.startSession(LocalDate.now(), SessionType.LEGS).getId());
+        assertNotNull(workoutService.startWorkout(LocalDate.now(), WorkoutType.LEGS).getId());
     }
 }

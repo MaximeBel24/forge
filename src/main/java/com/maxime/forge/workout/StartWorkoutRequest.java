@@ -4,8 +4,8 @@ import jakarta.validation.constraints.NotNull;
 
 import java.time.LocalDate;
 
-public record StartSessionRequest(
+public record StartWorkoutRequest(
         @NotNull LocalDate date,
-        @NotNull SessionType type
+        @NotNull WorkoutType type
 ) {
 }

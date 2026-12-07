@@ -1,6 +1,6 @@
 package com.maxime.forge.workout;
 
-public enum SessionType {
+public enum WorkoutType {
     PUSH,
     PULL,
     LEGS

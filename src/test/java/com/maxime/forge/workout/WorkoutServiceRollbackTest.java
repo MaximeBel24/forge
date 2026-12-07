@@ -53,16 +53,16 @@ class WorkoutServiceRollbackTest {
 
     @Test
     void rollsBackWhenNotificationFails() {
-        UUID sessionId = workoutService.startSession(LocalDate.of(2026, 11, 23), SessionType.PUSH).getId();
+        UUID workoutId = workoutService.startWorkout(LocalDate.of(2026, 11, 23), WorkoutType.PUSH).getId();
 
         // Dans logSet, la série est ajoutée et enregistrée, PUIS la notification du record échoue.
         IllegalStateException e = assertThrows(IllegalStateException.class,
-                () -> workoutService.logSet(sessionId, benchPressId, 8, 80, 7));
+                () -> workoutService.logSet(workoutId, benchPressId, 8, 80, 7));
         assertEquals("panne de notification", e.getMessage());
 
         // La transaction est annulée : la série n'est pas en base.
         Integer sets = jdbcClient.sql("SELECT count(*) FROM set_entries WHERE session_id = :id")
-                .param("id", sessionId)
+                .param("id", workoutId)
                 .query(Integer.class)
                 .single();
         assertEquals(0, sets);

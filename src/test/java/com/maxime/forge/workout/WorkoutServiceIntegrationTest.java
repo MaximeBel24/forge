@@ -44,37 +44,37 @@ class WorkoutServiceIntegrationTest {
         benchPressId = exerciseService.createExercise("Développé couché", MuscleGroup.CHEST).getId();
     }
 
-    private List<Integer> repsInDatabase(UUID sessionId) {
+    private List<Integer> repsInDatabase(UUID workoutId) {
         return jdbcClient.sql("SELECT reps FROM set_entries WHERE session_id = :id ORDER BY set_number")
-                .param("id", sessionId)
+                .param("id", workoutId)
                 .query(Integer.class)
                 .list();
     }
 
     @Test
     void persistsLoggedSets() {
-        UUID sessionId = workoutService.startSession(LocalDate.of(2026, 11, 23), SessionType.PUSH).getId();
+        UUID workoutId = workoutService.startWorkout(LocalDate.of(2026, 11, 23), WorkoutType.PUSH).getId();
 
-        workoutService.logSet(sessionId, benchPressId, 8, 80, 7);
-        workoutService.logSet(sessionId, benchPressId, 6, 85, 8);
+        workoutService.logSet(workoutId, benchPressId, 8, 80, 7);
+        workoutService.logSet(workoutId, benchPressId, 6, 85, 8);
 
-        assertEquals(List.of(8, 6), repsInDatabase(sessionId));
+        assertEquals(List.of(8, 6), repsInDatabase(workoutId));
     }
 
     @Test
-    void persistsFinishedSession() {
-        UUID sessionId = workoutService.startSession(LocalDate.of(2026, 11, 23), SessionType.PUSH).getId();
-        workoutService.logSet(sessionId, benchPressId, 8, 80, 7);
+    void persistsFinishedWorkout() {
+        UUID workoutId = workoutService.startWorkout(LocalDate.of(2026, 11, 23), WorkoutType.PUSH).getId();
+        workoutService.logSet(workoutId, benchPressId, 8, 80, 7);
 
-        workoutService.finishSession(sessionId);
+        workoutService.finishWorkout(workoutId);
 
         String status = jdbcClient.sql("SELECT status FROM workout_sessions WHERE id = :id")
-                .param("id", sessionId)
+                .param("id", workoutId)
                 .query(String.class)
                 .single();
         assertEquals("FINISHED", status);
-        assertThrows(IllegalStateException.class, () -> workoutService.logSet(sessionId, benchPressId, 3, 90, 9));
-        assertEquals(List.of(8), repsInDatabase(sessionId));
+        assertThrows(IllegalStateException.class, () -> workoutService.logSet(workoutId, benchPressId, 3, 90, 9));
+        assertEquals(List.of(8), repsInDatabase(workoutId));
     }
 
     @Test
@@ -87,7 +87,7 @@ class WorkoutServiceIntegrationTest {
             for (int i = 0; i < attempts; i++) {
                 executor.submit(() -> {
                     startSignal.await();                                      // tous partent au même signal
-                    workoutService.startSession(LocalDate.of(2026, 12, 3), SessionType.PUSH);
+                    workoutService.startWorkout(LocalDate.of(2026, 12, 3), WorkoutType.PUSH);
                     return successes.incrementAndGet();
                 });
             }

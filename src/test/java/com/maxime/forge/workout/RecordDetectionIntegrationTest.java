@@ -58,12 +58,12 @@ class RecordDetectionIntegrationTest {
     }
 
     @Test
-    void comparesWithPreviousSessions() {
-        UUID monday = workoutService.startSession(LocalDate.of(2026, 11, 23), SessionType.PUSH).getId();
+    void comparesWithPreviousWorkouts() {
+        UUID monday = workoutService.startWorkout(LocalDate.of(2026, 11, 23), WorkoutType.PUSH).getId();
         workoutService.logSet(monday, benchPressId, 3, 95, 9);            // 104,5 kg : premier record
-        workoutService.finishSession(monday);
+        workoutService.finishWorkout(monday);
 
-        UUID thursday = workoutService.startSession(LocalDate.of(2026, 11, 26), SessionType.PUSH).getId();
+        UUID thursday = workoutService.startWorkout(LocalDate.of(2026, 11, 26), WorkoutType.PUSH).getId();
         workoutService.logSet(thursday, benchPressId, 3, 95, 9);          // 104,5 kg : égal, pas un record
         workoutService.logSet(thursday, benchPressId, 3, 100, 9);         // 110,0 kg : record
 
@@ -75,9 +75,9 @@ class RecordDetectionIntegrationTest {
 
     @Test
     void ignoresOtherExercises() {
-        UUID sessionId = workoutService.startSession(LocalDate.of(2026, 11, 23), SessionType.PUSH).getId();
-        workoutService.logSet(sessionId, squatId, 5, 140, 8);             // 163,3 kg au squat
-        workoutService.logSet(sessionId, benchPressId, 8, 80, 7);         // 101,3 kg au développé couché : record quand même
+        UUID workoutId = workoutService.startWorkout(LocalDate.of(2026, 11, 23), WorkoutType.PUSH).getId();
+        workoutService.logSet(workoutId, squatId, 5, 140, 8);             // 163,3 kg au squat
+        workoutService.logSet(workoutId, benchPressId, 8, 80, 7);         // 101,3 kg au développé couché : record quand même
 
         assertEquals(2, reportedRecords().reportedOneRepMaxesCopy().size());
     }

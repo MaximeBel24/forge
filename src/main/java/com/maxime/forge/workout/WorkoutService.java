@@ -17,33 +17,33 @@ import java.util.UUID;
 @Transactional
 public class WorkoutService {
 
-    private final SessionRepository sessionRepository;
+    private final WorkoutRepository workoutRepository;
     private final ExerciseRepository exerciseRepository;
     private final RecordNotifier recordNotifier;
 
     public WorkoutService(
-            SessionRepository sessionRepository,
+            WorkoutRepository workoutRepository,
             ExerciseRepository exerciseRepository,
             RecordNotifier recordNotifier
     ) {
 
-        this.sessionRepository = Objects.requireNonNull(sessionRepository, "sessionRepository est obligatoire");
+        this.workoutRepository = Objects.requireNonNull(workoutRepository, "workoutRepository est obligatoire");
         this.exerciseRepository = Objects.requireNonNull(exerciseRepository, "exerciseRepository est obligatoire");
         this.recordNotifier = Objects.requireNonNull(recordNotifier, "recordNotifier est obligatoire");
 
     }
 
-    public WorkoutSession startSession(LocalDate date, SessionType type) {
-        if (sessionRepository.existsByStatus(SessionStatus.IN_PROGRESS)) {
+    public Workout startWorkout(LocalDate date, WorkoutType type) {
+        if (workoutRepository.existsByStatus(WorkoutStatus.IN_PROGRESS)) {
             throw new IllegalStateException("Une séance est déjà en cours : termine-la avant d'en démarrer une autre.");
         }
-        WorkoutSession session = new WorkoutSession(date, type);
-        return sessionRepository.save(session);
+        Workout workout = new Workout(date, type);
+        return workoutRepository.save(workout);
     }
 
-    public WorkoutSession logSet(UUID sessionId, UUID exerciseId, int reps, double weightKg, double rpe) {
+    public Workout logSet(UUID workoutId, UUID exerciseId, int reps, double weightKg, double rpe) {
 
-        WorkoutSession session = getSession(sessionId);
+        Workout workout = getWorkout(workoutId);
 
         Exercise exercise = getExercise(exerciseId);
 
@@ -51,8 +51,8 @@ public class WorkoutService {
 
         double bestOneRepMax = findBestOneRepMax(exerciseId);
 
-        session.addSet(set);
-        WorkoutSession savedSession = sessionRepository.save(session);
+        workout.addSet(set);
+        Workout savedWorkout = workoutRepository.save(workout);
 
         double setOneRepMax = set.estimatedOneRepMax();
 
@@ -60,46 +60,46 @@ public class WorkoutService {
             recordNotifier.notifyRecord(exercise, setOneRepMax);
         }
 
-        return savedSession;
+        return savedWorkout;
     }
 
-    public WorkoutSession finishSession(UUID sessionId) {
+    public Workout finishWorkout(UUID workoutId) {
 
-        WorkoutSession session = getSession(sessionId);
+        Workout workout = getWorkout(workoutId);
 
-        session.finish();
+        workout.finish();
 
-        return sessionRepository.save(session);
+        return workoutRepository.save(workout);
     }
 
     @Transactional(readOnly = true)
-    public WorkoutSession getSession(UUID sessionId) {
-        return sessionRepository.findWithSetsById(sessionId)
-                .orElseThrow(() -> new NotFoundException("Séance introuvable : " + sessionId));
+    public Workout getWorkout(UUID workoutId) {
+        return workoutRepository.findWithSetsById(workoutId)
+                .orElseThrow(() -> new NotFoundException("Séance introuvable : " + workoutId));
     }
 
-    public WorkoutSession replaceSet(UUID sessionId, int setNumber, UUID exerciseId, int reps, double weightKg, double rpe) {
-        WorkoutSession session = getSession(sessionId);
+    public Workout replaceSet(UUID workoutId, int setNumber, UUID exerciseId, int reps, double weightKg, double rpe) {
+        Workout workout = getWorkout(workoutId);
         SetEntry set = new SetEntry(getExercise(exerciseId), reps, weightKg, rpe);
-        session.replaceSet(setNumber, set);
-        return sessionRepository.save(session);
+        workout.replaceSet(setNumber, set);
+        return workoutRepository.save(workout);
     }
 
-    public WorkoutSession removeSet(UUID sessionId, int setNumber) {
-        WorkoutSession session = getSession(sessionId);
-        session.removeSet(setNumber);
-        return sessionRepository.save(session);
+    public Workout removeSet(UUID workoutId, int setNumber) {
+        Workout workout = getWorkout(workoutId);
+        workout.removeSet(setNumber);
+        return workoutRepository.save(workout);
     }
 
     @Transactional(readOnly = true)
-    public Slice<SessionSummary> listSessions(int page, int size) {
-        return sessionRepository.findSummaries(PageRequest.of(page, size));
+    public Slice<WorkoutSummary> listWorkouts(int page, int size) {
+        return workoutRepository.findSummaries(PageRequest.of(page, size));
     }
 
     private double findBestOneRepMax(UUID exerciseId) {
         double bestOneRepMax = 0;
 
-        for (SetEntry set : sessionRepository.findSetsByExerciseId(exerciseId)) {
+        for (SetEntry set : workoutRepository.findSetsByExerciseId(exerciseId)) {
             double setOneRepMax = set.estimatedOneRepMax();
             if (setOneRepMax > bestOneRepMax) {
                 bestOneRepMax = setOneRepMax;

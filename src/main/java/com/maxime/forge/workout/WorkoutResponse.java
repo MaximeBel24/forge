@@ -6,17 +6,17 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-public record SessionResponse(
+public record WorkoutResponse(
         UUID id,
         LocalDate date,
-        SessionType type,
-        SessionStatus status,
+        WorkoutType type,
+        WorkoutStatus status,
         double totalVolume,
         List<SetResponse> sets
 ) {
-    public static SessionResponse from(WorkoutSession session) {
+    public static WorkoutResponse from(Workout workout) {
 
-        List<SetEntry> sets = session.getSets();
+        List<SetEntry> sets = workout.getSets();
         List<SetResponse> setResponses = new ArrayList<>();
 
         for (int i = 0; i < sets.size(); i++) {
@@ -24,12 +24,12 @@ public record SessionResponse(
             setResponses.add(SetResponse.from(i + 1, set));
         }
 
-        return new SessionResponse(
-                session.getId(),
-                session.getDate(),
-                session.getType(),
-                session.getStatus(),
-                session.totalVolume(),
+        return new WorkoutResponse(
+                workout.getId(),
+                workout.getDate(),
+                workout.getType(),
+                workout.getStatus(),
+                workout.totalVolume(),
                 setResponses
         );
     }

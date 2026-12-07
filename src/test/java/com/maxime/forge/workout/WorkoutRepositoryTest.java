@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 // @Transactional sur une classe de test : chaque test tourne dans une transaction, annulée (ROLLBACK) à la fin.
 @IntegrationTest
 @Transactional
-class SessionRepositoryTest {
+class WorkoutRepositoryTest {
 
     @Autowired
     private JdbcClient jdbcClient;
@@ -32,7 +32,7 @@ class SessionRepositoryTest {
     private EntityManager entityManager;
 
     @Autowired
-    private SessionRepository sessionRepository;
+    private WorkoutRepository workoutRepository;
 
     @Autowired
     private ExerciseRepository exerciseRepository;
@@ -57,18 +57,18 @@ class SessionRepositoryTest {
     }
 
     @Test
-    void savesAndFindsSessionWithItsSets() {
-        WorkoutSession session = new WorkoutSession(LocalDate.of(2026, 11, 23), SessionType.LEGS);
-        session.addSet(new SetEntry(squat, 5, 100, 7));
-        session.addSet(new SetEntry(squat, 5, 102.5, 8.5));
-        sessionRepository.save(session);
+    void savesAndFindsWorkoutWithItsSets() {
+        Workout workout = new Workout(LocalDate.of(2026, 11, 23), WorkoutType.LEGS);
+        workout.addSet(new SetEntry(squat, 5, 100, 7));
+        workout.addSet(new SetEntry(squat, 5, 102.5, 8.5));
+        workoutRepository.save(workout);
         flushAndClear();
 
-        WorkoutSession found = sessionRepository.findById(session.getId()).orElseThrow();
+        Workout found = workoutRepository.findById(workout.getId()).orElseThrow();
 
         assertEquals(LocalDate.of(2026, 11, 23), found.getDate());
-        assertEquals(SessionType.LEGS, found.getType());
-        assertEquals(SessionStatus.IN_PROGRESS, found.getStatus());
+        assertEquals(WorkoutType.LEGS, found.getType());
+        assertEquals(WorkoutStatus.IN_PROGRESS, found.getStatus());
         assertEquals(2, found.getSets().size());
 
         SetEntry second = found.getSets().get(1);
@@ -80,16 +80,16 @@ class SessionRepositoryTest {
 
     @Test
     void numbersSetsFromOne() {
-        WorkoutSession session = new WorkoutSession(LocalDate.of(2026, 11, 23), SessionType.LEGS);
-        session.addSet(new SetEntry(squat, 8, 90, 6));
-        session.addSet(new SetEntry(squat, 6, 95, 7));
-        session.addSet(new SetEntry(squat, 4, 100, 8));
-        sessionRepository.save(session);
+        Workout workout = new Workout(LocalDate.of(2026, 11, 23), WorkoutType.LEGS);
+        workout.addSet(new SetEntry(squat, 8, 90, 6));
+        workout.addSet(new SetEntry(squat, 6, 95, 7));
+        workout.addSet(new SetEntry(squat, 4, 100, 8));
+        workoutRepository.save(workout);
         flushAndClear();
 
         List<Integer> setNumbers = jdbcClient
                 .sql("SELECT set_number FROM set_entries WHERE session_id = :id ORDER BY set_number")
-                .param("id", session.getId())
+                .param("id", workout.getId())
                 .query(Integer.class)
                 .list();
 
@@ -98,50 +98,50 @@ class SessionRepositoryTest {
 
     @Test
     void keepsFinishedStatus() {
-        WorkoutSession session = new WorkoutSession(LocalDate.of(2026, 11, 23), SessionType.PUSH);
-        session.addSet(new SetEntry(squat, 5, 100, 7));
-        session.finish();
-        sessionRepository.save(session);
+        Workout workout = new Workout(LocalDate.of(2026, 11, 23), WorkoutType.PUSH);
+        workout.addSet(new SetEntry(squat, 5, 100, 7));
+        workout.finish();
+        workoutRepository.save(workout);
         flushAndClear();
 
-        WorkoutSession found = sessionRepository.findById(session.getId()).orElseThrow();
+        Workout found = workoutRepository.findById(workout.getId()).orElseThrow();
 
-        assertEquals(SessionStatus.FINISHED, found.getStatus());
+        assertEquals(WorkoutStatus.FINISHED, found.getStatus());
     }
 
     @Test
     void returnsEmptyForUnknownId() {
-        assertTrue(sessionRepository.findById(UUID.randomUUID()).isEmpty());
+        assertTrue(workoutRepository.findById(UUID.randomUUID()).isEmpty());
     }
 
     @Test
-    void findsSetsOfOneExerciseAcrossSessions() {
+    void findsSetsOfOneExerciseAcrossWorkouts() {
         Exercise benchPress = exerciseRepository.save(new Exercise("Développé couché", MuscleGroup.CHEST));
 
-        WorkoutSession monday = new WorkoutSession(LocalDate.of(2026, 11, 23), SessionType.LEGS);
+        Workout monday = new Workout(LocalDate.of(2026, 11, 23), WorkoutType.LEGS);
         monday.addSet(new SetEntry(squat, 5, 100, 7));
         monday.addSet(new SetEntry(benchPress, 8, 80, 7));
         monday.finish();                                         // une seule séance en cours à la fois
-        sessionRepository.save(monday);
+        workoutRepository.save(monday);
 
-        WorkoutSession thursday = new WorkoutSession(LocalDate.of(2026, 11, 26), SessionType.LEGS);
+        Workout thursday = new Workout(LocalDate.of(2026, 11, 26), WorkoutType.LEGS);
         thursday.addSet(new SetEntry(squat, 3, 110, 9));
-        sessionRepository.save(thursday);
+        workoutRepository.save(thursday);
         flushAndClear();
 
-        List<Double> squatWeights = sessionRepository.findSetsByExerciseId(squat.getId()).stream()
+        List<Double> squatWeights = workoutRepository.findSetsByExerciseId(squat.getId()).stream()
                 .map(SetEntry::weightKg)
                 .sorted()
                 .toList();
 
         assertEquals(List.of(100.0, 110.0), squatWeights);      // les deux séances, mais pas le développé couché
-        assertTrue(sessionRepository.findSetsByExerciseId(UUID.randomUUID()).isEmpty());
+        assertTrue(workoutRepository.findSetsByExerciseId(UUID.randomUUID()).isEmpty());
     }
 
     @Test
-    void refusesTwoSessionsInProgress() {
-        sessionRepository.save(new WorkoutSession(LocalDate.of(2026, 11, 23), SessionType.LEGS));
-        sessionRepository.save(new WorkoutSession(LocalDate.of(2026, 11, 26), SessionType.PUSH));
+    void refusesTwoWorkoutsInProgress() {
+        workoutRepository.save(new Workout(LocalDate.of(2026, 11, 23), WorkoutType.LEGS));
+        workoutRepository.save(new Workout(LocalDate.of(2026, 11, 26), WorkoutType.PUSH));
 
         // L'index unique partiel de la V3 : le dernier rempart, sous le service.
         ConstraintViolationException e = assertThrows(ConstraintViolationException.class, entityManager::flush);
@@ -150,17 +150,17 @@ class SessionRepositoryTest {
 
     @Test
     void listsSummariesMostRecentFirst() {
-        saveFinishedSession(LocalDate.of(2026, 11, 23), 2);
-        saveFinishedSession(LocalDate.of(2026, 11, 26), 3);
-        sessionRepository.save(new WorkoutSession(LocalDate.of(2026, 12, 3), SessionType.PUSH));
+        saveFinishedWorkout(LocalDate.of(2026, 11, 23), 2);
+        saveFinishedWorkout(LocalDate.of(2026, 11, 26), 3);
+        workoutRepository.save(new Workout(LocalDate.of(2026, 12, 3), WorkoutType.PUSH));
         flushAndClear();
 
-        Slice<SessionSummary> firstPage = sessionRepository.findSummaries(PageRequest.of(0, 2));
-        Slice<SessionSummary> secondPage = sessionRepository.findSummaries(PageRequest.of(1, 2));
+        Slice<WorkoutSummary> firstPage = workoutRepository.findSummaries(PageRequest.of(0, 2));
+        Slice<WorkoutSummary> secondPage = workoutRepository.findSummaries(PageRequest.of(1, 2));
 
         assertEquals(List.of(LocalDate.of(2026, 12, 3), LocalDate.of(2026, 11, 26)),
-                firstPage.getContent().stream().map(SessionSummary::date).toList());
-        assertEquals(List.of(0L, 3L), firstPage.getContent().stream().map(SessionSummary::setCount).toList());
+                firstPage.getContent().stream().map(WorkoutSummary::date).toList());
+        assertEquals(List.of(0L, 3L), firstPage.getContent().stream().map(WorkoutSummary::setCount).toList());
         assertTrue(firstPage.hasNext());
         assertEquals(1, secondPage.getContent().size());
         assertFalse(secondPage.hasNext());
@@ -168,29 +168,29 @@ class SessionRepositoryTest {
 
     @Test
     void renumbersSetsInDatabaseAfterRemoval() {
-        WorkoutSession session = new WorkoutSession(LocalDate.of(2026, 11, 23), SessionType.LEGS);
-        session.addSet(new SetEntry(squat, 8, 90, 6));
-        session.addSet(new SetEntry(squat, 6, 95, 7));
-        session.addSet(new SetEntry(squat, 4, 100, 8));
-        WorkoutSession saved = sessionRepository.save(session);
+        Workout workout = new Workout(LocalDate.of(2026, 11, 23), WorkoutType.LEGS);
+        workout.addSet(new SetEntry(squat, 8, 90, 6));
+        workout.addSet(new SetEntry(squat, 6, 95, 7));
+        workout.addSet(new SetEntry(squat, 4, 100, 8));
+        Workout saved = workoutRepository.save(workout);
         entityManager.flush();
 
         saved.removeSet(2);
         flushAndClear();
 
         List<String> rows = jdbcClient.sql("SELECT set_number || ':' || reps FROM set_entries WHERE session_id = :id ORDER BY set_number")
-                .param("id", session.getId())
+                .param("id", workout.getId())
                 .query(String.class)
                 .list();
         assertEquals(List.of("1:8", "2:4"), rows);      // pas de trou dans la numérotation
     }
 
-    private void saveFinishedSession(LocalDate date, int setCount) {
-        WorkoutSession session = new WorkoutSession(date, SessionType.LEGS);
+    private void saveFinishedWorkout(LocalDate date, int setCount) {
+        Workout workout = new Workout(date, WorkoutType.LEGS);
         for (int i = 0; i < setCount; i++) {
-            session.addSet(new SetEntry(squat, 5, 100, 7));
+            workout.addSet(new SetEntry(squat, 5, 100, 7));
         }
-        session.finish();
-        sessionRepository.save(session);
+        workout.finish();
+        workoutRepository.save(workout);
     }
 }
