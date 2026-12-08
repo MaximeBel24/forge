@@ -1,6 +1,9 @@
 package com.maxime.forge.common;
 
 import com.maxime.forge.IntegrationTest;
+import com.maxime.forge.TestAccounts;
+import com.maxime.forge.account.Account;
+import com.maxime.forge.account.Role;
 import com.maxime.forge.exercise.ExerciseService;
 import com.maxime.forge.exercise.MuscleGroup;
 import com.maxime.forge.notification.RecordNotifier;
@@ -38,6 +41,11 @@ class ApiErrorHandlingTest {
     private MockMvc mockMvc;
 
     @Autowired
+    private TestAccounts accounts;
+
+    private Account julien;
+
+    @Autowired
     private JdbcClient jdbcClient;
 
     @Autowired
@@ -61,7 +69,8 @@ class ApiErrorHandlingTest {
         String database = jdbcClient.sql("SELECT current_database()").query(String.class).single();
         assertEquals("forge_test", database);
 
-        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises").update();
+        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises, accounts").update();
+        julien = accounts.create("julien", Role.USER);
     }
 
     @Test
@@ -71,6 +80,7 @@ class ApiErrorHandlingTest {
 
         // La première série est un record : le notificateur en panne lève une RuntimeException.
         mockMvc.perform(post("/api/workouts/{id}/sets", workoutId)
+                        .with(accounts.as(julien))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"exerciseId": "%s", "reps": 3, "weightKg": 95, "rpe": 9}
@@ -83,14 +93,14 @@ class ApiErrorHandlingTest {
 
     @Test
     void unknownUrlIsAProblemDetail() throws Exception {
-        mockMvc.perform(get("/api/exercices"))                                       // une faute de frappe
+        mockMvc.perform(get("/api/exercices").with(accounts.as(julien)))                                       // une faute de frappe
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
     @Test
     void wrongMethodIsAProblemDetail() throws Exception {
-        mockMvc.perform(delete("/api/exercises"))
+        mockMvc.perform(delete("/api/exercises").with(accounts.as(julien)))
                 .andExpect(status().isMethodNotAllowed())                            // 405
                 .andExpect(header().string("Allow", containsString("GET")))
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));

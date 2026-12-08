@@ -1,6 +1,9 @@
 package com.maxime.forge.workout;
 
 import com.maxime.forge.IntegrationTest;
+import com.maxime.forge.TestAccounts;
+import com.maxime.forge.account.Account;
+import com.maxime.forge.account.Role;
 import com.maxime.forge.exercise.ExerciseService;
 import com.maxime.forge.exercise.MuscleGroup;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +38,11 @@ class WorkoutControllerTest {
     private MockMvc mockMvc;
 
     @Autowired
+    private TestAccounts accounts;
+
+    private Account julien;
+
+    @Autowired
     private JdbcClient jdbcClient;
 
     @Autowired
@@ -50,7 +58,8 @@ class WorkoutControllerTest {
         String database = jdbcClient.sql("SELECT current_database()").query(String.class).single();
         assertEquals("forge_test", database);
 
-        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises").update();
+        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises, accounts").update();
+        julien = accounts.create("julien", Role.USER);
 
         benchPressId = exerciseService.createExercise("Développé couché", MuscleGroup.CHEST).getId();
     }
@@ -75,7 +84,7 @@ class WorkoutControllerTest {
         workoutService.logSet(workoutId, benchPressId, 8, 80, 7);
         workoutService.logSet(workoutId, benchPressId, 3, 95, 9);
 
-        mockMvc.perform(get("/api/workouts/{id}", workoutId))
+        mockMvc.perform(get("/api/workouts/{id}", workoutId).with(accounts.as(julien)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.date").value("2026-11-26"))
                 .andExpect(jsonPath("$.type").value("PUSH"))
@@ -89,7 +98,7 @@ class WorkoutControllerTest {
 
     @Test
     void returns404ForUnknownWorkout() throws Exception {
-        mockMvc.perform(get("/api/workouts/{id}", UUID.randomUUID()))
+        mockMvc.perform(get("/api/workouts/{id}", UUID.randomUUID()).with(accounts.as(julien)))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail", startsWith("Séance introuvable")));
@@ -98,6 +107,7 @@ class WorkoutControllerTest {
     @Test
     void startsWorkout() throws Exception {
         mockMvc.perform(post("/api/workouts")
+                        .with(accounts.as(julien))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"date": "2026-12-02", "type": "PULL"}
@@ -113,6 +123,7 @@ class WorkoutControllerTest {
     @Test
     void refusesWorkoutWithoutType() throws Exception {
         mockMvc.perform(post("/api/workouts")
+                        .with(accounts.as(julien))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"date": "2026-12-02"}
@@ -126,6 +137,7 @@ class WorkoutControllerTest {
         UUID workoutId = startPushWorkout();
 
         mockMvc.perform(post("/api/workouts/{id}/sets", workoutId)
+                        .with(accounts.as(julien))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(setJson("3", "95", "9")))
                 .andExpect(status().isOk())                                          // la séance à jour
@@ -142,16 +154,19 @@ class WorkoutControllerTest {
 
         // Zéro répétition, un RPE de 11, puis une charge absente : trois 400, chacun désigne son champ.
         mockMvc.perform(post("/api/workouts/{id}/sets", workoutId)
+                        .with(accounts.as(julien))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(setJson("0", "95", "9")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.reps").exists());
         mockMvc.perform(post("/api/workouts/{id}/sets", workoutId)
+                        .with(accounts.as(julien))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(setJson("3", "95", "11")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.rpe").exists());
         mockMvc.perform(post("/api/workouts/{id}/sets", workoutId)
+                        .with(accounts.as(julien))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"exerciseId": "%s", "reps": 3, "rpe": 9}
@@ -167,6 +182,7 @@ class WorkoutControllerTest {
         UUID workoutId = startPushWorkout();
 
         mockMvc.perform(post("/api/workouts/{id}/sets", workoutId)
+                        .with(accounts.as(julien))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"exerciseId": "%s", "reps": 3, "weightKg": 95, "rpe": 9}
@@ -180,7 +196,7 @@ class WorkoutControllerTest {
         UUID workoutId = startPushWorkout();
         workoutService.logSet(workoutId, benchPressId, 8, 80, 7);
 
-        mockMvc.perform(post("/api/workouts/{id}/finish", workoutId))
+        mockMvc.perform(post("/api/workouts/{id}/finish", workoutId).with(accounts.as(julien)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("FINISHED"))
                 .andExpect(jsonPath("$.sets", hasSize(1)));                          // les séries sont chargées
@@ -193,6 +209,7 @@ class WorkoutControllerTest {
         workoutService.finishWorkout(workoutId);
 
         mockMvc.perform(post("/api/workouts/{id}/sets", workoutId)
+                        .with(accounts.as(julien))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(setJson("3", "95", "9")))
                 .andExpect(status().isConflict())                                    // 409 : une règle métier
@@ -205,7 +222,7 @@ class WorkoutControllerTest {
         workoutService.logSet(workoutId, benchPressId, 8, 80, 7);
         workoutService.finishWorkout(workoutId);
 
-        mockMvc.perform(post("/api/workouts/{id}/finish", workoutId))
+        mockMvc.perform(post("/api/workouts/{id}/finish", workoutId).with(accounts.as(julien)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("La séance est déjà terminée."));
     }
@@ -215,6 +232,7 @@ class WorkoutControllerTest {
         startPushWorkout();
 
         mockMvc.perform(post("/api/workouts")
+                        .with(accounts.as(julien))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"date": "2026-12-03", "type": "PULL"}
@@ -227,7 +245,7 @@ class WorkoutControllerTest {
     void refusesFinishingAnEmptyWorkout() throws Exception {
         UUID workoutId = startPushWorkout();
 
-        mockMvc.perform(post("/api/workouts/{id}/finish", workoutId))
+        mockMvc.perform(post("/api/workouts/{id}/finish", workoutId).with(accounts.as(julien)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Impossible de terminer une séance sans série."));
     }
@@ -238,7 +256,7 @@ class WorkoutControllerTest {
         workoutService.logSet(workoutId, benchPressId, 8, 80, 7);
         workoutService.logSet(workoutId, benchPressId, 6, 85, 8);
 
-        mockMvc.perform(get("/api/workouts"))
+        mockMvc.perform(get("/api/workouts").with(accounts.as(julien)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.workouts", hasSize(1)))
                 .andExpect(jsonPath("$.workouts[0].id").value(workoutId.toString()))
@@ -249,9 +267,9 @@ class WorkoutControllerTest {
 
     @Test
     void refusesInvalidPages() throws Exception {
-        mockMvc.perform(get("/api/workouts").param("size", "500")).andExpect(status().isBadRequest());
-        mockMvc.perform(get("/api/workouts").param("size", "0")).andExpect(status().isBadRequest());
-        mockMvc.perform(get("/api/workouts").param("page", "-1")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/workouts").with(accounts.as(julien)).param("size", "500")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/workouts").with(accounts.as(julien)).param("size", "0")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/workouts").with(accounts.as(julien)).param("page", "-1")).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -260,6 +278,7 @@ class WorkoutControllerTest {
         workoutService.logSet(workoutId, benchPressId, 8, 80, 7);
 
         mockMvc.perform(put("/api/workouts/{id}/sets/{n}", workoutId, 1)
+                        .with(accounts.as(julien))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(setJson("6", "82.5", "8")))
                 .andExpect(status().isOk())
@@ -274,6 +293,7 @@ class WorkoutControllerTest {
         workoutService.logSet(workoutId, benchPressId, 8, 80, 7);
 
         mockMvc.perform(put("/api/workouts/{id}/sets/{n}", workoutId, 1)
+                        .with(accounts.as(julien))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(setJson("0", "82.5", "8")))
                 .andExpect(status().isBadRequest())
@@ -286,7 +306,7 @@ class WorkoutControllerTest {
         workoutService.logSet(workoutId, benchPressId, 8, 80, 7);
         workoutService.logSet(workoutId, benchPressId, 6, 85, 8);
 
-        mockMvc.perform(delete("/api/workouts/{id}/sets/{n}", workoutId, 1))
+        mockMvc.perform(delete("/api/workouts/{id}/sets/{n}", workoutId, 1).with(accounts.as(julien)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sets", hasSize(1)))
                 .andExpect(jsonPath("$.sets[0].setNumber").value(1))                 // renumérotée
@@ -299,7 +319,7 @@ class WorkoutControllerTest {
     void returns404ForUnknownSet() throws Exception {
         UUID workoutId = startPushWorkout();
 
-        mockMvc.perform(delete("/api/workouts/{id}/sets/{n}", workoutId, 7))
+        mockMvc.perform(delete("/api/workouts/{id}/sets/{n}", workoutId, 7).with(accounts.as(julien)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Série introuvable : 7"));
     }
@@ -310,7 +330,7 @@ class WorkoutControllerTest {
         workoutService.logSet(workoutId, benchPressId, 8, 80, 7);
         workoutService.finishWorkout(workoutId);
 
-        mockMvc.perform(delete("/api/workouts/{id}/sets/{n}", workoutId, 1))
+        mockMvc.perform(delete("/api/workouts/{id}/sets/{n}", workoutId, 1).with(accounts.as(julien)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("La séance est terminée, impossible de modifier une série"));
         assertEquals(1, setsInDatabase());

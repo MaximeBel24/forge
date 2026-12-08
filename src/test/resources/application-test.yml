@@ -4,3 +4,11 @@
 spring:
   datasource:
     url: jdbc:postgresql://localhost:1/testcontainers_non_branche
+# Une clé fixe, réservée aux tests : elle ne signe rien d'autre que les jetons des tests.
+forge:
+  jwt:
+    secret: FKcZtRfPQX+3TphCIO45FPBWwsbn78Apx/puFVJo4BY=
+  # Le compte admin que l'application crée au démarrage des tests : rien ne vient de .env.
+  admin:
+    username: admin-des-tests
+    password: mot-de-passe-admin-des-tests

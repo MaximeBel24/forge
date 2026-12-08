@@ -67,4 +67,14 @@ class DatabaseSchemaTest {
         assertEquals(1, definitions.size(), "l'index set_entries_exercise_id_idx est introuvable");
         assertTrue(definitions.getFirst().endsWith("ON public.set_entries USING btree (exercise_id)"), definitions.getFirst());
     }
+
+    @Test
+    void accountsTableFollowsTheCode() {
+        assertEquals(List.of("id", "username", "password_hash", "role"), columns("accounts"));
+
+        List<String> indexes = jdbcClient.sql("SELECT indexname FROM pg_indexes WHERE tablename = 'accounts'")
+                .query(String.class)
+                .list();
+        assertTrue(indexes.contains("accounts_username_key"), () -> "index : " + indexes);   // UNIQUE crée un index
+    }
 }

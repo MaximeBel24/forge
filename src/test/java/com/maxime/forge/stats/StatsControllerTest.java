@@ -1,6 +1,9 @@
 package com.maxime.forge.stats;
 
 import com.maxime.forge.IntegrationTest;
+import com.maxime.forge.TestAccounts;
+import com.maxime.forge.account.Account;
+import com.maxime.forge.account.Role;
 import com.maxime.forge.exercise.ExerciseService;
 import com.maxime.forge.exercise.MuscleGroup;
 import com.maxime.forge.workout.WorkoutService;
@@ -32,6 +35,11 @@ class StatsControllerTest {
     private MockMvc mockMvc;
 
     @Autowired
+    private TestAccounts accounts;
+
+    private Account julien;
+
+    @Autowired
     private WorkoutService workoutService;
 
     @Autowired
@@ -44,7 +52,8 @@ class StatsControllerTest {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises").update();
+        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises, accounts").update();
+        julien = accounts.create("julien", Role.USER);
         benchPressId = exerciseService.createExercise("Développé couché", MuscleGroup.CHEST).getId();
     }
 
@@ -61,7 +70,7 @@ class StatsControllerTest {
         finishedWorkout(LocalDate.of(2026, 11, 3), 10, 100);
         finishedWorkout(LocalDate.of(2026, 11, 18), 10, 50);
 
-        mockMvc.perform(get("/api/stats/weekly-volume").param("from", "2026-11-02").param("to", "2026-11-22"))
+        mockMvc.perform(get("/api/stats/weekly-volume").with(accounts.as(julien)).param("from", "2026-11-02").param("to", "2026-11-22"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.weeks", hasSize(3)))
                 .andExpect(jsonPath("$.weeks[0].weekStart").value("2026-11-02"))
@@ -74,7 +83,7 @@ class StatsControllerTest {
 
     @Test
     void refusesPeriodThatEndsBeforeItStarts() throws Exception {
-        mockMvc.perform(get("/api/stats/weekly-volume").param("from", "2026-11-30").param("to", "2026-11-02"))
+        mockMvc.perform(get("/api/stats/weekly-volume").with(accounts.as(julien)).param("from", "2026-11-30").param("to", "2026-11-02"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail").value("La date de début doit précéder la date de fin."));
@@ -82,14 +91,14 @@ class StatsControllerTest {
 
     @Test
     void refusesMissingDate() throws Exception {
-        mockMvc.perform(get("/api/stats/weekly-volume").param("from", "2026-11-02"))
+        mockMvc.perform(get("/api/stats/weekly-volume").with(accounts.as(julien)).param("from", "2026-11-02"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
     @Test
     void refusesDateThatDoesNotExist() throws Exception {
-        mockMvc.perform(get("/api/stats/weekly-volume").param("from", "2026-11-02").param("to", "2026-11-31"))
+        mockMvc.perform(get("/api/stats/weekly-volume").with(accounts.as(julien)).param("from", "2026-11-02").param("to", "2026-11-31"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
@@ -101,7 +110,7 @@ class StatsControllerTest {
         finishedWorkout(LocalDate.of(2026, 10, 6), 5, 80);
         finishedWorkout(LocalDate.of(2026, 10, 13), 5, 82.5);
 
-        mockMvc.perform(get("/api/stats/exercises/{id}/progression", benchPressId))
+        mockMvc.perform(get("/api/stats/exercises/{id}/progression", benchPressId).with(accounts.as(julien)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.exerciseId").value(benchPressId.toString()))
                 .andExpect(jsonPath("$.exerciseName").value("Développé couché"))
@@ -116,7 +125,7 @@ class StatsControllerTest {
 
     @Test
     void returns404ForUnknownExercise() throws Exception {
-        mockMvc.perform(get("/api/stats/exercises/{id}/progression", UUID.randomUUID()))
+        mockMvc.perform(get("/api/stats/exercises/{id}/progression", UUID.randomUUID()).with(accounts.as(julien)))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail", startsWith("Exercice introuvable")));
