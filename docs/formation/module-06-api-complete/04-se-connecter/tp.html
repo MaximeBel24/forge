@@ -47,7 +47,7 @@
       <h1>Se connecter : Spring Security et les jetons JWT</h1>
       <p class="lead">Tu fermes l'API. Chaque ami aura un compte que tu crées pour lui, se connectera une fois, et présentera ensuite son jeton à chaque requête. Le premier compte, le tien, naît tout seul au démarrage, à partir de <code>.env</code>.</p>
       <div class="meta">
-        <span class="chip accent">🔄 En cours</span>
+        <span class="chip accent">✅ Terminé</span>
         <span class="chip">Branche module-06-api-complete</span>
         <span class="chip">Cible : 138 tests</span>
       </div>
@@ -643,15 +643,15 @@ pm.test("L'ami sur /api/admin : 403", function () {
       <p class="progress-label" data-progress-label-for="m06-e04"></p>
       <ul class="checklist" data-key="m06-e04">
         <li><input type="checkbox" id="c1"><label for="c1">Les quatre requêtes de la section 1 donnent les réponses attendues, et tu sais expliquer le <code>401</code> du <code>POST</code></label></li>
-        <li><input type="checkbox" id="c2"><label for="c2">La V6 a créé <code>accounts</code> sur <code>forge</code>, et les mots de passe n'y sont rangés qu'en empreinte BCrypt</label></li>
-        <li><input type="checkbox" id="c3"><label for="c3">Ton compte admin est créé au premier démarrage, à partir de <code>.env</code>, et <code>.env</code> reste hors de Git</label></li>
-        <li><input type="checkbox" id="c4"><label for="c4"><code>POST /api/auth/login</code> renvoie un jeton ; un mauvais mot de passe et un nom inconnu reçoivent la même réponse</label></li>
-        <li><input type="checkbox" id="c5"><label for="c5">Sans jeton ou avec un jeton modifié : <code>401</code> au format <code>ProblemDetail</code> ; un compte <code>USER</code> sur <code>/api/admin</code> : <code>403</code></label></li>
-        <li><input type="checkbox" id="c6"><label for="c6">Le compte d'essai a été créé, s'est connecté, puis a été supprimé</label></li>
-        <li><input type="checkbox" id="c10"><label for="c10">Dans Postman, tu as écrit les tests de tes requêtes ; la collection <code>Forge</code> passe au Runner sans échec, et elle est exportée dans <code>src/test/postman/</code></label></li>
-        <li><input type="checkbox" id="c7"><label for="c7"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 138</code></strong>, <code>BUILD SUCCESS</code></label></li>
-        <li><input type="checkbox" id="c8"><label for="c8">Les deux « casse-le » sont faits, et le code est remis en ordre</label></li>
-        <li><input type="checkbox" id="c9"><label for="c9">Le commit est au format conventionnel, et poussé</label></li>
+        <li><input type="checkbox" id="c2" checked><label for="c2">La V6 a créé <code>accounts</code> sur <code>forge</code>, et les mots de passe n'y sont rangés qu'en empreinte BCrypt</label></li>
+        <li><input type="checkbox" id="c3" checked><label for="c3">Ton compte admin est créé au premier démarrage, à partir de <code>.env</code>, et <code>.env</code> reste hors de Git</label></li>
+        <li><input type="checkbox" id="c4" checked><label for="c4"><code>POST /api/auth/login</code> renvoie un jeton ; un mauvais mot de passe et un nom inconnu reçoivent la même réponse</label></li>
+        <li><input type="checkbox" id="c5" checked><label for="c5">Sans jeton ou avec un jeton modifié : <code>401</code> au format <code>ProblemDetail</code> ; un compte <code>USER</code> sur <code>/api/admin</code> : <code>403</code></label></li>
+        <li><input type="checkbox" id="c6" checked><label for="c6">Le compte d'essai a été créé, s'est connecté, puis a été supprimé</label></li>
+        <li><input type="checkbox" id="c10" checked><label for="c10">Dans Postman, tu as écrit les tests de tes requêtes ; la collection <code>Forge</code> passe au Runner sans échec, et elle est exportée dans <code>src/test/postman/</code></label></li>
+        <li><input type="checkbox" id="c7" checked><label for="c7"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 138</code></strong>, <code>BUILD SUCCESS</code></label></li>
+        <li><input type="checkbox" id="c8"><label for="c8">Les deux « casse-le » sont faits, et le code est remis en ordre <em>(facultatif)</em></label></li>
+        <li><input type="checkbox" id="c9" checked><label for="c9">Le commit est au format conventionnel, et poussé</label></li>
       </ul>
     </section>
 

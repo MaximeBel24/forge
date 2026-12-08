@@ -1,7 +1,7 @@
 # Module 6 : l'API complète
 
 > **Objectif** : faire de Forge une API prête pour la salle. Des tests qui tournent partout, des règles métier plus justes, des statistiques de progression calculées en SQL, et une porte d'entrée fermée à clé, avec un compte pour chaque ami, avant la mise en ligne du module 7.
-> **État** : 🔄 étape 4 en cours. De l'étape 3, il reste l'atelier `git bisect` et ses « casse-le ».
+> **État** : 🔄 étape 5 en cours, la dernière du module. Les « casse-le » des étapes 3 et 4, et l'atelier `git bisect` de l'étape 3, sont laissés de côté : facultatifs, à faire quand tu veux.
 
 ## Objectifs pédagogiques
 
@@ -11,7 +11,8 @@
 - écrire des statistiques en SQL avancé, lire un plan d'exécution et choisir un index,
 - retrouver automatiquement le commit qui a introduit un bug, et nettoyer l'historique d'une branche,
 - fermer une API avec Spring Security : des mots de passe hachés, une connexion par jeton JWT, des rôles,
-- donner à chaque utilisateur ses propres données, à côté d'un catalogue commun.
+- donner à chaque utilisateur ses propres données, à côté d'un catalogue commun,
+- générer avec Lombok le code qui ne décide de rien, et savoir où ne pas s'en servir.
 
 ## Les étapes
 
@@ -19,9 +20,9 @@
 |---|---|---|---|
 | 1. Testcontainers : un PostgreSQL jetable pour les tests | [Cours](01-testcontainers/cours.html) | [TP](01-testcontainers/tp.html) | ✅ |
 | 2. Les règles métier : une migration sur des données existantes, la liste des séances, corriger une série | [Cours](02-regles-metier/cours.html) | [TP](02-regles-metier/tp.html) | ✅ |
-| 3. Les statistiques en SQL avancé : renommer la base, fonctions de fenêtre, index, `EXPLAIN ANALYZE`, et `git bisect` | [Cours](03-statistiques-sql/cours.html) | [TP](03-statistiques-sql/tp.html) | 🔄 |
-| 4. Se connecter : Spring Security, comptes et mots de passe BCrypt, jetons JWT, rôles, `401` et `403` | [Cours](04-se-connecter/cours.html) | [TP](04-se-connecter/tp.html) | 🔄 |
-| 5. Chacun ses données : les séances et les exercices de chaque compte, le catalogue commun, et `git rebase -i` avant la pull request | | | ⏳ |
+| 3. Les statistiques en SQL avancé : renommer la base, fonctions de fenêtre, index, `EXPLAIN ANALYZE`, et `git bisect` | [Cours](03-statistiques-sql/cours.html) | [TP](03-statistiques-sql/tp.html) | ✅ (atelier `git bisect` et casse-le facultatifs) |
+| 4. Se connecter : Spring Security, comptes et mots de passe BCrypt, jetons JWT, rôles, `401` et `403` | [Cours](04-se-connecter/cours.html) | [TP](04-se-connecter/tp.html) | ✅ (casse-le facultatifs) |
+| 5. Chacun ses données : Lombok, les séances et les exercices de chaque compte, le catalogue commun, et `git rebase -i` avant la pull request | [Cours](05-chacun-ses-donnees/cours.html) | [TP](05-chacun-ses-donnees/tp.html) | 🔄 |
 
 Tout le travail se fait sur la branche `module-06-api-complete`, et le module se termine par une pull request. Le choix de Testcontainers est expliqué dans l'[ADR 0004](../../decisions/0004-tests-avec-testcontainers.md). Le passage à plusieurs utilisateurs, avec des comptes créés par l'admin et des jetons JWT, dans l'[ADR 0005](../../decisions/0005-comptes-et-connexion-par-jeton.md).
 
@@ -81,3 +82,21 @@ Tout le travail se fait sur la branche `module-06-api-complete`, et le module se
 | `AuthenticationEntryPoint` / `AccessDeniedHandler` | ce qui répond à un refus `401` / `403` dans les filtres, avant que le `@RestControllerAdvice` ne puisse le voir |
 | `@AuthenticationPrincipal` | donne au controller le jeton vérifié (`Jwt`) de la requête |
 | `ApplicationRunner` | un bean exécuté une fois, juste après le démarrage : ici, il crée le premier compte admin |
+| Lombok | un processeur d'annotations : pendant la compilation, il ajoute au `.class` les constructeurs, getters et loggers demandés par des annotations |
+| Processeur d'annotations | un programme que `javac` lance pendant la compilation ; depuis le JDK 23, il faut le désigner (`annotationProcessorPaths`) |
+| `@RequiredArgsConstructor` | un constructeur avec un paramètre par champ `final`, dans l'ordre des champs : l'injection par constructeur, sans la taper |
+| `@Getter` / `@NoArgsConstructor` | un getter par champ (sauf ceux déjà écrits) / le constructeur vide ; `access = AccessLevel.PROTECTED` pour celui qu'exige JPA |
+| `@Slf4j` | le champ `log` d'une classe, sans `LoggerFactory` |
+| `lombok.config` | la configuration de Lombok pour le projet ; dans Forge, `@Data`, `@Setter`, `@ToString` et `@EqualsAndHashCode` y sont interdits |
+| IDOR | lire ou modifier un objet en devinant son identifiant, parce que l'API ne vérifie pas à qui il est |
+| Propriétaire (colonne) | `account_id`, `owner_id` : à qui est la ligne ; chaque requête filtre dessus |
+| `DO $$ … $$` / `RAISE EXCEPTION` | un petit programme PL/pgSQL exécuté sur place / l'arrêt d'une migration, avec ton message |
+| `NULLS NOT DISTINCT` | une contrainte `UNIQUE` pour laquelle deux `NULL` sont égaux (PostgreSQL 15 et plus) |
+| `LOCATE` | la position d'un texte dans un autre, en JPQL ; contrairement à `LIKE`, sans jokers |
+| Méta-annotation | une annotation posée sur une autre : `@CurrentAccountId` porte `@AuthenticationPrincipal(expression = …)` |
+| SpEL | le langage d'expressions de Spring : `T(java.util.UUID).fromString(subject)` |
+| `ON` ou `WHERE` (dans un `LEFT JOIN`) | le `ON` choisit les lignes qui s'attachent ; le `WHERE` filtre après, et jette les lignes vides |
+| `git rebase -i` | rejouer les commits d'une branche, en choisissant pour chacun : `pick`, `reword`, `fixup`, `squash`, `drop`… |
+| `fixup!`, `--autosquash` | un commit de correction, nommé d'après celui qu'il corrige / l'option qui le range à sa place dans la liste |
+| `ORIG_HEAD` | le sommet de la branche avant le rebase : `git diff ORIG_HEAD` doit être vide |
+| `--force-with-lease` | pousser une histoire réécrite, seulement si la branche distante n'a pas bougé depuis ta dernière lecture |
