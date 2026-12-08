@@ -4,34 +4,23 @@ import com.maxime.forge.common.NotFoundException;
 import com.maxime.forge.exercise.Exercise;
 import com.maxime.forge.exercise.ExerciseRepository;
 import com.maxime.forge.notification.RecordNotifier;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.Objects;
 import java.util.UUID;
 
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class WorkoutService {
 
     private final WorkoutRepository workoutRepository;
     private final ExerciseRepository exerciseRepository;
     private final RecordNotifier recordNotifier;
-
-    public WorkoutService(
-            WorkoutRepository workoutRepository,
-            ExerciseRepository exerciseRepository,
-            RecordNotifier recordNotifier
-    ) {
-
-        this.workoutRepository = Objects.requireNonNull(workoutRepository, "workoutRepository est obligatoire");
-        this.exerciseRepository = Objects.requireNonNull(exerciseRepository, "exerciseRepository est obligatoire");
-        this.recordNotifier = Objects.requireNonNull(recordNotifier, "recordNotifier est obligatoire");
-
-    }
 
     public Workout startWorkout(LocalDate date, WorkoutType type) {
         if (workoutRepository.existsByStatus(WorkoutStatus.IN_PROGRESS)) {

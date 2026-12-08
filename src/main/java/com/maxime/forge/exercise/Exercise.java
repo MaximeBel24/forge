@@ -5,12 +5,17 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 import java.util.Objects;
 import java.util.UUID;
 
 @Entity
+@Getter
 @Table(name = "exercises")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Exercise {
 
     @Id
@@ -21,10 +26,6 @@ public class Exercise {
     @Enumerated(EnumType.STRING)
     private MuscleGroup muscleGroup;
 
-    protected Exercise() {
-
-    }
-
     public Exercise(String name, MuscleGroup muscleGroup) {
         this(UUID.randomUUID(), name, muscleGroup);
     }
@@ -34,17 +35,5 @@ public class Exercise {
         this.name = Objects.requireNonNull(name, "name est obligatoire");
         this.muscleGroup = Objects.requireNonNull(muscleGroup, "muscleGroup est obligatoire");
 
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public MuscleGroup getMuscleGroup() {
-        return muscleGroup;
     }
 }

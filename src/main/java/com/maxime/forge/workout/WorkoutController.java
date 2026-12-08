@@ -3,6 +3,7 @@ package com.maxime.forge.workout;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,18 +16,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
-import java.util.Objects;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/workouts")
+@RequiredArgsConstructor
 public class WorkoutController {
 
     private final WorkoutService workoutService;
-
-    public WorkoutController(WorkoutService workoutService) {
-        this.workoutService = Objects.requireNonNull(workoutService, "workoutService est obligatoire");
-    }
 
     @GetMapping("/{workoutId}")
     public WorkoutResponse getWorkout(@PathVariable UUID workoutId) {

@@ -1,21 +1,18 @@
 package com.maxime.forge.stats;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 @Repository
+@RequiredArgsConstructor
 public class StatsRepository {
 
     private final JdbcClient jdbcClient;
-
-    public StatsRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = Objects.requireNonNull(jdbcClient, "jdbcClient est obligatoire");
-    }
 
     public List<WeeklyVolume> weeklyVolume(LocalDate from, LocalDate to) {
         return jdbcClient.sql("""

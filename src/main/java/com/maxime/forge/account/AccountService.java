@@ -1,24 +1,20 @@
 package com.maxime.forge.account;
 
 import com.maxime.forge.common.NotFoundException;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class AccountService {
 
     private final AccountRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
-
-    public AccountService(AccountRepository accountRepository, PasswordEncoder passwordEncoder) {
-        this.accountRepository = Objects.requireNonNull(accountRepository, "accountRepository est obligatoire");
-        this.passwordEncoder = Objects.requireNonNull(passwordEncoder, "passwordEncoder est obligatoire");
-    }
 
     @Transactional
     public Account createAccount(String username, String rawPassword, Role role) {

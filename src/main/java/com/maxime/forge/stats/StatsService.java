@@ -2,23 +2,19 @@ package com.maxime.forge.stats;
 
 import com.maxime.forge.exercise.Exercise;
 import com.maxime.forge.exercise.ExerciseService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class StatsService {
 
     private final StatsRepository statsRepository;
     private final ExerciseService exerciseService;
-
-    public StatsService(StatsRepository statsRepository, ExerciseService exerciseService) {
-        this.statsRepository = Objects.requireNonNull(statsRepository, "statsRepository est obligatoire");
-        this.exerciseService = Objects.requireNonNull(exerciseService, "exerciseService est obligatoire");
-    }
 
     public List<WeeklyVolume> weeklyVolume(LocalDate from, LocalDate to) {
         if (from.isAfter(to)) {

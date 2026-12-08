@@ -11,6 +11,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 import org.hibernate.annotations.ListIndexBase;
 
 import java.time.LocalDate;
@@ -20,7 +23,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 @Entity
+@Getter
 @Table(name = "workouts")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Workout {
 
     @Id
@@ -42,9 +47,6 @@ public class Workout {
     @OrderColumn(name = "set_number")
     @ListIndexBase(1)
     private List<SetEntry> sets = new ArrayList<>();
-
-    protected Workout() {
-    }
 
     public Workout(LocalDate date, WorkoutType type) {
         this.id = UUID.randomUUID();
@@ -87,22 +89,6 @@ public class Workout {
 
     public void removeSet(int setNumber) {
         sets.remove(modifiableIndex(setNumber));
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public LocalDate getDate() {
-        return date;
-    }
-
-    public WorkoutType getType() {
-        return type;
-    }
-
-    public WorkoutStatus getStatus() {
-        return status;
     }
 
     public List<SetEntry> getSets() {

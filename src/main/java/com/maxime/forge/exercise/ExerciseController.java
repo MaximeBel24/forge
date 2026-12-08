@@ -1,7 +1,7 @@
 package com.maxime.forge.exercise;
 
-import com.maxime.forge.common.NotFoundException;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -13,18 +13,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/exercises")
+@RequiredArgsConstructor
 public class ExerciseController {
 
     private final ExerciseService exerciseService;
-
-    public ExerciseController(ExerciseService exerciseService) {
-        this.exerciseService = Objects.requireNonNull(exerciseService, "exerciseService est obligatoire");
-    }
 
     @GetMapping
     public List<ExerciseResponse> listExercises(@RequestParam(required = false) String search) {

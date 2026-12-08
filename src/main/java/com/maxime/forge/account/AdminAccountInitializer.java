@@ -1,29 +1,21 @@
 package com.maxime.forge.account;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
 
-import java.util.Objects;
-
+@Slf4j
 @Component
+@RequiredArgsConstructor
 @EnableConfigurationProperties(AdminProperties.class)
 public class AdminAccountInitializer implements ApplicationRunner {
-
-    private static final Logger log = LoggerFactory.getLogger(AdminAccountInitializer.class);
 
     private final AccountRepository accountRepository;
     private final AccountService accountService;
     private final AdminProperties adminProperties;
-
-    public AdminAccountInitializer(AccountRepository accountRepository, AccountService accountService, AdminProperties adminProperties) {
-        this.accountRepository = Objects.requireNonNull(accountRepository, "accountRepository est obligatoire");
-        this.accountService = Objects.requireNonNull(accountService, "accountService est obligatoire");
-        this.adminProperties = Objects.requireNonNull(adminProperties, "adminProperties est obligatoire");
-    }
 
     @Override
     public void run(ApplicationArguments args) {

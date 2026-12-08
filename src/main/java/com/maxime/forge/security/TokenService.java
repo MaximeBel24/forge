@@ -1,6 +1,7 @@
 package com.maxime.forge.security;
 
 import com.maxime.forge.account.Account;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -10,18 +11,13 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 
 @Service
+@RequiredArgsConstructor
 public class TokenService {
 
     private final JwtEncoder jwtEncoder;
     private final JwtProperties jwtProperties;
-
-    public TokenService(JwtEncoder jwtEncoder, JwtProperties jwtProperties) {
-        this.jwtEncoder = Objects.requireNonNull(jwtEncoder, "jwtEncoder est obligatoire");
-        this.jwtProperties = Objects.requireNonNull(jwtProperties, "jwtProperties est obligatoire");
-    }
 
     public TokenResponse issue(Account account) {
         Instant now = Instant.now();

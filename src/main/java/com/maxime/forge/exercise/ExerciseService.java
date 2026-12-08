@@ -1,22 +1,18 @@
 package com.maxime.forge.exercise;
 
 import com.maxime.forge.common.NotFoundException;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class ExerciseService {
 
     private final ExerciseRepository exerciseRepository;
-
-    public ExerciseService(ExerciseRepository exerciseRepository) {
-        this.exerciseRepository = Objects.requireNonNull(exerciseRepository, "exerciseRepository est obligatoire");
-
-    }
 
     public Exercise createExercise(String name, MuscleGroup muscleGroup) {
         Exercise exercise = new Exercise(name, muscleGroup);
