@@ -1,7 +1,7 @@
 # Module 6 : l'API complète
 
-> **Objectif** : faire de Forge une API prête pour la salle. Des tests qui tournent partout, des règles métier plus justes, des statistiques de progression calculées en SQL, et une porte d'entrée fermée à clé avant la mise en ligne du module 7.
-> **État** : 🔄 étape 3 en cours
+> **Objectif** : faire de Forge une API prête pour la salle. Des tests qui tournent partout, des règles métier plus justes, des statistiques de progression calculées en SQL, et une porte d'entrée fermée à clé, avec un compte pour chaque ami, avant la mise en ligne du module 7.
+> **État** : 🔄 étape 4 en cours. De l'étape 3, il reste l'atelier `git bisect` et ses « casse-le ».
 
 ## Objectifs pédagogiques
 
@@ -10,7 +10,8 @@
 - ajouter une règle métier et une migration sur une base qui contient déjà des données,
 - écrire des statistiques en SQL avancé, lire un plan d'exécution et choisir un index,
 - retrouver automatiquement le commit qui a introduit un bug, et nettoyer l'historique d'une branche,
-- sécuriser une API avec Spring Security.
+- fermer une API avec Spring Security : des mots de passe hachés, une connexion par jeton JWT, des rôles,
+- donner à chaque utilisateur ses propres données, à côté d'un catalogue commun.
 
 ## Les étapes
 
@@ -19,9 +20,10 @@
 | 1. Testcontainers : un PostgreSQL jetable pour les tests | [Cours](01-testcontainers/cours.html) | [TP](01-testcontainers/tp.html) | ✅ |
 | 2. Les règles métier : une migration sur des données existantes, la liste des séances, corriger une série | [Cours](02-regles-metier/cours.html) | [TP](02-regles-metier/tp.html) | ✅ |
 | 3. Les statistiques en SQL avancé : renommer la base, fonctions de fenêtre, index, `EXPLAIN ANALYZE`, et `git bisect` | [Cours](03-statistiques-sql/cours.html) | [TP](03-statistiques-sql/tp.html) | 🔄 |
-| 4. La sécurité : Spring Security, et `git rebase -i` avant la pull request | | | ⏳ |
+| 4. Se connecter : Spring Security, comptes et mots de passe BCrypt, jetons JWT, rôles, `401` et `403` | [Cours](04-se-connecter/cours.html) | [TP](04-se-connecter/tp.html) | 🔄 |
+| 5. Chacun ses données : les séances et les exercices de chaque compte, le catalogue commun, et `git rebase -i` avant la pull request | | | ⏳ |
 
-Tout le travail se fait sur la branche `module-06-api-complete`, et le module se termine par une pull request. Le choix de Testcontainers est expliqué dans l'[ADR 0004](../../decisions/0004-tests-avec-testcontainers.md).
+Tout le travail se fait sur la branche `module-06-api-complete`, et le module se termine par une pull request. Le choix de Testcontainers est expliqué dans l'[ADR 0004](../../decisions/0004-tests-avec-testcontainers.md). Le passage à plusieurs utilisateurs, avec des comptes créés par l'admin et des jetons JWT, dans l'[ADR 0005](../../decisions/0005-comptes-et-connexion-par-jeton.md).
 
 ## Lexique
 
@@ -59,3 +61,23 @@ Tout le travail se fait sur la branche `module-06-api-complete`, et le module se
 | `git bisect` | la recherche dichotomique du commit qui a introduit un bug |
 | `git bisect run` | la même recherche, automatique : un script juge chaque commit (0 bon, 1 mauvais, 125 sauté) |
 | `git revert` | crée un nouveau commit qui défait un commit précédent, sans réécrire l'histoire |
+| Spring Security | le module de Spring qui contrôle qui entre dans l'application (authentification) et ce qu'il peut y faire (autorisation) |
+| Authentification / autorisation | « qui es-tu ? » / « as-tu le droit ? » ; un échec de la première donne `401`, de la seconde `403` |
+| Hachage | transformer un mot de passe en empreinte, sans retour possible ; on compare les empreintes, jamais les mots de passe |
+| Sel | des octets tirés au hasard, ajoutés au mot de passe avant le hachage : deux mêmes mots de passe donnent deux empreintes différentes |
+| BCrypt, coût | un hachage lent exprès ; chaque point de coût double le temps (coût 10 : environ 50 ms). Il ne lit que les 72 premiers octets |
+| `DelegatingPasswordEncoder` | l'aiguilleur de Spring : hache en BCrypt, note `{bcrypt}` devant l'empreinte, et choisit l'algorithme d'après ce préfixe pour vérifier |
+| `UserDetailsService` | le bean qui charge un compte par son nom, sous la forme que Spring Security comprend (`UserDetails`) |
+| `AuthenticationManager` | vérifie un nom et un mot de passe, et lève `BadCredentialsException` s'ils sont faux, sans dire lequel |
+| JWT | un JSON signé, en trois morceaux base64url séparés par des points : en-tête, contenu, signature |
+| Claim | un champ du contenu d'un JWT : `sub` (le compte), `roles`, `iat` (émis le), `exp` (expire le) |
+| HS256 | une signature HMAC-SHA256, avec la même clé secrète pour signer et pour vérifier ; clé de 256 bits au moins |
+| Base64url | un encodage, pas un chiffrement : n'importe qui lit le contenu d'un JWT |
+| Jeton Bearer | le jeton envoyé dans l'en-tête `Authorization: Bearer …` ; « bearer » : qui le porte est considéré comme son propriétaire |
+| Stateless | le serveur ne garde aucune session : chaque requête apporte de quoi l'identifier |
+| CSRF | une attaque qui fait envoyer au navigateur une requête munie du cookie de session ; sans cookie, rien à protéger |
+| `SecurityFilterChain` | la suite de filtres qui voient chaque requête avant les controllers, et ses règles d'accès : la première règle qui correspond décide |
+| Rôle, autorité | une autorité est une chaîne (`SCOPE_read`) ; un rôle, une autorité qui commence par `ROLE_`. `hasRole("ADMIN")` cherche `ROLE_ADMIN` |
+| `AuthenticationEntryPoint` / `AccessDeniedHandler` | ce qui répond à un refus `401` / `403` dans les filtres, avant que le `@RestControllerAdvice` ne puisse le voir |
+| `@AuthenticationPrincipal` | donne au controller le jeton vérifié (`Jwt`) de la requête |
+| `ApplicationRunner` | un bean exécuté une fois, juste après le démarrage : ici, il crée le premier compte admin |

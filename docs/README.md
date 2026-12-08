@@ -2,7 +2,7 @@
 
 Forge est une application de suivi de musculation (notes de séances, records, graphiques de progression), construite pas à pas pour réapprendre les fondamentaux : Java, Maven, tests, puis Spring et React Native. En chemin, elle passe en production sur AWS, puis se termine par un volet IA : saisie en langage naturel, coach qui répond sur tes propres données, recherche dans tes notes.
 
-C'est à la fois un support de formation, un outil que j'utilise en salle et un projet de portfolio. Chaque technologie y entre parce que Forge en a besoin, jamais pour remplir le CV.
+C'est à la fois un support de formation, un outil que j'utilise en salle avec quelques amis, et un projet de portfolio. Chaque technologie y entre parce que Forge en a besoin, jamais pour remplir le CV.
 
 ## Comment utiliser ces supports
 
@@ -49,7 +49,7 @@ Les cours et les TP sont des pages HTML, qui partagent le style et les scripts d
 | 3. Spring Boot : le projet, le conteneur IoC, la configuration, la connexion à PostgreSQL | [Sommaire du module](formation/module-03-spring-boot/README.md) | ✅ Terminé |
 | 4. JPA, Hibernate, Spring Data et migrations Flyway : les entités, les transactions | [Sommaire du module](formation/module-04-jpa-et-flyway/README.md) | ✅ Terminé |
 | 5. L'API REST avec Spring MVC : controllers, DTO, validation, erreurs | [Sommaire du module](formation/module-05-api-rest/README.md) | ✅ Terminé |
-| 6. L'API complète : tests avec Testcontainers, règles métier, statistiques en SQL avancé, sécurité | [Sommaire du module](formation/module-06-api-complete/README.md) | 🔄 Étape 1 ✅, étape 2 en cours |
+| 6. L'API complète : tests avec Testcontainers, règles métier, statistiques en SQL avancé, comptes et connexion par jeton, données par utilisateur | [Sommaire du module](formation/module-06-api-complete/README.md) | 🔄 Étapes 1 et 2 ✅, étapes 3 et 4 en cours |
 | 7. Mise en production : image Docker, CI/CD GitHub Actions, AWS avec CloudFormation | | ⏳ |
 | 🏁 **Jalon 1 (`v0.1.0`) : l'API tourne sur AWS, je saisis mes séances pour de vrai** | | |
 | 8. L'application React Native : saisie en salle, graphiques | | ⏳ |
@@ -87,6 +87,7 @@ Le document `docs/parcours-approfondi.md` de cette branche décrit ce qui est fa
 | Flyway | 4 | Le schéma évolue : chaque changement devient une migration versionnée dans Git |
 | PostgreSQL avancé | 6 | Records et progression : agrégations, fonctions de fenêtre, index, `EXPLAIN ANALYZE`, chasse au problème N+1 |
 | Testcontainers | 6 | Tester contre le même PostgreSQL qu'en production, pas une base en mémoire qui se comporte différemment |
+| Spring Security + JWT | 6 | Quelques amis utilisent Forge : chacun a un compte créé par l'admin, se connecte une fois et reçoit un jeton signé. L'API est fermée avant sa mise en ligne |
 | `git rebase -i` + `git bisect` | 6 | Nettoyer l'historique d'une branche avant sa pull request. Et quand un calcul de record devient faux, retrouver automatiquement le commit fautif grâce aux tests |
 | Docker (image de l'API) + GitHub Actions | 7 | Chaque push lance les tests et produit une image prête à déployer |
 | Protection de `main`, checks obligatoires, secrets GitHub, Dependabot | 7 | Plus rien n'arrive en production sans tests verts. Les clés AWS ne sont jamais dans le code. Les dépendances se mettent à jour par pull request |
@@ -97,7 +98,7 @@ Le document `docs/parcours-approfondi.md` de cette branche décrit ce qui est fa
 | Spring AI | 10 | Remplacer le code HTTP écrit à la main au module 9 |
 | pgvector | 14 | La recherche sémantique sur les notes, dans la même base PostgreSQL |
 
-**Volontairement absents** : Kubernetes, Kafka, microservices. Pour une application à un seul utilisateur, ce serait de la complexité artificielle. Savoir dire non à une techno fait aussi partie du métier, et un ADR peut l'expliquer.
+**Volontairement absents** : Kubernetes, Kafka, microservices. Pour une application utilisée par une poignée d'amis, ce serait de la complexité artificielle. Savoir dire non à une techno fait aussi partie du métier, et un ADR peut l'expliquer.
 
 ## Le volet IA en un coup d'œil
 

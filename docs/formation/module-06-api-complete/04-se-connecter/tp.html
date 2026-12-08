@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Se connecter : Spring Security et les jetons JWT · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 6 › Étape 4 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn" href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#t1">1. Le starter, tout seul</a></li>
+      <li><a href="#t2">2. Les comptes</a></li>
+      <li><a href="#t3">3. La clé et le jeton</a></li>
+      <li><a href="#t4">4. La connexion</a></li>
+      <li><a href="#t5">5. Les règles et les refus</a></li>
+      <li><a href="#t6">6. Le premier compte, puis les autres</a></li>
+      <li><a href="#t7">7. Les tests</a></li>
+      <li><a href="#t8">8. Pour de vrai</a></li>
+      <li><a href="#casse">🔨 Casse-le exprès</a></li>
+      <li><a href="#criteres">Critères de validation</a></li>
+      <li><a href="#commits">Commit proposé</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 6 · Étape 4 · Travaux pratiques</p>
+      <h1>Se connecter : Spring Security et les jetons JWT</h1>
+      <p class="lead">Tu fermes l'API. Chaque ami aura un compte que tu crées pour lui, se connectera une fois, et présentera ensuite son jeton à chaque requête. Le premier compte, le tien, naît tout seul au démarrage, à partir de <code>.env</code>.</p>
+      <div class="meta">
+        <span class="chip accent">🔄 En cours</span>
+        <span class="chip">Branche module-06-api-complete</span>
+        <span class="chip">Cible : 138 tests</span>
+      </div>
+    </section>
+
+    <div class="callout ok">
+      <div class="callout-title">✅ Déjà fait pour toi</div>
+      <p>Les tests sont dans ton dossier : sept nouvelles classes, un test de plus dans <code>DatabaseSchemaTest</code>, et les quatre classes qui envoient des requêtes MockMvc, adaptées pour présenter un jeton. La classe <code>TestAccounts</code> fabrique ces comptes et ces jetons. <code>application-test.yml</code> contient une clé et un compte admin réservés aux tests, et <code>.env.example</code> liste les trois nouvelles variables.</p>
+      <p>Ces tests ne compileront qu'une fois les sections 2 à 6 terminées : c'est normal. D'ici là, <code>spring-boot:run</code> refuserait de démarrer, parce qu'il compile aussi les tests. Lance donc l'application avec <code>-Dmaven.test.skip=true</code>, qui saute leur compilation.</p>
+    </div>
+
+    <p>Les noms de classes, de méthodes et les messages de ce TP sont ceux qu'attendent les tests : recopie-les exactement. Les modèles sont dans le cours, avec la bibliothèque : <code>Member</code> y devient <code>Account</code>, <code>LIBRARIAN</code> et <code>READER</code> deviennent <code>ADMIN</code> et <code>USER</code>, <code>/api/librarian</code> devient <code>/api/admin</code>. Tout se passe dans deux nouveaux packages : <code>com.maxime.forge.account</code> et <code>com.maxime.forge.security</code>.</p>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t1">
+      <h3><span class="step">1</span> Le starter, tout seul</h3>
+      <div class="files"><span class="chip">pom.xml</span></div>
+
+      <p><strong>Pourquoi :</strong> voir de tes yeux ce que Spring Security fait sans aucune configuration, avant de le remplacer (<a href="cours.html#starter">cours, section 1</a>).</p>
+
+      <p><strong>a. Ajouter le starter.</strong> Dans <code>pom.xml</code>, à la fin de <code>&lt;dependencies&gt;</code>, juste avant <code>&lt;/dependencies&gt;</code> :</p>
+      <figure class="code">
+        <figcaption>XML · pom.xml</figcaption>
+<pre><code class="language-xml">        &lt;dependency&gt;
+            &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+            &lt;artifactId&gt;spring-boot-starter-security&lt;/artifactId&gt;
+        &lt;/dependency&gt;</code></pre>
+      </figure>
+      <p>Puis, dans IntelliJ, recharge Maven : l'icône <strong>M</strong> avec une flèche, en haut à droite de l'éditeur, ou <strong>Maven → Reload All Maven Projects</strong>.</p>
+
+      <p><strong>b. Lancer l'application</strong>, dans Git Bash, à la racine du projet :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 1</figcaption>
+<pre><code class="language-bash">./mvnw spring-boot:run -Dmaven.test.skip=true</code></pre>
+      </figure>
+      <p>Dans le log, repère ces lignes. Le mot de passe change à chaque démarrage :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Log réel (ton mot de passe sera différent)</figcaption>
+<pre><code>Using generated security password: b7292cfe-ebde-446f-99ed-3cc6c4535ca9
+
+This generated password is for development use only. Your security configuration must be updated before running your application in production.</code></pre>
+      </figure>
+
+      <p><strong>c. Quatre requêtes</strong>, dans un second onglet Git Bash. Lance-les une par une, et compare avec les réponses attendues.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 2 · requête 1, sans rien</figcaption>
+<pre><code class="language-bash">curl -i http://localhost:8090/api/exercises</code></pre>
+      </figure>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Réponse réelle</figcaption>
+<pre><code>HTTP/1.1 401
+Set-Cookie: JSESSIONID=9117EB1A8EDB3A2CB2118B9EB5FEFE70; Path=/; HttpOnly
+WWW-Authenticate: Basic realm="Realm", charset="UTF-8"
+Content-Length: 0</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Ligne</th><th>Ce qu'elle dit</th></tr></thead>
+          <tbody>
+            <tr><td><code>Set-Cookie: JSESSIONID=…</code></td><td>le serveur a ouvert une session, et te donne son numéro</td></tr>
+            <tr><td><code>WWW-Authenticate: Basic …</code></td><td>« renvoie la requête avec un nom et un mot de passe »</td></tr>
+            <tr><td><code>Content-Length: 0</code></td><td>aucun corps : pas de <code>ProblemDetail</code>, contrairement au reste de l'API</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 2 · requête 2, comme un navigateur</figcaption>
+<pre><code class="language-bash">curl -s -i -H "Accept: text/html" http://localhost:8090/api/exercises | grep -E "^HTTP|^Location"</code></pre>
+      </figure>
+      <p>Attendu : <code>HTTP/1.1 302</code>, et une ligne <code>Location: http://localhost:8090/login</code>.</p>
+      <p>Pour les deux dernières, il faut le mot de passe du log. Copie-le dans l'onglet 1 (sans le texte qui le précède), puis lance cette ligne, et colle-le quand elle le demande :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 2 · garder le mot de passe généré dans une variable</figcaption>
+<pre><code class="language-bash">read -rp "Mot de passe généré : " GEN</code></pre>
+      </figure>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 2 · requête 3, lire avec le mot de passe</figcaption>
+<pre><code class="language-bash">curl -s -i -u "user:$GEN" http://localhost:8090/api/exercises | head -1</code></pre>
+      </figure>
+      <p>Attendu : <code>HTTP/1.1 200</code>.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 2 · requête 4, écrire avec le mot de passe</figcaption>
+<pre><code class="language-bash">curl -s -i -u "user:$GEN" -X POST -H "Content-Type: application/json" -d '{"name":"Traction","muscleGroup":"BACK"}' http://localhost:8090/api/exercises | head -1</code></pre>
+      </figure>
+      <p>Attendu : <code>HTTP/1.1 401</code>. Le bon mot de passe, et pourtant un refus : rien n'a été créé.</p>
+      <p class="question">❓ Pourquoi la requête 4 est-elle refusée, alors que la 3 passe avec le même mot de passe ? Quel filtre l'a arrêtée, et pourquoi la réponse finale est-elle <code>401</code> et non <code>403</code> ? (<a href="cours.html#starter">cours, section 1</a>)</p>
+      <p><strong>d. Arrêter l'application</strong> : <code>Ctrl+C</code> dans l'onglet 1.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t2">
+      <h3><span class="step">2</span> Les comptes</h3>
+      <div class="files">
+        <span class="chip">db/migration/V6__create_accounts.sql</span>
+        <span class="chip">account/Role.java</span>
+        <span class="chip">account/Account.java</span>
+        <span class="chip">account/AccountRepository.java</span>
+        <span class="chip">account/AccountService.java</span>
+        <span class="chip">account/AccountResponse.java</span>
+        <span class="chip">security/SecurityConfig.java</span>
+      </div>
+      <p><strong>Pourquoi :</strong> une table de comptes, où les mots de passe n'entrent qu'en empreinte BCrypt. Modèles : <a href="cours.html#hachage">cours, section 2</a>, « Dans la bibliothèque ».</p>
+      <ol>
+        <li><strong><code>V6__create_accounts.sql</code></strong> : la table <code>accounts</code>, avec quatre colonnes, <strong>dans cet ordre</strong> : <code>id</code> (<code>uuid</code>, clé primaire), <code>username</code> (<code>text</code>, obligatoire, <code>UNIQUE</code>), <code>password_hash</code> (<code>text</code>, obligatoire), <code>role</code> (<code>text</code>, obligatoire, <code>CHECK</code> : <code>'ADMIN'</code> ou <code>'USER'</code>).</li>
+        <li><strong><code>Role</code></strong> : une <code>enum</code>, <code>ADMIN</code> et <code>USER</code>.</li>
+        <li><strong><code>Account</code></strong> : l'entité de la table <code>accounts</code>. Champs <code>id</code>, <code>username</code>, <code>passwordHash</code>, <code>role</code>. Un constructeur public <code>Account(String username, String passwordHash, Role role)</code> qui tire l'<code>id</code> au hasard, et un constructeur <code>protected</code> sans argument pour Hibernate. Quatre getters.</li>
+        <li><strong><code>AccountRepository</code></strong> : <code>extends Repository&lt;Account, UUID&gt;</code>, avec <code>save</code>, <code>findById</code>, <code>findByUsername</code>, <code>existsByUsername</code>, <code>count</code> et <code>findAllByOrderByUsernameAsc</code>.</li>
+        <li><strong><code>AccountService</code></strong>, construit avec un <code>AccountRepository</code> et un <code>PasswordEncoder</code> :
+          <ul>
+            <li><code>Account createAccount(String username, String rawPassword, Role role)</code>, <code>@Transactional</code>. Un nom déjà pris : <code>IllegalStateException</code>, message exact <code>Un compte nommé « julien » existe déjà</code> (avec le nom reçu). Sinon, il range <code>passwordEncoder.encode(rawPassword)</code>.</li>
+            <li><code>Account getAccount(UUID accountId)</code> : inconnu, <code>NotFoundException</code>, message <code>Compte introuvable : </code> suivi de l'identifiant.</li>
+            <li><code>Account getAccountByUsername(String username)</code> : inconnu, <code>NotFoundException</code>, <code>Compte introuvable : </code> suivi du nom.</li>
+            <li><code>List&lt;Account&gt; listAccounts()</code> : triés par nom.</li>
+          </ul>
+        </li>
+        <li><strong><code>AccountResponse</code></strong> : <code>record</code> de trois champs, <code>UUID id</code>, <code>String username</code>, <code>Role role</code>, et sa méthode <code>static AccountResponse from(Account account)</code>. Jamais l'empreinte.</li>
+        <li><strong><code>SecurityConfig</code></strong>, dans <code>com.maxime.forge.security</code> : une classe <code>@Configuration</code>, avec pour l'instant un seul bean, <code>PasswordEncoder passwordEncoder()</code>, qui renvoie <code>PasswordEncoderFactories.createDelegatingPasswordEncoder()</code>.</li>
+      </ol>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t3">
+      <h3><span class="step">3</span> La clé et le jeton</h3>
+      <div class="files">
+        <span class="chip">pom.xml</span>
+        <span class="chip">.env</span>
+        <span class="chip">application.yml</span>
+        <span class="chip">security/JwtProperties.java</span>
+        <span class="chip">security/TokenConfig.java</span>
+        <span class="chip">security/TokenResponse.java</span>
+        <span class="chip">security/TokenService.java</span>
+      </div>
+      <p><strong>Pourquoi :</strong> Forge doit signer des jetons, puis savoir les vérifier, avec une clé que lui seul connaît (<a href="cours.html#jwt">cours, section 4</a>).</p>
+
+      <p><strong>a. La seconde dépendance</strong>, juste après la première, dans <code>pom.xml</code>. Recharge Maven ensuite.</p>
+      <figure class="code">
+        <figcaption>XML · pom.xml</figcaption>
+<pre><code class="language-xml">        &lt;dependency&gt;
+            &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+            &lt;artifactId&gt;spring-boot-starter-oauth2-resource-server&lt;/artifactId&gt;
+        &lt;/dependency&gt;</code></pre>
+      </figure>
+
+      <p><strong>b. La clé, dans <code>.env</code>.</strong> Cette commande tire 32 octets au hasard, et ajoute la ligne <code>FORGE_JWT_SECRET=…</code> à la fin de ton <code>.env</code>. Le <code>\n</code> du début protège la dernière ligne existante, si elle ne finit pas par un retour à la ligne. La clé n'est jamais affichée :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · à la racine du projet</figcaption>
+<pre><code class="language-bash">printf '\nFORGE_JWT_SECRET=%s\n' "$(openssl rand -base64 32)" &gt;&gt; .env</code></pre>
+      </figure>
+      <p>Vérifie qu'elle est là, sans l'afficher : la commande suivante doit répondre <code>44</code>, le nombre de caractères de la clé.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">grep '^FORGE_JWT_SECRET=' .env | cut -d= -f2- | tr -d '\r\n' | wc -c</code></pre>
+      </figure>
+
+      <p><strong>c. Le compte admin, dans <code>.env</code>.</strong> Ouvre <code>.env</code> dans IntelliJ, et ajoute ces deux lignes à la fin. Mets ton nom d'utilisateur, et un mot de passe de ton choix, de 12 caractères au moins (il servira à la section 8) :</p>
+      <figure class="code">
+        <figcaption>.env · à compléter avec tes valeurs</figcaption>
+<pre><code>FORGE_ADMIN_USERNAME=
+FORGE_ADMIN_PASSWORD=</code></pre>
+      </figure>
+      <p>Vérifie que Git ignore toujours <code>.env</code> : <code>git status --short</code> ne doit pas le citer.</p>
+
+      <p><strong>d. La configuration.</strong> Dans <code>src/main/resources/application.yml</code>, sous <code>forge:</code>, après le bloc <code>notification</code> et avec la même indentation que lui :</p>
+      <figure class="code">
+        <figcaption>YAML · application.yml, sous forge:</figcaption>
+<pre><code class="language-yaml">  # Le compte admin créé au premier démarrage, et la clé qui signe les jetons : tout vient de .env.
+  admin:
+    username: ${FORGE_ADMIN_USERNAME:}
+    password: ${FORGE_ADMIN_PASSWORD:}
+  jwt:
+    secret: ${FORGE_JWT_SECRET:}
+    lifetime: 7d</code></pre>
+      </figure>
+
+      <p><strong>e. Le code</strong>, sur le modèle de la bibliothèque (<a href="cours.html#jwt">cours, section 4</a>) :</p>
+      <ol>
+        <li><strong><code>JwtProperties</code></strong> : <code>@ConfigurationProperties("forge.jwt")</code>, <code>record JwtProperties(String secret, Duration lifetime)</code>.</li>
+        <li><strong><code>TokenConfig</code></strong> : <code>@Configuration</code> et <code>@EnableConfigurationProperties(JwtProperties.class)</code>, trois beans.
+          <ul>
+            <li><code>SecretKey jwtSigningKey(JwtProperties properties)</code>, sans <code>public</code> ni <code>private</code> (un test l'appelle). Clé vide ou absente : <code>IllegalStateException</code>, message exact <code>La clé FORGE_JWT_SECRET est vide : génère une clé avec « openssl rand -base64 32 » et mets-la dans .env</code>. Moins de 32 octets une fois décodée : <code>IllegalStateException</code>, message exact <code>La clé FORGE_JWT_SECRET est trop courte : 16 octets, il en faut au moins 32 (256 bits) pour HS256</code>, avec le vrai nombre d'octets.</li>
+            <li><code>JwtEncoder jwtEncoder(SecretKey jwtSigningKey)</code> et <code>JwtDecoder jwtDecoder(SecretKey jwtSigningKey)</code>, comme dans le cours.</li>
+          </ul>
+        </li>
+        <li><strong><code>TokenResponse</code></strong> : <code>record TokenResponse(String token, Instant expiresAt)</code>.</li>
+        <li><strong><code>TokenService</code></strong>, construit avec un <code>JwtEncoder</code> et des <code>JwtProperties</code> : <code>TokenResponse issue(Account account)</code>. Le jeton porte <code>sub</code> (l'identifiant du compte), <code>username</code>, <code>roles</code> (la liste d'un seul rôle, son nom), <code>iat</code> et <code>exp</code>. Signé en HS256.</li>
+      </ol>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t4">
+      <h3><span class="step">4</span> La connexion</h3>
+      <div class="files">
+        <span class="chip">security/SecurityConfig.java</span>
+        <span class="chip">security/LoginRequest.java</span>
+        <span class="chip">security/AuthController.java</span>
+      </div>
+      <p><strong>Pourquoi :</strong> échanger un nom et un mot de passe contre un jeton, sans jamais dire lequel des deux est faux (<a href="cours.html#connexion">cours, section 3</a>).</p>
+      <ol>
+        <li><strong><code>SecurityConfig</code></strong> : deux beans de plus. <code>UserDetailsService userDetailsService(AccountRepository accountRepository)</code>, qui traduit un <code>Account</code> en <code>User</code> de Spring Security, ou lève une <code>UsernameNotFoundException</code>. Et <code>AuthenticationManager authenticationManager(UserDetailsService userDetailsService, PasswordEncoder passwordEncoder)</code>.</li>
+        <li><strong><code>LoginRequest</code></strong> : <code>record LoginRequest(@NotBlank String username, @NotBlank String password)</code>.</li>
+        <li><strong><code>AuthController</code></strong>, sous <code>/api/auth</code>, construit avec un <code>AuthenticationManager</code>, un <code>AccountService</code> et un <code>TokenService</code> :
+          <ul>
+            <li><code>POST /api/auth/login</code> : <code>TokenResponse login(@Valid @RequestBody LoginRequest request)</code>.</li>
+            <li><code>GET /api/auth/me</code> : <code>AccountResponse me(@AuthenticationPrincipal Jwt jwt)</code>, le compte dont l'identifiant est le <code>sub</code> du jeton (<a href="cours.html#regles">cours, section 5</a>, à la fin).</li>
+          </ul>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t5">
+      <h3><span class="step">5</span> Les règles et les refus</h3>
+      <div class="files">
+        <span class="chip">security/SecurityConfig.java</span>
+        <span class="chip">common/ForgeExceptionHandler.java</span>
+      </div>
+      <p><strong>Pourquoi :</strong> dire qui entre où, et que chaque refus parle le même <code>ProblemDetail</code> que le reste de l'API (<a href="cours.html#regles">cours, sections 5</a> et <a href="cours.html#erreurs">6</a>).</p>
+      <ol>
+        <li><strong><code>SecurityConfig</code></strong>, quatre éléments de plus :
+          <ul>
+            <li>le bean <code>SecurityFilterChain apiSecurity(HttpSecurity http, AuthenticationEntryPoint problemEntryPoint, AccessDeniedHandler problemAccessDeniedHandler)</code> : CSRF désactivé, aucune session, <code>POST /api/auth/login</code> ouvert à tous, <code>/api/admin/**</code> réservé au rôle <code>ADMIN</code>, tout le reste à n'importe quel compte connecté. Les jetons sont lus par <code>oauth2ResourceServer</code>, qui reçoit les deux beans de refus ;</li>
+            <li>la méthode privée <code>JwtAuthenticationConverter rolesFromToken()</code> : le claim <code>roles</code>, le préfixe <code>ROLE_</code> ;</li>
+            <li>le bean <code>AuthenticationEntryPoint problemEntryPoint(…)</code>, qui ajoute l'en-tête <code>WWW-Authenticate: Bearer</code>, puis confie l'erreur au <code>HandlerExceptionResolver</code> ;</li>
+            <li>le bean <code>AccessDeniedHandler problemAccessDeniedHandler(…)</code>, qui la lui confie aussi.</li>
+          </ul>
+        </li>
+        <li><strong><code>ForgeExceptionHandler</code></strong>, trois gestionnaires de plus, avec ces messages exacts :
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Exception</th><th>Statut</th><th>Message</th></tr></thead>
+              <tbody>
+                <tr><td><code>BadCredentialsException</code></td><td><code>401</code></td><td><code>Identifiant ou mot de passe incorrect.</code></td></tr>
+                <tr><td><code>AuthenticationException</code></td><td><code>401</code></td><td><code>Connexion requise : envoie un jeton valide dans l'en-tête Authorization.</code></td></tr>
+                <tr><td><code>AccessDeniedException</code></td><td><code>403</code></td><td><code>Accès refusé : ton compte n'a pas le droit de faire ça.</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          Attention aux imports : trois paquets différents, donnés dans le <a href="cours.html#erreurs">cours, section 6</a>. IntelliJ propose parfois une autre <code>AccessDeniedException</code>, celle de <code>java.nio.file</code> : ce n'est pas la bonne.
+        </li>
+      </ol>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t6">
+      <h3><span class="step">6</span> Le premier compte, puis les autres</h3>
+      <div class="files">
+        <span class="chip">account/AdminProperties.java</span>
+        <span class="chip">account/AdminAccountInitializer.java</span>
+        <span class="chip">account/CreateAccountRequest.java</span>
+        <span class="chip">account/AdminAccountController.java</span>
+      </div>
+      <p><strong>Pourquoi :</strong> sans inscription, il faut un premier compte pour créer tous les autres (<a href="cours.html#premier-compte">cours, section 7</a>).</p>
+      <ol>
+        <li><strong><code>AdminProperties</code></strong> : <code>@ConfigurationProperties("forge.admin")</code>, <code>record AdminProperties(String username, String password)</code>.</li>
+        <li><strong><code>AdminAccountInitializer</code></strong> : <code>@Component</code>, <code>@EnableConfigurationProperties(AdminProperties.class)</code>, <code>implements ApplicationRunner</code>. Son constructeur reçoit, <strong>dans cet ordre</strong>, un <code>AccountRepository</code>, un <code>AccountService</code> et des <code>AdminProperties</code>. Dans <code>run</code> :
+          <ul>
+            <li>au moins un compte en base : rien ;</li>
+            <li>nom ou mot de passe vide : un <code>log.warn</code>, message exact <code>Aucun compte en base, et FORGE_ADMIN_USERNAME ou FORGE_ADMIN_PASSWORD est vide : personne ne peut se connecter.</code> ;</li>
+            <li>sinon : le compte <code>ADMIN</code> est créé, et un <code>log.info</code> l'annonce, message exact <code>Compte administrateur « {} » créé.</code>, avec le nom.</li>
+          </ul>
+        </li>
+        <li><strong><code>CreateAccountRequest</code></strong> : <code>username</code> (<code>@NotBlank</code>, <code>@Size(max = 50)</code>), <code>password</code> (<code>@NotNull</code>, <code>@Size(min = 12, max = 64)</code>), <code>role</code> (<code>@NotNull</code>).</li>
+        <li><strong><code>AdminAccountController</code></strong>, sous <code>/api/admin/accounts</code> :
+          <ul>
+            <li><code>POST</code> : <code>201</code>, en-tête <code>Location: /api/admin/accounts/{id}</code>, et l'<code>AccountResponse</code> ;</li>
+            <li><code>GET</code> : la liste, triée par nom ;</li>
+            <li><code>GET /{accountId}</code> : un compte.</li>
+          </ul>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="t7">
+      <h2><span class="num">7</span> Les tests</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Classe</th><th>Tests</th><th>Ce qu'ils prouvent</th></tr></thead>
+          <tbody>
+            <tr><td><code>AccountServiceTest</code></td><td>5</td><td>une empreinte <code>{bcrypt}$2a$10$…</code> et jamais le mot de passe, deux empreintes différentes pour un même mot de passe, le nom en double, le tri, le compte inconnu</td></tr>
+            <tr><td><code>AdminAccountInitializerTest</code></td><td>3</td><td>l'admin créé sur une base vide, rien si un compte existe, l'avertissement sans configuration</td></tr>
+            <tr><td><code>AdminAccountControllerTest</code></td><td>7</td><td>création (<code>201</code>, sans empreinte dans la réponse), le nouveau compte peut se connecter, la liste, un compte, le <code>404</code>, le <code>409</code>, le <code>400</code></td></tr>
+            <tr><td><code>TokenConfigTest</code></td><td>3</td><td>la clé vide, la clé trop courte, la bonne clé</td></tr>
+            <tr><td><code>TokenServiceTest</code></td><td>2</td><td>le contenu du jeton, relu par le vrai décodeur ; sept jours de validité</td></tr>
+            <tr><td><code>AuthControllerTest</code></td><td>5</td><td>le jeton du login ouvre l'API, le mauvais mot de passe et le nom inconnu reçoivent la même réponse, les champs vides, <code>/me</code></td></tr>
+            <tr><td><code>SecurityRulesTest</code></td><td>9</td><td>sans jeton, URL inconnue sans jeton, jeton bidon, trafiqué, signé par une autre clé, expiré : <code>401</code> ; un <code>USER</code> sur <code>/api/admin</code> : <code>403</code> ; et ce qui doit passer</td></tr>
+            <tr><td><code>DatabaseSchemaTest</code></td><td>+1</td><td>les colonnes de <code>accounts</code>, dans l'ordre, et son index unique</td></tr>
+            <tr><td>4 classes MockMvc existantes</td><td>0</td><td>chaque requête présente maintenant le jeton d'un compte <code>USER</code> : <code>.with(accounts.as(julien))</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">./mvnw clean test</code></pre>
+      </figure>
+      <p>✅ Attendu : <strong><code>Tests run: 138</code></strong>, <code>BUILD SUCCESS</code>. Les tests ne lisent rien dans ton <code>.env</code> : leur clé et leur admin sont dans <code>src/test/resources/application-test.yml</code>.</p>
+      <p>Une erreur de compilation dans les tests désigne presque toujours un nom qui ne correspond pas au TP : relis la ligne citée, et compare avec les sections 2 à 6.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t8">
+      <h3><span class="step">8</span> Pour de vrai</h3>
+      <p><strong>Pourquoi :</strong> les tests passent sur une base jetable. Il reste à voir ta vraie base recevoir la V6 et ton compte, puis à faire, à la main, le chemin que fera l'application mobile.</p>
+
+      <p><strong>a. Démarrer.</strong> Les tests compilent maintenant : plus besoin de les sauter.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 1</figcaption>
+<pre><code class="language-bash">./mvnw spring-boot:run</code></pre>
+      </figure>
+      <p>À noter dans le log : <code>Migrating schema "public" to version "6 - create accounts"</code>, puis <code>Compte administrateur « … » créé.</code> avec ton nom. Et plus aucune ligne <code>Using generated security password</code>.</p>
+      <p>Si tu lis à la place <code>personne ne peut se connecter</code> : une des deux lignes de la section 3.c est vide. Complète-la, puis redémarre : la base n'a toujours aucun compte, l'initialiseur réessaie.</p>
+
+      <p><strong>b. Se connecter.</strong> Dans l'onglet 2, trois commandes, à coller <strong>une par une</strong> : un <code>read</code> attend ta réponse au clavier, et prendrait sinon la ligne collée suivante pour ta réponse. Les deux <code>read</code> te demandent ton nom et ton mot de passe d'admin, ceux de <code>.env</code>. Le mot de passe ne s'affiche pas, et ne reste pas dans l'historique (<a href="cours.html#premier-compte">cours, section 7</a>, à la fin).</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 2 · ton nom (celui de FORGE_ADMIN_USERNAME), puis Entrée</figcaption>
+<pre><code class="language-bash">read -rp "Nom : " U</code></pre>
+      </figure>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 2 · ton mot de passe, qui ne s'affiche pas, puis Entrée</figcaption>
+<pre><code class="language-bash">read -rsp "Mot de passe : " PW; echo</code></pre>
+      </figure>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 2 · se connecter, et garder le jeton dans $TOKEN</figcaption>
+<pre><code class="language-bash">TOKEN=$(curl -s -X POST http://localhost:8090/api/auth/login -H "Content-Type: application/json" -d "{\"username\":\"$U\",\"password\":\"$PW\"}" | sed 's/.*"token":"\([^"]*\)".*/\1/')</code></pre>
+      </figure>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 2 · le début du jeton</figcaption>
+<pre><code class="language-bash">echo "${TOKEN:0:20}"</code></pre>
+      </figure>
+      <p>Attendu : <code>eyJhbGciOiJIUzI1NiJ9</code>, le premier morceau. Si tu vois <code>{"detail":"Identifiant ou mot de passe incorrect."</code>, recommence les deux <code>read</code>.</p>
+
+      <p><strong>c. Lire le jeton.</strong> Le morceau du milieu est du base64url : on remet les caractères du base64 classique, on complète avec des <code>=</code>, et on décode.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 2</figcaption>
+<pre><code class="language-bash">P=$(echo "$TOKEN" | cut -d. -f2 | tr '_-' '/+'); while [ $(( ${#P} % 4 )) -ne 0 ]; do P="$P="; done; echo "$P" | base64 -d; echo</code></pre>
+      </figure>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Résultat réel, sur le prototype (tes valeurs seront différentes)</figcaption>
+<pre><code>{"sub":"932e839e-a96a-40a6-9e97-2d5c91b394d4","exp":1797293427,"iat":1796688627,"roles":["ADMIN"],"username":"maxime"}</code></pre>
+      </figure>
+      <p class="question">❓ Personne n'a eu besoin de la clé pour lire ce JSON. Qu'est-ce que la clé protège, alors ? Que se passerait-il si on y avait mis le mot de passe ? (<a href="cours.html#jwt">cours, section 4</a>)</p>
+
+      <p><strong>d. Le jeton ouvre l'API.</strong> Quatre requêtes ; la réponse attendue est en commentaire.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 2</figcaption>
+<pre><code class="language-bash">curl -s http://localhost:8090/api/auth/me -H "Authorization: Bearer $TOKEN"; echo
+curl -s -i http://localhost:8090/api/exercises | head -1
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8090/api/exercises -H "Authorization: Bearer $TOKEN"
+curl -s -i http://localhost:8090/api/auth/me -H "Authorization: Bearer ${TOKEN}x" | head -1</code></pre>
+      </figure>
+      <ol>
+        <li>ton compte : <code>{"id":"…","username":"…","role":"ADMIN"}</code> ;</li>
+        <li>sans jeton : <code>HTTP/1.1 401</code> ;</li>
+        <li>avec le jeton : <code>200</code> ;</li>
+        <li>avec un <code>x</code> ajouté à la fin du jeton : <code>HTTP/1.1 401</code>.</li>
+      </ol>
+      <p class="question">❓ La requête 4 n'a changé qu'un caractère, à la fin de la signature. Pourquoi est-ce suffisant pour un refus ? (<a href="cours.html#regles">cours, section 5</a>, le tableau des jetons)</p>
+
+      <p><strong>e. Un compte d'essai.</strong> Tu crées un ami fictif, tu te connectes avec son compte, et tu essaies une route d'admin. Ce compte sera supprimé en <strong>f</strong>.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 2 · créer le compte</figcaption>
+<pre><code class="language-bash">curl -s -i -X POST http://localhost:8090/api/admin/accounts -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"username":"ami-de-test","password":"mot-de-passe-ami-de-test","role":"USER"}'</code></pre>
+      </figure>
+      <p>Attendu : <code>HTTP/1.1 201</code>, une ligne <code>Location: /api/admin/accounts/…</code>, et le compte, sans mot de passe ni empreinte.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 2 · se connecter avec ce compte, puis tenter la liste des comptes</figcaption>
+<pre><code class="language-bash">AMI=$(curl -s -X POST http://localhost:8090/api/auth/login -H "Content-Type: application/json" -d '{"username":"ami-de-test","password":"mot-de-passe-ami-de-test"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
+curl -s -i http://localhost:8090/api/admin/accounts -H "Authorization: Bearer $AMI"</code></pre>
+      </figure>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Réponse réelle, sur le prototype</figcaption>
+<pre><code>HTTP/1.1 403
+Content-Type: application/problem+json
+
+{"detail":"Accès refusé : ton compte n'a pas le droit de faire ça.","instance":"/api/admin/accounts","status":403,"title":"Forbidden"}</code></pre>
+      </figure>
+      <p>Regarde ce que la base a rangé :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">docker compose exec db psql -U forge -d forge -c "SELECT username, role, password_hash FROM accounts ORDER BY username"</code></pre>
+      </figure>
+      <p>À noter : deux lignes, deux empreintes qui commencent par <code>{bcrypt}$2a$10$</code>, et aucun mot de passe lisible.</p>
+
+      <p><strong>f. Supprimer le compte d'essai.</strong> Il n'y a pas de route pour ça : psql, directement.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">docker compose exec db psql -U forge -d forge -c "DELETE FROM accounts WHERE username = 'ami-de-test'"</code></pre>
+      </figure>
+      <p>Attendu : <code>DELETE 1</code>. Puis <code>Ctrl+C</code> dans l'onglet 1.</p>
+      <p class="question">❓ Le jeton <code>$AMI</code> fonctionne-t-il encore, maintenant que son compte n'existe plus ? Relance l'application, puis essaie <code>curl -s http://localhost:8090/api/exercises -H "Authorization: Bearer $AMI"</code>, et <code>/api/auth/me</code>. Qu'est-ce que ça dit des jetons ? (<a href="../../../assets/md.html?f=decisions/0005-comptes-et-connexion-par-jeton.md">ADR 0005</a>, « Négatif »)</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="casse">
+      <h2><span class="num">🔨</span> Casse-le exprès</h2>
+      <div class="breaker">
+        <h3>1. L'oubli du préfixe</h3>
+        <ol>
+          <li>Dans <code>rolesFromToken()</code>, mets en commentaire la ligne <code>authorities.setAuthorityPrefix("ROLE_");</code>.</li>
+          <li>Lance <code>./mvnw test -Dtest=AdminAccountControllerTest,SecurityRulesTest</code>. Combien de tests échouent, et avec quel statut à la place de celui attendu ?</li>
+          <li>Retire le commentaire.</li>
+        </ol>
+        <p class="question">❓ Quelle autorité le jeton de l'admin donnait-il alors ? Pourquoi <code>userCannotUseAdminRoutes</code>, lui, passait-il toujours ? (<a href="cours.html#regles">cours, section 5</a>, « Rôle et autorité »)</p>
+      </div>
+      <div class="breaker">
+        <h3>2. Le mot de passe en clair</h3>
+        <ol>
+          <li>Dans <code>AccountService.createAccount</code>, range <code>rawPassword</code> au lieu de <code>passwordEncoder.encode(rawPassword)</code>.</li>
+          <li>Lance <code>./mvnw test -Dtest=AccountServiceTest,AuthControllerTest</code>. Lis le message de l'échec de <code>loginGivesATokenThatOpensTheApi</code> : quel statut, et quel <code>detail</code> dans le corps affiché ?</li>
+          <li>Remets <code>passwordEncoder.encode(rawPassword)</code>.</li>
+        </ol>
+        <p class="question">❓ Pourquoi la connexion échoue-t-elle, alors que le mot de passe envoyé est exactement celui rangé ? Que ferait le préfixe <code>{noop}</code> qu'il suggère, et pourquoi ne faut-il jamais l'utiliser ici ? (<a href="cours.html#hachage">cours, section 2</a>)</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="criteres">
+      <h2><span class="num">✓</span> Critères de validation</h2>
+      <div class="progress"><div data-progress-for="m06-e04"></div></div>
+      <p class="progress-label" data-progress-label-for="m06-e04"></p>
+      <ul class="checklist" data-key="m06-e04">
+        <li><input type="checkbox" id="c1"><label for="c1">Les quatre requêtes de la section 1 donnent les réponses attendues, et tu sais expliquer le <code>401</code> du <code>POST</code></label></li>
+        <li><input type="checkbox" id="c2"><label for="c2">La V6 a créé <code>accounts</code> sur <code>forge</code>, et les mots de passe n'y sont rangés qu'en empreinte BCrypt</label></li>
+        <li><input type="checkbox" id="c3"><label for="c3">Ton compte admin est créé au premier démarrage, à partir de <code>.env</code>, et <code>.env</code> reste hors de Git</label></li>
+        <li><input type="checkbox" id="c4"><label for="c4"><code>POST /api/auth/login</code> renvoie un jeton ; un mauvais mot de passe et un nom inconnu reçoivent la même réponse</label></li>
+        <li><input type="checkbox" id="c5"><label for="c5">Sans jeton ou avec un jeton modifié : <code>401</code> au format <code>ProblemDetail</code> ; un compte <code>USER</code> sur <code>/api/admin</code> : <code>403</code></label></li>
+        <li><input type="checkbox" id="c6"><label for="c6">Le compte d'essai a été créé, s'est connecté, puis a été supprimé</label></li>
+        <li><input type="checkbox" id="c7"><label for="c7"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 138</code></strong>, <code>BUILD SUCCESS</code></label></li>
+        <li><input type="checkbox" id="c8"><label for="c8">Les deux « casse-le » sont faits, et le code est remis en ordre</label></li>
+        <li><input type="checkbox" id="c9"><label for="c9">Le commit est au format conventionnel, et poussé</label></li>
+      </ul>
+    </section>
+
+    <section id="commits">
+      <h2><span class="num">⎇</span> Commit proposé</h2>
+      <div class="commit"><code>feat(security): ajoute les comptes et la connexion par jeton JWT</code></div>
+      <p>Un seul commit, cette fois : dès que le starter entre dans <code>pom.xml</code>, les 103 tests existants reçoivent <code>401</code>, tant que la configuration de sécurité et les jetons des tests ne sont pas là. Tout part donc ensemble : ton code, la V6, <code>pom.xml</code>, <code>application.yml</code>, et les tests installés pour toi. Jamais <code>.env</code>.</p>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-06-api-complete/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

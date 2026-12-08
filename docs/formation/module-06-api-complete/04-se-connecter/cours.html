@@ -1,0 +1,998 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Se connecter : Spring Security et les jetons JWT · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 6 › Étape 4 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#starter">1. Le starter, tout seul</a></li>
+      <li><a href="#hachage">2. Ranger un mot de passe</a></li>
+      <li><a href="#connexion">3. Vérifier un mot de passe</a></li>
+      <li><a href="#jwt">4. Le jeton JWT</a></li>
+      <li><a href="#regles">5. Les règles d'accès</a></li>
+      <li><a href="#erreurs">6. 401 et 403, au format de l'API</a></li>
+      <li><a href="#premier-compte">7. Le premier compte, puis les autres</a></li>
+      <li><a href="#tests">8. Tester une API fermée</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 6 · L'API complète · Étape 4</p>
+      <h1>Se connecter : Spring Security et les jetons JWT</h1>
+      <p class="lead">Forge ouvre ses portes à quelques amis, sans inscription. Chacun a un compte créé par l'admin, et un mot de passe que la base ne connaît pas. Il se connecte une fois, et reçoit un jeton signé. Ensuite, chaque requête le présente. Sans jeton, l'API ne répond plus.</p>
+      <div class="meta">
+        <span class="chip accent">Exemples : la bibliothèque (Member, LIBRARIAN, READER)</span>
+        <span class="chip">Spring Security 7</span>
+        <span class="chip">BCrypt</span>
+        <span class="chip">JWT HS256</span>
+      </div>
+    </section>
+
+    <p>Les messages, les réponses JSON et les mesures de ce cours ont été obtenus sur Forge. Les exemples de code portent sur une <strong>bibliothèque de quartier</strong>. Les bibliothécaires (<code>LIBRARIAN</code>) gèrent le catalogue et font les cartes des lecteurs (<code>READER</code>). Il n'y a pas d'inscription en ligne : la carte se fait au guichet. C'est exactement la situation de Forge, où l'admin crée les comptes de ses amis (<a href="../../../assets/md.html?f=decisions/0005-comptes-et-connexion-par-jeton.md">ADR 0005</a>).</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>La bibliothèque</th><th>Forge</th></tr></thead>
+        <tbody>
+          <tr><td>table <code>members</code>, entité <code>Member</code></td><td>table <code>accounts</code>, entité <code>Account</code></td></tr>
+          <tr><td>rôles <code>LIBRARIAN</code> et <code>READER</code></td><td>rôles <code>ADMIN</code> et <code>USER</code></td></tr>
+          <tr><td>routes réservées : <code>/api/librarian/**</code></td><td>routes réservées : <code>/api/admin/**</code></td></tr>
+          <tr><td>configuration <code>library.jwt.*</code>, <code>library.librarian.*</code></td><td>configuration <code>forge.jwt.*</code>, <code>forge.admin.*</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ============================================================ -->
+    <section id="starter">
+      <h2><span class="num">1</span> Le starter, tout seul</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Un serrurier pose une serrure sur la porte de l'immeuble. D'un coup, plus personne n'entre. Il laisse une clé provisoire sous le paillasson, avec un mot : « à changer avant d'emménager ».</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : <code>spring-boot-starter-security</code></div>
+        <p>Ajouter le starter suffit à fermer <strong>toutes</strong> les routes. Spring Boot crée un seul utilisateur, <code>user</code>, avec un mot de passe aléatoire, affiché au démarrage. C'est la clé provisoire : tant que tu n'as pas écrit ta propre configuration, c'est elle qui s'applique.</p>
+      </div>
+
+      <figure class="code">
+        <figcaption>XML · pom.xml, dans &lt;dependencies&gt;</figcaption>
+<pre><code class="language-xml">&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-starter-security&lt;/artifactId&gt;
+&lt;/dependency&gt;
+&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-starter-oauth2-resource-server&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+      </figure>
+      <p>Le premier ferme l'API. Le second apprend à Spring Security à lire un jeton JWT : il servira à partir de la section 4. Pas de numéro de version : le parent Spring Boot les choisit.</p>
+
+      <h3>Ce qu'on observe, avec le premier seulement</h3>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Log réel, au démarrage de Forge</figcaption>
+<pre><code>Using generated security password: b7292cfe-ebde-446f-99ed-3cc6c4535ca9
+
+This generated password is for development use only. Your security configuration must be updated before running your application in production.</code></pre>
+      </figure>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Réponse réelle · curl -i http://localhost:8090/api/exercises</figcaption>
+<pre><code>HTTP/1.1 401
+Set-Cookie: JSESSIONID=9117EB1A8EDB3A2CB2118B9EB5FEFE70; Path=/; HttpOnly
+WWW-Authenticate: Basic realm="Realm", charset="UTF-8"
+Content-Length: 0</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requête</th><th>Réponse réelle</th><th>Ce qui se passe</th></tr></thead>
+          <tbody>
+            <tr><td><code>GET</code> sans rien</td><td class="bad"><code>401</code>, corps vide</td><td><code>WWW-Authenticate: Basic</code> demande un nom et un mot de passe, à renvoyer <strong>à chaque requête</strong></td></tr>
+            <tr><td><code>GET</code> avec <code>Accept: text/html</code></td><td><code>302</code> vers <code>/login</code></td><td>un navigateur est envoyé vers une page de connexion HTML, générée par Spring</td></tr>
+            <tr><td><code>GET</code> avec <code>curl -u user:&lt;mot de passe&gt;</code></td><td class="good"><code>200</code></td><td>la clé provisoire ouvre</td></tr>
+            <tr><td><code>POST</code> avec le même mot de passe</td><td class="bad"><code>401</code></td><td>le filtre CSRF refuse la requête (<code>403</code>), Spring la renvoie vers <code>/error</code>… qui est fermée elle aussi : <code>401</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Le cookie <code>JSESSIONID</code> montre que le serveur ouvre une <strong>session</strong> : il garde en mémoire qui est connecté. Le filtre <strong>CSRF</strong> protège justement les sessions par cookie (section 5).</p>
+
+      <h3>Ce que la bibliothèque veut à la place</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Par défaut</th><th>Ce qu'on construit</th></tr></thead>
+          <tbody>
+            <tr><td>un utilisateur unique, <code>user</code>, au mot de passe aléatoire</td><td>des comptes dans une table, avec des mots de passe hachés (section 2)</td></tr>
+            <tr><td>le mot de passe dans chaque requête</td><td>une connexion, une seule fois, qui donne un <strong>jeton</strong> (sections 3 et 4)</td></tr>
+            <tr><td>une session en mémoire, un cookie, une protection CSRF</td><td>rien en mémoire : le jeton suffit (section 5)</td></tr>
+            <tr><td>tout le monde a les mêmes droits</td><td>deux rôles, et des routes réservées (section 5)</td></tr>
+            <tr><td><code>401</code> au corps vide, page <code>/login</code> en HTML</td><td>des <code>401</code> et <code>403</code> au format <code>ProblemDetail</code>, comme le reste de l'API (section 6)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Dès que tu déclares tes propres beans de sécurité (section 5), l'utilisateur <code>user</code> et son mot de passe disparaissent : le log ne les affiche plus.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="hachage">
+      <h2><span class="num">2</span> Ranger un mot de passe</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Le vigile d'un club ne garde pas les clés de ses membres : il garde leurs empreintes digitales. À l'entrée, il compare l'empreinte du doigt posé sur le lecteur. Qui vole le fichier des empreintes ne peut pas fabriquer le doigt.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : le hachage</div>
+        <p>Une fonction de hachage transforme un mot de passe en <strong>empreinte</strong>, sans chemin de retour. Pour vérifier un mot de passe, on hache celui qui arrive, et on compare les empreintes. La base ne contient jamais le mot de passe.</p>
+        <p>Hacher n'est pas <strong>chiffrer</strong> : un texte chiffré se déchiffre avec la clé. Une empreinte ne se « déhache » pas.</p>
+      </div>
+
+      <h3>Trois qualités, et BCrypt les a</h3>
+      <ol>
+        <li><strong>Sans retour.</strong> L'empreinte ne permet pas de retrouver le mot de passe.</li>
+        <li><strong>Salée.</strong> Avant de hacher, BCrypt ajoute un <strong>sel</strong>, 16 octets tirés au hasard, puis le range dans l'empreinte. Deux comptes au même mot de passe ont donc deux empreintes différentes. Sur Forge, deux comptes créés avec le même mot de passe :
+<figure class="code terminal" data-no-copy>
+  <figcaption>psql · SELECT username, password_hash FROM accounts · résultat réel</figcaption>
+<pre><code> julien   | {bcrypt}$2a$10$1ehyPYUILOM1BsoAwtFWY.FyEGd.zseyeedme./9jx/TfVXAa5xvK
+ sarah    | {bcrypt}$2a$10$gIFCmUuiUQpGiEZsWbEHnOd4ExHsz4SazmHqV4nv7txMSCW2KzQv.</code></pre>
+</figure>
+          Sans sel, un attaquant qui vole la table reconnaîtrait d'un coup tous les comptes au mot de passe <code>123456</code>.</li>
+        <li><strong>Lente, exprès.</strong> Un attaquant qui a volé la table essaie des milliards de mots de passe. Chaque essai doit lui coûter cher.</li>
+      </ol>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Mesuré sur la machine de développement</th><th>Temps d'une empreinte</th><th>Essais par seconde, sur un cœur</th></tr></thead>
+          <tbody>
+            <tr><td>SHA-256, un hachage rapide</td><td class="bad">0,15 µs</td><td class="bad">6 600 000</td></tr>
+            <tr><td>BCrypt, coût 4</td><td>1,5 ms</td><td>670</td></tr>
+            <tr class="highlight"><td>BCrypt, coût 10 (celui de Spring)</td><td class="good">51 ms</td><td class="good">20</td></tr>
+            <tr><td>BCrypt, coût 12</td><td>215 ms</td><td>5</td></tr>
+            <tr><td>BCrypt, coût 14</td><td>870 ms</td><td>1</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Chaque point de coût double le travail. 51 ms, l'utilisateur ne les sent pas à sa connexion. L'attaquant, lui, passe de 6,6 millions d'essais par seconde à 20. SHA-256 est un excellent hachage, mais pour vérifier un fichier, pas pour ranger un mot de passe.</p>
+
+      <h3>Lire une empreinte</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Morceau</th><th>Exemple</th><th>Sens</th></tr></thead>
+          <tbody>
+            <tr><td><code>{bcrypt}</code></td><td></td><td>l'algorithme, noté par Spring (voir plus bas)</td></tr>
+            <tr><td><code>$2a$</code></td><td></td><td>la version de BCrypt</td></tr>
+            <tr><td><code>10$</code></td><td></td><td>le coût</td></tr>
+            <tr><td>22 caractères</td><td><code>1ehyPYUILOM1BsoAwtFWY.</code></td><td>le sel</td></tr>
+            <tr><td>31 caractères</td><td><code>FyEGd.zseyeedme./9jx/TfVXAa5xvK</code></td><td>l'empreinte elle-même</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Pour vérifier un mot de passe, BCrypt relit le sel et le coût dans l'empreinte rangée, hache le mot de passe reçu avec les mêmes, et compare.</p>
+
+      <h3>Le préfixe <code>{bcrypt}</code> : <code>DelegatingPasswordEncoder</code></h3>
+      <p>Spring ne choisit pas un seul algorithme : <code>PasswordEncoderFactories.createDelegatingPasswordEncoder()</code> renvoie un <strong>aiguilleur</strong>. Il hache toujours avec BCrypt, et note <code>{bcrypt}</code> devant. Pour vérifier, il lit le préfixe et passe la main au bon algorithme. Le jour où l'on change d'algorithme, les anciennes empreintes restent lisibles.</p>
+      <p>Sans préfixe, il ne sait pas quoi faire. Sur Forge, en rangeant exprès le mot de passe en clair, puis en se connectant :</p>
+      <figure class="code error">
+        <figcaption>Réponse réelle · POST /api/auth/login, un mot de passe rangé sans encode()</figcaption>
+<pre><code>{"detail":"Given that there is no default password encoder configured, each password must have a password encoding prefix. Please either prefix this password with '{noop}' or set a default password encoder in `DelegatingPasswordEncoder`.","status":400,…}</code></pre>
+      </figure>
+
+      <h3>Dans la bibliothèque</h3>
+      <figure class="code">
+        <figcaption>SQL · V3__create_members.sql</figcaption>
+<pre><code class="language-sql">CREATE TABLE members (
+    id            uuid PRIMARY KEY,
+    username      text NOT NULL UNIQUE,
+    password_hash text NOT NULL,
+    role          text NOT NULL CHECK (role IN ('LIBRARIAN', 'READER'))
+);</code></pre>
+      </figure>
+      <p><code>UNIQUE</code> crée tout seul un index, nommé <code>members_username_key</code> : chercher un compte par son nom, à chaque connexion, est rapide.</p>
+      <figure class="code">
+        <figcaption>Java · Role et Member</figcaption>
+<pre><code class="language-java">public enum Role {
+    LIBRARIAN,
+    READER
+}
+
+@Entity
+@Table(name = "members")
+public class Member {
+
+    @Id
+    private UUID id;
+
+    private String username;
+
+    private String passwordHash;                          // la colonne password_hash
+
+    @Enumerated(EnumType.STRING)                          // 'LIBRARIAN' en base, pas 0
+    private Role role;
+
+    protected Member() {
+    }
+
+    public Member(String username, String passwordHash, Role role) {
+        this.id = UUID.randomUUID();
+        this.username = Objects.requireNonNull(username, "username est obligatoire");
+        this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash est obligatoire");
+        this.role = Objects.requireNonNull(role, "role est obligatoire");
+    }
+
+    public UUID getId() { return id; }
+    public String getUsername() { return username; }
+    public String getPasswordHash() { return passwordHash; }
+    public Role getRole() { return role; }
+}</code></pre>
+      </figure>
+      <p>Pourquoi pas une classe <code>User</code> ? Spring Security a déjà la sienne, <code>org.springframework.security.core.userdetails.User</code>, et on va s'en servir à la section 3. Deux <code>User</code> dans le même fichier, c'est un import qui se trompe.</p>
+      <figure class="code">
+        <figcaption>Java · MemberRepository et MemberService</figcaption>
+<pre><code class="language-java">public interface MemberRepository extends Repository&lt;Member, UUID&gt; {
+    Member save(Member member);
+    Optional&lt;Member&gt; findById(UUID memberId);
+    Optional&lt;Member&gt; findByUsername(String username);
+    boolean existsByUsername(String username);
+    long count();
+    List&lt;Member&gt; findAllByOrderByUsernameAsc();
+}
+
+@Service
+public class MemberService {
+
+    private final MemberRepository memberRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public MemberService(MemberRepository memberRepository, PasswordEncoder passwordEncoder) {
+        this.memberRepository = Objects.requireNonNull(memberRepository, "memberRepository est obligatoire");
+        this.passwordEncoder = Objects.requireNonNull(passwordEncoder, "passwordEncoder est obligatoire");
+    }
+
+    @Transactional
+    public Member createMember(String username, String rawPassword, Role role) {
+        if (memberRepository.existsByUsername(username)) {
+            throw new IllegalStateException("Un lecteur nommé « " + username + " » existe déjà");
+        }
+        // Le mot de passe en clair s'arrête ici : seule son empreinte entre en base.
+        return memberRepository.save(new Member(username, passwordEncoder.encode(rawPassword), role));
+    }
+
+    public Member getMember(UUID memberId) {
+        return memberRepository.findById(memberId)
+                .orElseThrow(() -&gt; new NotFoundException("Lecteur introuvable : " + memberId));
+    }
+
+    public Member getMemberByUsername(String username) {
+        return memberRepository.findByUsername(username)
+                .orElseThrow(() -&gt; new NotFoundException("Lecteur introuvable : " + username));
+    }
+
+    public List&lt;Member&gt; listMembers() {
+        return memberRepository.findAllByOrderByUsernameAsc();
+    }
+}</code></pre>
+      </figure>
+      <figure class="code">
+        <figcaption>Java · SecurityConfig, le bean PasswordEncoder</figcaption>
+<pre><code class="language-java">@Bean
+PasswordEncoder passwordEncoder() {
+    return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+}</code></pre>
+      </figure>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ BCrypt ne lit que 72 octets</div>
+        <p>Au-delà, il ignore la fin. Spring Security refuse donc de hacher un mot de passe plus long. <code>@Size(max = 64)</code> compte des <strong>caractères</strong>, pas des octets : un « é » en prend deux. Sur Forge, mesuré :</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mot de passe</th><th>Réponse réelle</th></tr></thead>
+            <tbody>
+              <tr><td>création, 40 « é » (40 caractères, 80 octets)</td><td class="bad"><code>400</code>, <code>password cannot be more than 72 bytes</code></td></tr>
+              <tr><td>création, 36 « é » (72 octets)</td><td class="good"><code>201</code></td></tr>
+              <tr><td>connexion avec les 36 « é », puis un <code>x</code> de plus</td><td class="bad"><code>200</code> : le 73e octet n'est même pas lu</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Le <code>400</code> vient de ton gestionnaire d'<code>IllegalArgumentException</code>, en anglais. Pour une poignée d'amis aux mots de passe raisonnables, on s'en contente.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="connexion">
+      <h2><span class="num">3</span> Vérifier un mot de passe</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Au guichet de la bibliothèque, tu donnes ton nom. L'employé sort ta fiche du fichier, et compare. Il ne connaît pas les lecteurs par cœur : il sait où chercher, et comment comparer.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : <code>AuthenticationManager</code></div>
+        <p>Tu lui donnes un nom et un mot de passe, non vérifiés. Il rend une authentification réussie, ou lève une <code>BadCredentialsException</code>. Il délègue le travail à deux pièces que tu fournis : où chercher (<code>UserDetailsService</code>), et comment comparer (<code>PasswordEncoder</code>).</p>
+      </div>
+
+      <div class="flow" aria-label="La vérification d'un mot de passe">
+        <div class="stage"><strong>Le controller</strong><span>reçoit le nom et le mot de passe, et appelle <code>authenticate</code></span></div>
+        <div class="arrow">→</div>
+        <div class="stage"><strong>Provider<wbr>Manager</strong><span>c'est l'<code>Authentication<wbr>Manager</code></span></div>
+        <div class="arrow">→</div>
+        <div class="stage"><strong>DaoAuthentication<wbr>Provider</strong><span>charge le compte, puis compare</span></div>
+        <div class="arrow">→</div>
+        <div class="stage yours"><strong>Tes deux beans</strong><span><code>UserDetails<wbr>Service</code> et <code>Password<wbr>Encoder</code></span></div>
+      </div>
+
+      <figure class="code">
+        <figcaption>Java · SecurityConfig, les deux beans de la connexion</figcaption>
+<pre><code class="language-java">// Où chercher : le compte, traduit en UserDetails, la forme que Spring Security comprend.
+@Bean
+UserDetailsService userDetailsService(MemberRepository memberRepository) {
+    return username -&gt; memberRepository.findByUsername(username)
+            .map(member -&gt; User.withUsername(member.getUsername())        // le User de Spring Security
+                    .password(member.getPasswordHash())                    // l'empreinte, avec son {bcrypt}
+                    .roles(member.getRole().name())                        // devient l'autorité ROLE_LIBRARIAN
+                    .build())
+            .orElseThrow(() -&gt; new UsernameNotFoundException("Lecteur inconnu : " + username));
+}
+
+// Comment vérifier : charger le compte, puis comparer avec le PasswordEncoder.
+@Bean
+AuthenticationManager authenticationManager(UserDetailsService userDetailsService, PasswordEncoder passwordEncoder) {
+    DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+    provider.setPasswordEncoder(passwordEncoder);
+    return new ProviderManager(provider);
+}</code></pre>
+      </figure>
+      <p><code>UserDetailsService</code> n'a qu'une méthode, <code>loadUserByUsername</code> : une lambda suffit. <code>User</code>, ici, est la classe de Spring Security, à importer depuis <code>org.springframework.security.core.userdetails</code>.</p>
+
+      <figure class="code">
+        <figcaption>Java · LoginRequest et AuthController.login</figcaption>
+<pre><code class="language-java">public record LoginRequest(@NotBlank String username, @NotBlank String password) {
+}
+
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+    // … constructeur : AuthenticationManager, MemberService, TokenService
+
+    @PostMapping("/login")
+    public TokenResponse login(@Valid @RequestBody LoginRequest request) {
+        // Lève BadCredentialsException si le nom ou le mot de passe est faux.
+        authenticationManager.authenticate(
+                UsernamePasswordAuthenticationToken.unauthenticated(request.username(), request.password()));
+        Member member = memberService.getMemberByUsername(request.username());
+        return tokenService.issue(member);                                 // section 4
+    }
+}</code></pre>
+      </figure>
+
+      <h3>Un nom inconnu, ou un mauvais mot de passe : la même réponse</h3>
+      <p>Si la réponse disait « ce nom n'existe pas », un inconnu pourrait tester des noms un par un, et dresser la liste des comptes. <code>DaoAuthenticationProvider</code> transforme donc la <code>UsernameNotFoundException</code> en <code>BadCredentialsException</code>, la même que pour un mauvais mot de passe. Sur Forge :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Connexion</th><th>Réponse réelle</th><th>Temps moyen, sur 10 essais</th></tr></thead>
+          <tbody>
+            <tr><td>un compte qui existe, un mauvais mot de passe</td><td><code>401</code>, <code>Identifiant ou mot de passe incorrect.</code></td><td>77 ms</td></tr>
+            <tr><td>un compte qui n'existe pas</td><td><code>401</code>, <code>Identifiant ou mot de passe incorrect.</code></td><td>76 ms</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Même le temps est le même. Pour un nom inconnu, il n'y a pourtant aucune empreinte à comparer, et la réponse pourrait partir tout de suite : l'écart trahirait le compte. <code>DaoAuthenticationProvider</code> hache donc quand même le mot de passe reçu, contre une empreinte factice.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="jwt">
+      <h2><span class="num">4</span> Le jeton JWT</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Le bracelet d'un festival. On le reçoit une fois, à l'entrée, contre son billet. Ensuite, on le montre à chaque scène : le vigile ne rappelle pas la billetterie, il regarde le bracelet. Il ne s'ouvre pas sans se casser, et la date est imprimée dessus. Mais tout le monde peut lire ce qui y est écrit.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : un JSON signé</div>
+        <p>Un JWT (<em>JSON Web Token</em>) est un petit JSON qui dit qui tu es, accompagné d'une <strong>signature</strong> que seul le serveur sait produire. Le serveur ne garde rien en mémoire : il vérifie la signature et la date, à chaque requête.</p>
+      </div>
+
+      <h3>Trois morceaux, séparés par des points</h3>
+      <p>Un vrai jeton de Forge, 223 caractères, coupé en trois :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Le jeton réel, ses trois morceaux, puis les deux premiers décodés</figcaption>
+<pre><code>en-tête     eyJhbGciOiJIUzI1NiJ9
+contenu     eyJzdWIiOiI5MzJlODM5ZS1hOTZhLT…   (158 caractères en tout)
+signature   kP6AtmcKmStrbPTAdEWeuwonkXB5WvxsoTfUYoyLPxU
+
+en-tête     {"alg":"HS256"}
+contenu     {"sub":"932e839e-a96a-40a6-9e97-2d5c91b394d4","exp":1797292081,"iat":1796687281,
+             "roles":["ADMIN"],"username":"maxime"}</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Champ (<em>claim</em>)</th><th>Sens</th><th>Qui s'en sert</th></tr></thead>
+          <tbody>
+            <tr><td><code>alg</code> (en-tête)</td><td>l'algorithme de la signature</td><td>le décodeur, qui refuse tout autre algorithme que HS256</td></tr>
+            <tr><td><code>sub</code></td><td>le sujet : l'identifiant du compte</td><td>ton code : <code>/me</code>, et à l'étape 5, « à qui est cette séance ? »</td></tr>
+            <tr><td><code>roles</code></td><td>le rôle du compte</td><td>les règles d'accès (section 5)</td></tr>
+            <tr><td><code>username</code></td><td>le nom, pour l'affichage</td><td>l'application mobile</td></tr>
+            <tr><td><code>iat</code> / <code>exp</code></td><td>la date d'émission / d'expiration, en secondes depuis le 1<sup>er</sup> janvier 1970</td><td>le décodeur, qui refuse un jeton expiré</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Ici, <code>exp - iat</code> = 604 800 secondes : 7 jours.</p>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Signé, pas chiffré</div>
+        <p>Les deux premiers morceaux sont du JSON en <strong>base64url</strong> : un simple encodage, que n'importe qui décode. Tu l'as fait ci-dessus. Un jeton ne contient donc jamais rien de secret : ni mot de passe, ni donnée personnelle sensible.</p>
+      </div>
+
+      <h3>La signature : HS256</h3>
+      <p>Le troisième morceau, c'est <code>HMAC-SHA256(morceau1 + "." + morceau2, clé secrète)</code>. Change un seul caractère du JSON, et la signature ne correspond plus. Seul qui connaît la clé peut en calculer une nouvelle. HS256 utilise la <strong>même</strong> clé pour signer et pour vérifier : c'est simple, et suffisant quand c'est la même application qui fait les deux.</p>
+      <p>La clé doit faire au moins 256 bits, soit 32 octets, tirés au hasard. On la fabrique dans Git Bash, puis on la range dans <code>.env</code>, que Git ignore :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · fabriquer une clé de 32 octets, en base64</figcaption>
+<pre><code class="language-bash">openssl rand -base64 32</code></pre>
+      </figure>
+      <figure class="code">
+        <figcaption>.env de la bibliothèque (jamais dans Git)</figcaption>
+<pre><code>LIBRARY_JWT_SECRET=&lt;les 44 caractères affichés par openssl&gt;</code></pre>
+      </figure>
+      <figure class="code">
+        <figcaption>YAML · application.yml</figcaption>
+<pre><code class="language-yaml">library:
+  jwt:
+    secret: ${LIBRARY_JWT_SECRET:}     # « : » puis rien : vide si la variable manque
+    lifetime: 7d</code></pre>
+      </figure>
+
+      <h3>Une clé absente ou trop courte : échouer au démarrage</h3>
+      <p>Trois essais réels sur Forge, avant d'ajouter la moindre vérification :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>La clé</th><th>Ce qui se passe</th></tr></thead>
+          <tbody>
+            <tr><td>écrite <code>${FORGE_JWT_SECRET}</code>, sans <code>:</code>, et absente de <code>.env</code></td><td class="bad">l'application ne démarre pas : <code>Illegal base64 character 24</code>. Spring a laissé le texte <code>${FORGE_JWT_SECRET}</code> tel quel, et <code>$</code> (le caractère 0x24) n'est pas du base64. Message juste, mais obscur</td></tr>
+            <tr><td>16 octets</td><td class="bad">l'application <strong>démarre</strong>. C'est la première connexion qui échoue, en <code>500</code> : <code>The secret length must be at least 256 bits</code></td></tr>
+            <tr><td>32 octets</td><td class="good">tout fonctionne</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Le pire cas est le deuxième : l'erreur attend le premier utilisateur. On vérifie donc la clé là où on la fabrique, dans le bean :</p>
+      <figure class="code">
+        <figcaption>Java · JwtProperties et TokenConfig</figcaption>
+<pre><code class="language-java">@ConfigurationProperties("library.jwt")
+public record JwtProperties(String secret, Duration lifetime) {      // "7d" devient une Duration
+}
+
+@Configuration
+@EnableConfigurationProperties(JwtProperties.class)
+public class TokenConfig {
+
+    // HS256 exige au moins 256 bits (32 octets). On vérifie au démarrage,
+    // plutôt que de laisser la première connexion échouer en 500.
+    @Bean
+    SecretKey jwtSigningKey(JwtProperties properties) {
+        if (properties.secret() == null || properties.secret().isBlank()) {
+            throw new IllegalStateException(
+                    "La clé LIBRARY_JWT_SECRET est vide : génère une clé avec « openssl rand -base64 32 » et mets-la dans .env");
+        }
+        byte[] secret = Base64.getDecoder().decode(properties.secret());
+        if (secret.length &lt; 32) {
+            throw new IllegalStateException("La clé LIBRARY_JWT_SECRET est trop courte : " + secret.length
+                    + " octets, il en faut au moins 32 (256 bits) pour HS256");
+        }
+        return new SecretKeySpec(secret, "HmacSHA256");
+    }
+
+    @Bean
+    JwtEncoder jwtEncoder(SecretKey jwtSigningKey) {
+        return new NimbusJwtEncoder(new ImmutableSecret&lt;&gt;(jwtSigningKey));
+    }
+
+    @Bean
+    JwtDecoder jwtDecoder(SecretKey jwtSigningKey) {
+        return NimbusJwtDecoder.withSecretKey(jwtSigningKey).macAlgorithm(MacAlgorithm.HS256).build();
+    }
+}</code></pre>
+      </figure>
+      <p>Le <code>JwtEncoder</code> signe, le <code>JwtDecoder</code> vérifie, avec la même clé. Spring Security trouve tout seul le bean <code>JwtDecoder</code> pour lire les jetons reçus (section 5). Avec la vérification, sur Forge, l'application refuse de démarrer, et dit pourquoi :</p>
+      <figure class="code error">
+        <figcaption>Logs réels · sans clé, puis avec une clé de 16 octets</figcaption>
+<pre><code>Caused by: java.lang.IllegalStateException: La clé FORGE_JWT_SECRET est vide : génère une clé avec « openssl rand -base64 32 » et mets-la dans .env
+
+Caused by: java.lang.IllegalStateException: La clé FORGE_JWT_SECRET est trop courte : 16 octets, il en faut au moins 32 (256 bits) pour HS256</code></pre>
+      </figure>
+
+      <h3>Signer un jeton</h3>
+      <figure class="code">
+        <figcaption>Java · TokenResponse et TokenService</figcaption>
+<pre><code class="language-java">public record TokenResponse(String token, Instant expiresAt) {
+}
+
+@Service
+public class TokenService {
+
+    private final JwtEncoder jwtEncoder;
+    private final JwtProperties jwtProperties;
+
+    // … constructeur
+
+    public TokenResponse issue(Member member) {
+        Instant now = Instant.now();
+        Instant expiresAt = now.plus(jwtProperties.lifetime());
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .subject(member.getId().toString())
+                .claim("username", member.getUsername())
+                .claim("roles", List.of(member.getRole().name()))       // une liste : ["LIBRARIAN"]
+                .issuedAt(now)
+                .expiresAt(expiresAt)
+                .build();
+        JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
+        String token = jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+        return new TokenResponse(token, expiresAt);
+    }
+}</code></pre>
+      </figure>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Réponse réelle de Forge · POST /api/auth/login</figcaption>
+<pre><code>HTTP/1.1 200
+Content-Type: application/json
+
+{"token":"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI5MzJlODM5ZS1hOTZhL…","expiresAt":"2026-12-14T23:48:01.268160800Z"}</code></pre>
+      </figure>
+      <p><code>expiresAt</code> sert à l'application mobile : elle sait quand redemander une connexion, sans décoder le jeton.</p>
+
+      <h3>Sept jours : un compromis</h3>
+      <p>Le serveur ne garde rien : il ne peut donc pas « annuler » un jeton. Un jeton volé reste valable jusqu'à son <code>exp</code>. Plus la durée est courte, moins un vol coûte, mais plus souvent on retape son mot de passe. Les grandes applications combinent un jeton court (quelques minutes) et un jeton de rafraîchissement. Pour quelques amis, sept jours suffisent (<a href="../../../assets/md.html?f=decisions/0005-comptes-et-connexion-par-jeton.md">ADR 0005</a>).</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="regles">
+      <h2><span class="num">5</span> Les règles d'accès</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Le contrôle d'un aéroport : une file de postes, chacun vérifie une seule chose. Si un poste refuse, on ne va pas plus loin. Tout au bout, la porte d'embarquement regarde ta carte : classe affaires ou pas.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : la chaîne de filtres</div>
+        <p>Spring Security est une suite de <strong>filtres</strong>, qui voient passer chaque requête <strong>avant</strong> qu'elle n'atteigne les controllers. Tu la décris dans un bean <code>SecurityFilterChain</code>.</p>
+      </div>
+
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Log réel de Forge, en DEBUG · la chaîne construite par la configuration ci-dessous</figcaption>
+<pre><code>Will secure any request with filters: DisableEncodeUrlFilter, WebAsyncManagerIntegrationFilter,
+SecurityContextHolderFilter, HeaderWriterFilter, LogoutFilter, OAuth2ProtectedResourceMetadataFilter,
+BearerTokenAuthenticationFilter, RequestCacheAwareFilter, SecurityContextHolderAwareRequestFilter,
+AnonymousAuthenticationFilter, SessionManagementFilter, ExceptionTranslationFilter, AuthorizationFilter</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Filtre</th><th>Son rôle</th></tr></thead>
+          <tbody>
+            <tr><td><code>BearerTokenAuthenticationFilter</code></td><td>lit l'en-tête <code>Authorization: Bearer …</code>, fait vérifier le jeton par le <code>JwtDecoder</code>, et note qui est connecté</td></tr>
+            <tr><td><code>AnonymousAuthenticationFilter</code></td><td>s'il n'y avait pas de jeton : note un visiteur anonyme</td></tr>
+            <tr><td><code>ExceptionTranslationFilter</code></td><td>transforme un refus en réponse <code>401</code> ou <code>403</code> (section 6)</td></tr>
+            <tr><td><code>AuthorizationFilter</code></td><td>applique les règles : cette route, pour ce visiteur ?</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Comme les filtres passent avant les controllers, une URL qui n'existe pas renvoie <code>401</code> à qui n'a pas de jeton, et non <code>404</code> : un inconnu n'apprend même pas quelles routes existent.</p>
+
+      <h3>Dans la bibliothèque</h3>
+      <figure class="code">
+        <figcaption>Java · SecurityConfig, la chaîne de filtres</figcaption>
+<pre><code class="language-java">@Configuration
+public class SecurityConfig {
+
+    @Bean
+    SecurityFilterChain apiSecurity(HttpSecurity http,
+                                    AuthenticationEntryPoint problemEntryPoint,          // section 6
+                                    AccessDeniedHandler problemAccessDeniedHandler) throws Exception {
+        http
+                .csrf(csrf -&gt; csrf.disable())
+                .sessionManagement(session -&gt; session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -&gt; auth
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers("/api/librarian/**").hasRole("LIBRARIAN")
+                        .anyRequest().authenticated())
+                .oauth2ResourceServer(resourceServer -&gt; resourceServer
+                        .jwt(jwt -&gt; jwt.jwtAuthenticationConverter(rolesFromToken()))
+                        .authenticationEntryPoint(problemEntryPoint)
+                        .accessDeniedHandler(problemAccessDeniedHandler));
+        return http.build();
+    }
+
+    // Le claim « roles » du jeton (["LIBRARIAN"]) devient l'autorité ROLE_LIBRARIAN,
+    // celle que vérifie hasRole("LIBRARIAN").
+    private JwtAuthenticationConverter rolesFromToken() {
+        JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
+        authorities.setAuthoritiesClaimName("roles");
+        authorities.setAuthorityPrefix("ROLE_");
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(authorities);
+        return converter;
+    }
+
+    // … passwordEncoder, userDetailsService, authenticationManager (sections 2 et 3)
+    // … problemEntryPoint, problemAccessDeniedHandler (section 6)
+}</code></pre>
+      </figure>
+
+      <h3>Ligne par ligne</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Ligne</th><th>Pourquoi</th></tr></thead>
+          <tbody>
+            <tr><td><code>csrf.disable()</code></td><td>Une attaque CSRF piège le navigateur : un site malveillant lui fait envoyer une requête vers ton API, et le navigateur y joint <strong>tout seul</strong> ton cookie de session. Un en-tête <code>Authorization</code>, lui, n'est jamais ajouté tout seul : sans cookie, rien à protéger.</td></tr>
+            <tr><td><code>STATELESS</code></td><td>Aucune session, aucun cookie <code>JSESSIONID</code> : chaque requête apporte son jeton.</td></tr>
+            <tr><td><code>permitAll()</code> sur le login</td><td>Pour obtenir un jeton, il faut pouvoir appeler le login… sans jeton.</td></tr>
+            <tr><td><code>hasRole("LIBRARIAN")</code></td><td>Réservé aux bibliothécaires : un lecteur connecté reçoit <code>403</code>.</td></tr>
+            <tr><td><code>anyRequest().authenticated()</code></td><td>Tout le reste : n'importe quel compte, pourvu qu'il ait un jeton valide.</td></tr>
+            <tr><td><code>oauth2ResourceServer(… jwt …)</code></td><td>Active le <code>BearerTokenAuthenticationFilter</code>, qui utilise ton bean <code>JwtDecoder</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>L'ordre compte : la première règle qui correspond gagne</h3>
+      <p>Les règles se lisent de haut en bas, et la première qui correspond à la requête décide. On va donc du plus précis au plus général. Spring refuse même de démarrer si une règle suit <code>anyRequest()</code>, qui correspond à tout. Sur Forge, en inversant les deux dernières lignes :</p>
+      <figure class="code error">
+        <figcaption>Erreur réelle, au démarrage</figcaption>
+<pre><code>Caused by: java.lang.IllegalStateException: Can't configure requestMatchers after anyRequest</code></pre>
+      </figure>
+
+      <h3>Rôle et autorité : le préfixe <code>ROLE_</code></h3>
+      <p>Spring Security range les droits d'un visiteur dans des <strong>autorités</strong> : de simples chaînes. Un rôle est une autorité qui commence par <code>ROLE_</code>. <code>hasRole("LIBRARIAN")</code> vérifie donc l'autorité <code>ROLE_LIBRARIAN</code>.</p>
+      <p>Par défaut, le convertisseur de jetons lit le claim <code>scope</code>, et préfixe chaque valeur par <code>SCOPE_</code>. Nos jetons portent <code>roles</code> : <code>rolesFromToken()</code> lui indique le bon claim, et le bon préfixe. Sans <code>setAuthorityPrefix("ROLE_")</code>, le jeton d'un bibliothécaire donnerait l'autorité <code>SCOPE_LIBRARIAN</code>, et <code>hasRole</code> lui répondrait <code>403</code>.</p>
+
+      <h3>Ce que le filtre fait d'un jeton, sur Forge</h3>
+      <p>Pour voir la raison exacte d'un refus, lance l'application avec <code>--logging.level.org.springframework.security=DEBUG</code>. Toutes ces réponses sont réelles :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Jeton envoyé</th><th>Réponse</th><th>Raison, dans le log en DEBUG</th></tr></thead>
+          <tbody>
+            <tr><td>aucun</td><td class="bad"><code>401</code></td><td><code>Set SecurityContextHolder to anonymous SecurityContext</code></td></tr>
+            <tr><td><code>nimportequoi</code></td><td class="bad"><code>401</code></td><td><code>Malformed token</code></td></tr>
+            <tr><td>un vrai jeton <code>USER</code>, où l'on a remplacé <code>"USER"</code> par <code>"ADMIN"</code></td><td class="bad"><code>401</code></td><td><code>Signed JWT rejected: Invalid signature</code></td></tr>
+            <tr><td>un jeton signé avec une autre clé</td><td class="bad"><code>401</code></td><td><code>Signed JWT rejected: Invalid signature</code></td></tr>
+            <tr><td>un jeton <code>"alg":"none"</code>, sans signature</td><td class="bad"><code>401</code></td><td><code>Unsupported algorithm of none</code> : le décodeur n'accepte que HS256</td></tr>
+            <tr><td>un jeton expiré depuis 2 minutes</td><td class="bad"><code>401</code></td><td><code>Jwt expired at 2026-12-07T23:47:06Z</code></td></tr>
+            <tr><td>un jeton expiré depuis 30 secondes</td><td class="good"><code>200</code></td><td>la tolérance d'horloge est de 60 secondes</td></tr>
+            <tr><td>un jeton <code>USER</code> valide, sur <code>/api/admin/accounts</code></td><td class="bad"><code>403</code></td><td>connecté, mais pas le bon rôle</td></tr>
+            <tr><td>un jeton <code>USER</code> valide, sur <code>/api/exercises</code></td><td class="good"><code>200</code></td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Les 60 secondes de tolérance existent parce que les horloges de deux machines ne sont jamais tout à fait d'accord.</p>
+
+      <h3>Qui est connecté ? <code>@AuthenticationPrincipal</code></h3>
+      <p>Une fois le jeton vérifié, un controller peut le recevoir en paramètre. Son <code>sub</code> donne le compte :</p>
+      <figure class="code">
+        <figcaption>Java · AuthController.me</figcaption>
+<pre><code class="language-java">@GetMapping("/me")
+public MemberResponse me(@AuthenticationPrincipal Jwt jwt) {
+    return MemberResponse.from(memberService.getMember(UUID.fromString(jwt.getSubject())));
+}</code></pre>
+      </figure>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Réponse réelle de Forge · GET /api/auth/me</figcaption>
+<pre><code>{"id":"932e839e-a96a-40a6-9e97-2d5c91b394d4","username":"maxime","role":"ADMIN"}</code></pre>
+      </figure>
+      <p>C'est ce <code>sub</code> qui, à l'étape 5, dira à qui appartient chaque séance.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="erreurs">
+      <h2><span class="num">6</span> 401 et 403, au format de l'API</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Le vigile à l'entrée répond avant que tu n'atteignes l'accueil. Si l'accueil a une façon polie de répondre, il faut l'apprendre au vigile aussi.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : renvoyer les refus vers le <code>@RestControllerAdvice</code></div>
+        <p>Les filtres de sécurité tournent avant le <code>DispatcherServlet</code>. Ton <code>@RestControllerAdvice</code> ne voit donc pas leurs refus. Deux beans les rattrapent, et les lui confient : un <code>AuthenticationEntryPoint</code> pour le <code>401</code>, un <code>AccessDeniedHandler</code> pour le <code>403</code>.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Statut</th><th>Sens</th><th>Ce que le client doit faire</th></tr></thead>
+          <tbody>
+            <tr><td><code>401 Unauthorized</code></td><td>je ne sais pas qui tu es : pas de jeton, ou un jeton refusé</td><td>se connecter (à nouveau)</td></tr>
+            <tr><td><code>403 Forbidden</code></td><td>je sais qui tu es, et tu n'as pas le droit</td><td>rien : se reconnecter n'y changera rien</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Le nom <code>Unauthorized</code> est trompeur : le <code>401</code> parle d'<strong>authentification</strong> (qui es-tu ?), le <code>403</code> d'<strong>autorisation</strong> (as-tu le droit ?).</p>
+
+      <figure class="code">
+        <figcaption>Java · SecurityConfig, les deux beans de refus</figcaption>
+<pre><code class="language-java">// 401 et 403 passent par le @RestControllerAdvice, comme toutes les autres erreurs : même format ProblemDetail.
+@Bean
+AuthenticationEntryPoint problemEntryPoint(@Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
+    return (request, response, exception) -&gt; {
+        response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");      // « présente un jeton Bearer »
+        resolver.resolveException(request, response, null, exception);
+    };
+}
+
+@Bean
+AccessDeniedHandler problemAccessDeniedHandler(@Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
+    return (request, response, exception) -&gt; resolver.resolveException(request, response, null, exception);
+}</code></pre>
+      </figure>
+      <p>Le <code>HandlerExceptionResolver</code> est la pièce de Spring MVC qui choisit le bon <code>@ExceptionHandler</code>. Il en existe plusieurs : <code>@Qualifier("handlerExceptionResolver")</code> désigne celui qui les regroupe tous, y compris ton <code>@RestControllerAdvice</code>. <code>AccessDeniedHandler</code> s'importe depuis <code>org.springframework.security.web.access</code>.</p>
+      <p>Ces deux beans sont branchés sur <code>oauth2ResourceServer</code> (section 5). Ils servent aussi quand il n'y a <strong>aucun</strong> jeton : la configuration du serveur de ressources les déclare comme réponses par défaut de toute la chaîne. Sans eux, un jeton refusé reçoit un <code>401</code> au corps vide.</p>
+
+      <figure class="code">
+        <figcaption>Java · dans le @RestControllerAdvice de la bibliothèque</figcaption>
+<pre><code class="language-java">// Le login : un mauvais nom ou un mauvais mot de passe. Le message ne dit pas lequel.
+@ExceptionHandler(BadCredentialsException.class)
+public ProblemDetail handleBadCredentials(BadCredentialsException e) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Nom ou mot de passe incorrect.");
+}
+
+// Toutes les autres erreurs d'authentification : pas de jeton, jeton refusé.
+@ExceptionHandler(AuthenticationException.class)
+public ProblemDetail handleAuthentication(AuthenticationException e) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Connexion requise : envoie ta carte de lecteur.");
+}
+
+@ExceptionHandler(AccessDeniedException.class)
+public ProblemDetail handleAccessDenied(AccessDeniedException e) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Réservé aux bibliothécaires.");
+}</code></pre>
+      </figure>
+      <p><code>BadCredentialsException</code> est une sorte d'<code>AuthenticationException</code>. Les deux gestionnaires conviennent donc pour un mauvais mot de passe. Spring choisit toujours le <strong>plus précis</strong>, quel que soit l'ordre des méthodes dans la classe. Les imports : <code>org.springframework.security.authentication.BadCredentialsException</code>, <code>org.springframework.security.core.AuthenticationException</code>, <code>org.springframework.security.access.AccessDeniedException</code>.</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Réponses réelles de Forge</figcaption>
+<pre><code>GET /api/exercises, sans jeton
+HTTP/1.1 401
+WWW-Authenticate: Bearer
+Content-Type: application/problem+json
+
+{"detail":"Connexion requise : envoie un jeton valide dans l'en-tête Authorization.","instance":"/api/exercises","status":401,"title":"Unauthorized"}
+
+GET /api/admin/accounts, avec un jeton USER
+HTTP/1.1 403
+Content-Type: application/problem+json
+
+{"detail":"Accès refusé : ton compte n'a pas le droit de faire ça.","instance":"/api/admin/accounts","status":403,"title":"Forbidden"}</code></pre>
+      </figure>
+      <p>Le message du <code>401</code> reste le même, quelle que soit la raison du refus. Le client n'a pas besoin d'en savoir plus, et un attaquant non plus. La vraie raison est dans les logs, en DEBUG.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="premier-compte">
+      <h2><span class="num">7</span> Le premier compte, puis les autres</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Dans un immeuble neuf, le premier badge est remis par le promoteur au gardien. Ensuite, c'est le gardien qui fait les badges des résidents.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : un <code>ApplicationRunner</code></div>
+        <p>Un bean qui implémente <code>ApplicationRunner</code> s'exécute une fois, juste après le démarrage. Sur une base sans aucun compte, il crée le premier bibliothécaire, avec le nom et le mot de passe lus dans la configuration. S'il existe déjà un compte, il ne fait rien.</p>
+      </div>
+
+      <figure class="code">
+        <figcaption>.env et application.yml de la bibliothèque</figcaption>
+<pre><code class="language-yaml"># .env (jamais dans Git)
+LIBRARY_LIBRARIAN_USERNAME=claire
+LIBRARY_LIBRARIAN_PASSWORD=&lt;un mot de passe d'au moins 12 caractères&gt;
+
+# application.yml
+library:
+  librarian:
+    username: ${LIBRARY_LIBRARIAN_USERNAME:}
+    password: ${LIBRARY_LIBRARIAN_PASSWORD:}</code></pre>
+      </figure>
+      <figure class="code">
+        <figcaption>Java · LibrarianProperties et FirstLibrarianInitializer</figcaption>
+<pre><code class="language-java">@ConfigurationProperties("library.librarian")
+public record LibrarianProperties(String username, String password) {
+}
+
+// Au démarrage, sur une base sans aucun compte : crée le bibliothécaire décrit dans .env.
+@Component
+@EnableConfigurationProperties(LibrarianProperties.class)
+public class FirstLibrarianInitializer implements ApplicationRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(FirstLibrarianInitializer.class);
+
+    private final MemberRepository memberRepository;
+    private final MemberService memberService;
+    private final LibrarianProperties librarianProperties;
+
+    // … constructeur
+
+    @Override
+    public void run(ApplicationArguments args) {
+        if (memberRepository.count() &gt; 0) {
+            return;                                                         // déjà fait, à un démarrage précédent
+        }
+        if (isBlank(librarianProperties.username()) || isBlank(librarianProperties.password())) {
+            log.warn("Aucun compte en base, et LIBRARY_LIBRARIAN_USERNAME ou LIBRARY_LIBRARIAN_PASSWORD est vide : personne ne peut se connecter.");
+            return;
+        }
+        memberService.createMember(librarianProperties.username(), librarianProperties.password(), Role.LIBRARIAN);
+        log.info("Bibliothécaire « {} » créé.", librarianProperties.username());
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+}</code></pre>
+      </figure>
+      <p>Une fois le compte créé, le mot de passe peut rester dans <code>.env</code> : il ne resservira plus, puisque la base a désormais un compte. Le changer dans <code>.env</code> ne change donc pas celui du compte.</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Log réel de Forge, au premier démarrage après la V6</figcaption>
+<pre><code>2026-12-08T00:47:50.007+01:00  INFO 45956 --- [forge] [           main] c.m.f.account.AdminAccountInitializer    : Compte administrateur « maxime » créé.</code></pre>
+      </figure>
+
+      <h3>Les comptes des autres</h3>
+      <figure class="code">
+        <figcaption>Java · la création d'une carte, réservée aux bibliothécaires</figcaption>
+<pre><code class="language-java">public record CreateMemberRequest(
+        @NotBlank @Size(max = 50) String username,
+        @NotNull @Size(min = 12, max = 64) String password,
+        @NotNull Role role
+) {
+}
+
+// Jamais l'empreinte du mot de passe : elle ne sort pas de la base.
+public record MemberResponse(UUID id, String username, Role role) {
+
+    public static MemberResponse from(Member member) {
+        return new MemberResponse(member.getId(), member.getUsername(), member.getRole());
+    }
+}
+
+// Réservé aux bibliothécaires : la règle est dans SecurityConfig (/api/librarian/**).
+@RestController
+@RequestMapping("/api/librarian/members")
+public class LibrarianMemberController {
+
+    // … constructeur : MemberService
+
+    @PostMapping
+    public ResponseEntity&lt;MemberResponse&gt; createMember(@Valid @RequestBody CreateMemberRequest request) {
+        Member member = memberService.createMember(request.username(), request.password(), request.role());
+        return ResponseEntity.created(URI.create("/api/librarian/members/" + member.getId()))
+                .body(MemberResponse.from(member));
+    }
+
+    @GetMapping
+    public List&lt;MemberResponse&gt; listMembers() {
+        return memberService.listMembers().stream().map(MemberResponse::from).toList();
+    }
+
+    @GetMapping("/{memberId}")
+    public MemberResponse getMember(@PathVariable UUID memberId) {
+        return MemberResponse.from(memberService.getMember(memberId));
+    }
+}</code></pre>
+      </figure>
+      <p>Le controller ne dit rien de la sécurité : la règle vit à un seul endroit, dans <code>SecurityConfig</code>. Pour un controller dont le chemin commence par <code>/api/librarian</code>, elle s'applique toute seule.</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Réponses réelles de Forge · POST /api/admin/accounts, avec un jeton ADMIN</figcaption>
+<pre><code>{"username":"julien","password":"…","role":"USER"}
+HTTP/1.1 201
+Location: /api/admin/accounts/bf59a48a-6ca1-4520-87df-61c2a95a7d3b
+{"id":"bf59a48a-6ca1-4520-87df-61c2a95a7d3b","username":"julien","role":"USER"}
+
+le même nom, une seconde fois
+HTTP/1.1 409
+{"detail":"Un compte nommé « julien » existe déjà","instance":"/api/admin/accounts","status":409,"title":"Conflict"}
+
+{"username":"","password":"court"}
+HTTP/1.1 400
+{"detail":"La requête contient des champs invalides.",…,"errors":{"role":"ne doit pas être nul","username":"ne doit pas être vide","password":"la taille doit être comprise entre 12 et 64"}}</code></pre>
+      </figure>
+
+      <h3>Tester à la main, sans laisser le mot de passe dans l'historique</h3>
+      <p>Un mot de passe tapé dans une commande reste dans l'historique de Git Bash (flèche du haut). <code>read -s</code> le demande sans l'afficher, et le range dans une variable qui disparaît avec le terminal :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · d'abord, seule : demander le mot de passe</figcaption>
+<pre><code class="language-bash">read -rsp "Mot de passe : " PW; echo</code></pre>
+      </figure>
+      <figure class="code terminal">
+        <figcaption>Git Bash · ensuite : se connecter, garder le jeton, s'en servir</figcaption>
+<pre><code class="language-bash">TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" \
+  -d "{\"username\":\"claire\",\"password\":\"$PW\"}" | sed 's/.*"token":"\([^"]*\)".*/\1/')
+curl -s http://localhost:8080/api/auth/me -H "Authorization: Bearer $TOKEN"</code></pre>
+      </figure>
+      <p>Deux blocs, à coller l'un après l'autre : <code>read</code> attend une réponse au clavier, et prendrait sinon la ligne collée suivante pour le mot de passe. Le <code>sed</code> extrait la valeur de <code>"token"</code> de la réponse JSON. <code>$TOKEN</code> sert ensuite pour toutes les requêtes du même terminal.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="tests">
+      <h2><span class="num">8</span> Tester une API fermée</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Pour vérifier que le vigile fait bien son travail, on ne lui demande pas de laisser passer les testeurs. On leur donne de vrais bracelets, et quelques faux.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : de vrais comptes, de vrais jetons</div>
+        <p>Après l'ajout de la sécurité, chaque requête MockMvc sans jeton reçoit <code>401</code>. Les tests créent donc des comptes, leur font signer un jeton par le vrai <code>TokenService</code>, et l'ajoutent à la requête. Elle traverse alors toute la chaîne : le décodeur, la signature, la date, le convertisseur de rôles.</p>
+      </div>
+
+      <figure class="code">
+        <figcaption>YAML · src/test/resources/application-test.yml</figcaption>
+<pre><code class="language-yaml"># Une clé fixe, réservée aux tests : elle ne signe rien d'autre que les jetons des tests.
+library:
+  jwt:
+    secret: FKcZtRfPQX+3TphCIO45FPBWwsbn78Apx/puFVJo4BY=
+  librarian:
+    username: bibliothecaire-des-tests
+    password: mot-de-passe-des-tests</code></pre>
+      </figure>
+      <p>Les tests ne lisent ainsi rien dans <code>.env</code>, et tournent sur n'importe quelle machine, comme avec Testcontainers. Cette clé-là peut être dans Git : elle ne protège rien de réel.</p>
+      <figure class="code">
+        <figcaption>Java · un test qui passe par la vraie chaîne</figcaption>
+<pre><code class="language-java">// Une classe de test, importée par l'annotation @IntegrationTest.
+public class TestMembers {
+
+    public static final String PASSWORD = "mot-de-passe-de-test";
+    // … constructeur : MemberService, TokenService
+
+    public Member create(String username, Role role) {
+        return memberService.createMember(username, PASSWORD, role);
+    }
+
+    // À passer à .with(…) : ajoute « Authorization: Bearer &lt;jeton du compte&gt; » à la requête.
+    public RequestPostProcessor as(Member member) {
+        String token = tokenService.issue(member).token();
+        return request -&gt; {
+            request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+            return request;
+        };
+    }
+}
+
+// Dans un test :
+Member lea = members.create("lea", Role.READER);
+mockMvc.perform(get("/api/books").with(members.as(lea)))
+        .andExpect(status().isOk());</code></pre>
+      </figure>
+      <p>Pour un jeton expiré, le test le fabrique avec le <code>JwtEncoder</code> de l'application, en choisissant les dates. Pour un jeton signé par une autre clé, il crée un second <code>NimbusJwtEncoder</code>, avec une clé tirée au hasard. Pour un jeton trafiqué, il décode le JSON du milieu, remplace le rôle, et recolle l'ancienne signature.</p>
+      <p>Spring propose aussi <code>spring-security-test</code>, et son <code>.with(jwt())</code> qui installe un jeton factice, sans signature ni décodeur. C'est plus rapide à écrire, mais le décodeur et le convertisseur de rôles ne sont alors jamais testés. Or c'est justement là que se cache une erreur comme l'oubli du préfixe <code>ROLE_</code>. Sur Forge, cet oubli fait échouer huit tests.</p>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn primary" href="tp.html">Aller au TP →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-06-api-complete/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>
