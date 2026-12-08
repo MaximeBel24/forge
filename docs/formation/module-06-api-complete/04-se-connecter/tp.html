@@ -33,7 +33,7 @@
       <li><a href="#t5">5. Les règles et les refus</a></li>
       <li><a href="#t6">6. Le premier compte, puis les autres</a></li>
       <li><a href="#t7">7. Les tests</a></li>
-      <li><a href="#t8">8. Pour de vrai</a></li>
+      <li><a href="#t8">8. Pour de vrai, avec Postman</a></li>
       <li><a href="#casse">🔨 Casse-le exprès</a></li>
       <li><a href="#criteres">Critères de validation</a></li>
       <li><a href="#commits">Commit proposé</a></li>
@@ -349,81 +349,244 @@ FORGE_ADMIN_PASSWORD=</code></pre>
 
     <!-- ============================================================ -->
     <section class="task" id="t8">
-      <h3><span class="step">8</span> Pour de vrai</h3>
-      <p><strong>Pourquoi :</strong> les tests passent sur une base jetable. Il reste à voir ta vraie base recevoir la V6 et ton compte, puis à faire, à la main, le chemin que fera l'application mobile.</p>
+      <h3><span class="step">8</span> Pour de vrai, avec Postman</h3>
+      <div class="files">
+        <span class="chip">Postman</span>
+        <span class="chip">src/test/postman/forge.postman_collection.json</span>
+      </div>
+      <p><strong>Pourquoi :</strong> les tests passent sur une base jetable. Il reste à voir ta vraie base recevoir la V6 et ton compte, puis à faire, à la main, le chemin que fera l'application mobile. Tu le fais dans Postman : chaque requête y reste rangée avec ses vérifications, que tu écris toi-même, et tu pourras tout rejouer d'un clic. La collection grandira à chaque TP.</p>
 
       <p><strong>a. Démarrer.</strong> Les tests compilent maintenant : plus besoin de les sauter.</p>
       <figure class="code terminal">
-        <figcaption>Git Bash · onglet 1</figcaption>
+        <figcaption>Git Bash</figcaption>
 <pre><code class="language-bash">./mvnw spring-boot:run</code></pre>
       </figure>
       <p>À noter dans le log : <code>Migrating schema "public" to version "6 - create accounts"</code>, puis <code>Compte administrateur « … » créé.</code> avec ton nom. Et plus aucune ligne <code>Using generated security password</code>.</p>
       <p>Si tu lis à la place <code>personne ne peut se connecter</code> : une des deux lignes de la section 3.c est vide. Complète-la, puis redémarre : la base n'a toujours aucun compte, l'initialiseur réessaie.</p>
 
-      <p><strong>b. Se connecter.</strong> Dans l'onglet 2, trois commandes, à coller <strong>une par une</strong> : un <code>read</code> attend ta réponse au clavier, et prendrait sinon la ligne collée suivante pour ta réponse. Les deux <code>read</code> te demandent ton nom et ton mot de passe d'admin, ceux de <code>.env</code>. Le mot de passe ne s'affiche pas, et ne reste pas dans l'historique (<a href="cours.html#premier-compte">cours, section 7</a>, à la fin).</p>
-      <figure class="code terminal">
-        <figcaption>Git Bash · onglet 2 · ton nom (celui de FORGE_ADMIN_USERNAME), puis Entrée</figcaption>
-<pre><code class="language-bash">read -rp "Nom : " U</code></pre>
-      </figure>
-      <figure class="code terminal">
-        <figcaption>Git Bash · onglet 2 · ton mot de passe, qui ne s'affiche pas, puis Entrée</figcaption>
-<pre><code class="language-bash">read -rsp "Mot de passe : " PW; echo</code></pre>
-      </figure>
-      <figure class="code terminal">
-        <figcaption>Git Bash · onglet 2 · se connecter, et garder le jeton dans $TOKEN</figcaption>
-<pre><code class="language-bash">TOKEN=$(curl -s -X POST http://localhost:8090/api/auth/login -H "Content-Type: application/json" -d "{\"username\":\"$U\",\"password\":\"$PW\"}" | sed 's/.*"token":"\([^"]*\)".*/\1/')</code></pre>
-      </figure>
-      <figure class="code terminal">
-        <figcaption>Git Bash · onglet 2 · le début du jeton</figcaption>
-<pre><code class="language-bash">echo "${TOKEN:0:20}"</code></pre>
-      </figure>
-      <p>Attendu : <code>eyJhbGciOiJIUzI1NiJ9</code>, le premier morceau. Si tu vois <code>{"detail":"Identifiant ou mot de passe incorrect."</code>, recommence les deux <code>read</code>.</p>
+      <p><strong>b. Préparer Postman.</strong> Une seule fois pour tout le projet : les TP suivants réutiliseront cet environnement et cette collection.</p>
+      <ol>
+        <li><strong>L'environnement.</strong> Dans le sélecteur d'environnement, en haut à droite, clique sur l'icône <strong>+</strong> (Add), et nomme l'environnement <code>Forge local</code>. Ajoute trois variables (<strong>Add variable</strong>) :
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Variable</th><th>Valeur</th></tr></thead>
+              <tbody>
+                <tr><td><code>baseUrl</code></td><td><code>http://localhost:8090</code></td></tr>
+                <tr><td><code>adminUsername</code></td><td>ton nom, celui de <code>FORGE_ADMIN_USERNAME</code></td></tr>
+                <tr><td><code>adminPassword</code></td><td>ton mot de passe, celui de <code>FORGE_ADMIN_PASSWORD</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </li>
+        <li><strong>Active-le</strong> : choisis <code>Forge local</code> dans ce même sélecteur.</li>
+        <li><strong>La collection.</strong> Dans la barre de gauche, l'icône <strong>+</strong>, puis une collection nommée <code>Forge</code>. Ouvre-la, onglet <strong>Authorization</strong> : <strong>Auth Type</strong> = <strong>Bearer Token</strong>, et dans le champ <strong>Token</strong>, écris <code>{{token}}</code>.</li>
+        <li><strong>Le dossier.</strong> Sur la collection, <strong>⋯</strong> puis <strong>Add folder</strong> : <code>04 · Se connecter</code>. Chaque TP aura le sien.</li>
+      </ol>
+      <p>Pourquoi ces réglages :</p>
+      <ul>
+        <li><code>{{baseUrl}}</code> remplace l'adresse dans chaque requête. Le jour où Forge tournera sur AWS (module 7), un second environnement suffira, sans toucher aux requêtes.</li>
+        <li>Toutes les requêtes de la collection héritent du <code>Bearer {{token}}</code> : c'est le <code>.with(accounts.as(julien))</code> des tests. La variable <code>token</code> n'existe pas encore : la connexion la remplira, en <strong>c</strong>.</li>
+      </ul>
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Ton mot de passe reste sur ton PC</div>
+        <p>Une valeur de variable est locale : Postman la garde sur ton PC, et ne l'envoie pas à son cloud. Elle ne part que si tu cliques sur <strong>Share</strong>, à côté de la valeur. Ne le fais jamais pour <code>adminPassword</code>, ni pour <code>token</code> et <code>amiToken</code>, que les scripts vont créer.</p>
+      </div>
 
-      <p><strong>c. Lire le jeton.</strong> Le morceau du milieu est du base64url : on remet les caractères du base64 classique, on complète avec des <code>=</code>, et on décode.</p>
-      <figure class="code terminal">
-        <figcaption>Git Bash · onglet 2</figcaption>
-<pre><code class="language-bash">P=$(echo "$TOKEN" | cut -d. -f2 | tr '_-' '/+'); while [ $(( ${#P} % 4 )) -ne 0 ]; do P="$P="; done; echo "$P" | base64 -d; echo</code></pre>
+      <p><strong>c. Se connecter.</strong> Dans le dossier, une requête <code>Connexion admin</code> :</p>
+      <div class="table-wrap">
+        <table>
+          <tbody>
+            <tr><th>Méthode et URL</th><td><code>POST</code> <code>{{baseUrl}}/api/auth/login</code></td></tr>
+            <tr><th>Authorization</th><td><strong>No Auth</strong></td></tr>
+            <tr><th>Body</th><td><strong>raw</strong>, puis <strong>JSON</strong> dans la liste à droite</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure class="code">
+        <figcaption>JSON · Body de Connexion admin</figcaption>
+<pre><code class="language-json">{
+  "username": "{{adminUsername}}",
+  "password": "{{adminPassword}}"
+}</code></pre>
       </figure>
+      <p>Pourquoi <strong>No Auth</strong> : Spring Security lit l'en-tête <code>Authorization</code> avant d'appliquer les règles, même sur une route en <code>permitAll()</code>. Si la connexion héritait du <code>Bearer {{token}}</code> de la collection, la variable pas encore remplie, ou un jeton expiré dans sept jours, ferait refuser la connexion elle-même :</p>
       <figure class="code terminal" data-no-copy>
-        <figcaption>Résultat réel, sur le prototype (tes valeurs seront différentes)</figcaption>
-<pre><code>{"sub":"932e839e-a96a-40a6-9e97-2d5c91b394d4","exp":1797293427,"iat":1796688627,"roles":["ADMIN"],"username":"maxime"}</code></pre>
+        <figcaption>Réponse réelle, sur le prototype · POST /api/auth/login avec l'en-tête Authorization: Bearer {{token}}</figcaption>
+<pre><code>HTTP/1.1 401
+WWW-Authenticate: Bearer
+
+{"detail":"Connexion requise : envoie un jeton valide dans l'en-tête Authorization.","instance":"/api/auth/login","status":401,"title":"Unauthorized"}</code></pre>
+      </figure>
+      <p>Dans l'onglet <strong>Scripts</strong>, sous-onglet <strong>Post-response</strong>, le script que Postman exécute après chaque réponse. Il vérifie le statut, range le jeton dans l'environnement, et l'affiche décodé. C'est le modèle des tests que tu écriras ensuite :</p>
+      <figure class="code">
+        <figcaption>JavaScript · Scripts › Post-response de Connexion admin</figcaption>
+<pre><code class="language-javascript">pm.test("Connexion acceptée : 200", function () {
+    pm.response.to.have.status(200);
+});
+
+if (pm.response.code === 200) {
+    const token = pm.response.json().token;
+    pm.environment.set("token", token);         // les autres requêtes de la collection l'enverront
+
+    // Le morceau du milieu, en base64url : on remet les caractères du base64 classique, puis on décode.
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    console.log(JSON.parse(atob(payload)));
+}</code></pre>
+      </figure>
+      <p>Envoie la requête (<strong>Send</strong>). Attendu :</p>
+      <ul>
+        <li>le statut <code>200 OK</code>, et le corps <code>{"token":"eyJhbGciOiJIUzI1NiJ9.…","expiresAt":"…"}</code> ;</li>
+        <li>l'onglet <strong>Test Results</strong> de la réponse : <code>1/1</code>, le test <code>Connexion acceptée : 200</code> réussi ;</li>
+        <li>une variable <code>token</code> apparue dans l'environnement <code>Forge local</code>.</li>
+      </ul>
+      <p>Si tu reçois <code>401</code> avec <code>Identifiant ou mot de passe incorrect.</code> : vérifie les valeurs de <code>adminUsername</code> et <code>adminPassword</code>, puis renvoie. Un <code>400</code> : ton mot de passe contient sans doute un <code>"</code> ou un <code>\</code>, qui casse le JSON.</p>
+
+      <p><strong>d. Lire le jeton.</strong> Le script l'a décodé dans la console : ouvre <strong>Console</strong>, en bas de la fenêtre de Postman.</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Contenu réel du jeton, sur le prototype (tes valeurs seront différentes)</figcaption>
+<pre><code>{"sub":"42604b78-5c61-47db-beaa-84b5ade2d071","exp":1797342496,"iat":1796737696,"roles":["ADMIN"],"username":"maxime"}</code></pre>
       </figure>
       <p class="question">❓ Personne n'a eu besoin de la clé pour lire ce JSON. Qu'est-ce que la clé protège, alors ? Que se passerait-il si on y avait mis le mot de passe ? (<a href="cours.html#jwt">cours, section 4</a>)</p>
 
-      <p><strong>d. Le jeton ouvre l'API.</strong> Quatre requêtes ; la réponse attendue est en commentaire.</p>
-      <figure class="code terminal">
-        <figcaption>Git Bash · onglet 2</figcaption>
-<pre><code class="language-bash">curl -s http://localhost:8090/api/auth/me -H "Authorization: Bearer $TOKEN"; echo
-curl -s -i http://localhost:8090/api/exercises | head -1
-curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8090/api/exercises -H "Authorization: Bearer $TOKEN"
-curl -s -i http://localhost:8090/api/auth/me -H "Authorization: Bearer ${TOKEN}x" | head -1</code></pre>
-      </figure>
-      <ol>
-        <li>ton compte : <code>{"id":"…","username":"…","role":"ADMIN"}</code> ;</li>
-        <li>sans jeton : <code>HTTP/1.1 401</code> ;</li>
-        <li>avec le jeton : <code>200</code> ;</li>
-        <li>avec un <code>x</code> ajouté à la fin du jeton : <code>HTTP/1.1 401</code>.</li>
-      </ol>
-      <p class="question">❓ La requête 4 n'a changé qu'un caractère, à la fin de la signature. Pourquoi est-ce suffisant pour un refus ? (<a href="cours.html#regles">cours, section 5</a>, le tableau des jetons)</p>
+      <p><strong>e. Le jeton ouvre l'API.</strong> Quatre requêtes de plus dans le dossier, dans cet ordre. Pour chacune, <strong>c'est toi qui écris le test</strong>, dans <strong>Scripts › Post-response</strong> : il vérifie ce que dit la dernière colonne. Dans l'URL, mets <code>{{baseUrl}}</code> devant le chemin : <code>{{baseUrl}}/api/auth/me</code>. « Hérité » est le réglage par défaut d'une nouvelle requête : elle prend le <code>Bearer {{token}}</code> de la collection.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requête</th><th>Appel</th><th>Authorization</th><th>Ton test vérifie</th></tr></thead>
+          <tbody>
+            <tr><td><code>Mon compte</code></td><td><code>GET</code>&nbsp;<code class="nowrap">/api/auth/me</code></td><td>hérité</td><td><code>200</code>, et le rôle <code>ADMIN</code></td></tr>
+            <tr><td><code>Sans jeton</code></td><td><code>GET</code>&nbsp;<code class="nowrap">/api/exercises</code></td><td><strong>No Auth</strong></td><td><code>401</code>, l'en-tête <code>WWW-Authenticate: Bearer</code>, et le <code>detail</code> exact</td></tr>
+            <tr><td><code>Avec jeton</code></td><td><code>GET</code>&nbsp;<code class="nowrap">/api/exercises</code></td><td>hérité</td><td><code>200</code>, et une liste</td></tr>
+            <tr><td><code>Jeton modifié</code></td><td><code>GET</code>&nbsp;<code class="nowrap">/api/auth/me</code></td><td><strong>Bearer Token</strong>, Token <code>{{token}}x</code></td><td><code>401</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Réponses réelles, sur le prototype</figcaption>
+<pre><code>Mon compte · 200
+{"id":"42604b78-5c61-47db-beaa-84b5ade2d071","username":"maxime","role":"ADMIN"}
 
-      <p><strong>e. Un compte d'essai.</strong> Tu crées un ami fictif, tu te connectes avec son compte, et tu essaies une route d'admin. Ce compte sera supprimé en <strong>f</strong>.</p>
-      <figure class="code terminal">
-        <figcaption>Git Bash · onglet 2 · créer le compte</figcaption>
-<pre><code class="language-bash">curl -s -i -X POST http://localhost:8090/api/admin/accounts -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"username":"ami-de-test","password":"mot-de-passe-ami-de-test","role":"USER"}'</code></pre>
+Sans jeton · 401 · WWW-Authenticate: Bearer · Content-Type: application/problem+json
+{"detail":"Connexion requise : envoie un jeton valide dans l'en-tête Authorization.","instance":"/api/exercises","status":401,"title":"Unauthorized"}
+
+Avec jeton · 200
+[]          (la base du prototype n'a aucun exercice ; toi, tu verras les tiens)
+
+Jeton modifié · 401
+{"detail":"Connexion requise : envoie un jeton valide dans l'en-tête Authorization.","instance":"/api/auth/me","status":401,"title":"Unauthorized"}</code></pre>
       </figure>
-      <p>Attendu : <code>HTTP/1.1 201</code>, une ligne <code>Location: /api/admin/accounts/…</code>, et le compte, sans mot de passe ni empreinte.</p>
-      <figure class="code terminal">
-        <figcaption>Git Bash · onglet 2 · se connecter avec ce compte, puis tenter la liste des comptes</figcaption>
-<pre><code class="language-bash">AMI=$(curl -s -X POST http://localhost:8090/api/auth/login -H "Content-Type: application/json" -d '{"username":"ami-de-test","password":"mot-de-passe-ami-de-test"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
-curl -s -i http://localhost:8090/api/admin/accounts -H "Authorization: Bearer $AMI"</code></pre>
+      <p>Les outils, à placer dans un <code>pm.test(…)</code> comme dans le modèle :</p>
+      <figure class="code" data-no-copy>
+        <figcaption>JavaScript · ce que Postman sait vérifier</figcaption>
+<pre><code class="language-javascript">pm.response.to.have.status(401);                              // le statut
+pm.response.to.have.header("WWW-Authenticate", "Bearer");     // un en-tête, et sa valeur
+pm.response.to.have.header("Location");                       // un en-tête présent
+const body = pm.response.json();                              // le corps JSON, en objet
+pm.expect(body.role).to.eql("ADMIN");                         // une valeur exacte
+pm.expect(body).to.be.an("array");                            // une liste
+pm.expect(body).to.not.have.property("passwordHash");         // un champ absent</code></pre>
+      </figure>
+      <details class="solution">
+        <summary>Une solution, à ouvrir après avoir essayé</summary>
+        <figure class="code">
+          <figcaption>JavaScript · les quatre scripts, un par requête</figcaption>
+<pre><code class="language-javascript">// Mon compte
+pm.test("Mon compte : 200, rôle ADMIN", function () {
+    pm.response.to.have.status(200);
+    pm.expect(pm.response.json().role).to.eql("ADMIN");
+});
+
+// Sans jeton
+pm.test("Sans jeton : 401 au format ProblemDetail", function () {
+    pm.response.to.have.status(401);
+    pm.response.to.have.header("WWW-Authenticate", "Bearer");
+    pm.expect(pm.response.json().detail)
+        .to.eql("Connexion requise : envoie un jeton valide dans l'en-tête Authorization.");
+});
+
+// Avec jeton
+pm.test("Avec jeton : 200 et une liste", function () {
+    pm.response.to.have.status(200);
+    pm.expect(pm.response.json()).to.be.an("array");
+});
+
+// Jeton modifié
+pm.test("Jeton modifié : 401", function () {
+    pm.response.to.have.status(401);
+});</code></pre>
+        </figure>
+      </details>
+      <p class="question">❓ La requête <code>Jeton modifié</code> n'a changé qu'un caractère, à la fin de la signature. Pourquoi est-ce suffisant pour un refus ? (<a href="cours.html#regles">cours, section 5</a>, le tableau des jetons)</p>
+      <p><strong>Rejoue tout.</strong> Sélectionne la collection <code>Forge</code>, clique sur <strong>Run</strong>, choisis <strong>Functional</strong> puis <strong>Local</strong>, l'environnement <code>Forge local</code>, et <strong>Start run</strong>. Attendu : les cinq requêtes, dans l'ordre du dossier, et aucun test en échec. <code>Connexion admin</code> passe en premier : c'est elle qui remplit <code>token</code> pour les autres.</p>
+
+      <p><strong>f. Un compte d'essai.</strong> Tu crées un ami fictif, tu te connectes avec son compte, et tu essaies une route d'admin. Ces requêtes vont dans un second dossier, <code>04 · Compte d'essai</code>, à ne pas rejouer : elles créent un compte, que tu supprimeras en <strong>g</strong>. Les tests sont encore pour toi, et chaque URL commence toujours par <code>{{baseUrl}}</code>.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requête</th><th>Appel</th><th>Authorization</th><th>Ton test vérifie</th></tr></thead>
+          <tbody>
+            <tr><td><code>Créer ami-de-test</code></td><td><code>POST</code>&nbsp;<code class="nowrap">/api/admin/accounts</code></td><td>hérité</td><td><code>201</code>, l'en-tête <code>Location</code>, et ni <code>password</code> ni <code>passwordHash</code> dans le corps</td></tr>
+            <tr><td><code>Connexion ami-de-test</code></td><td><code>POST</code>&nbsp;<code class="nowrap">/api/auth/login</code></td><td><strong>No Auth</strong></td><td><code>200</code> ; et, sur le modèle de <code>Connexion admin</code>, le jeton rangé dans <code>amiToken</code></td></tr>
+            <tr><td><code>Comptes, vus par l'ami</code></td><td><code>GET</code>&nbsp;<code class="nowrap">/api/admin/accounts</code></td><td><strong>Bearer Token</strong>, Token <code>{{amiToken}}</code></td><td><code>403</code>, et le <code>detail</code> exact</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure class="code">
+        <figcaption>JSON · Body de Créer ami-de-test (raw, JSON)</figcaption>
+<pre><code class="language-json">{
+  "username": "ami-de-test",
+  "password": "mot-de-passe-ami-de-test",
+  "role": "USER"
+}</code></pre>
+      </figure>
+      <figure class="code">
+        <figcaption>JSON · Body de Connexion ami-de-test (raw, JSON)</figcaption>
+<pre><code class="language-json">{
+  "username": "ami-de-test",
+  "password": "mot-de-passe-ami-de-test"
+}</code></pre>
       </figure>
       <figure class="code terminal" data-no-copy>
-        <figcaption>Réponse réelle, sur le prototype</figcaption>
-<pre><code>HTTP/1.1 403
-Content-Type: application/problem+json
+        <figcaption>Réponses réelles, sur le prototype</figcaption>
+<pre><code>Créer ami-de-test · 201 · Location: /api/admin/accounts/0e55e4e4-2b2d-47a9-b5e6-888a9110bdcb
+{"id":"0e55e4e4-2b2d-47a9-b5e6-888a9110bdcb","username":"ami-de-test","role":"USER"}
 
+Connexion ami-de-test · 200
+{"token":"eyJhbGciOiJIUzI1NiJ9.…","expiresAt":"…"}
+
+Comptes, vus par l'ami · 403 · Content-Type: application/problem+json
 {"detail":"Accès refusé : ton compte n'a pas le droit de faire ça.","instance":"/api/admin/accounts","status":403,"title":"Forbidden"}</code></pre>
       </figure>
+      <details class="solution">
+        <summary>Une solution, à ouvrir après avoir essayé</summary>
+        <figure class="code">
+          <figcaption>JavaScript · les trois scripts, un par requête</figcaption>
+<pre><code class="language-javascript">// Créer ami-de-test
+pm.test("Compte créé : 201, Location, sans empreinte", function () {
+    pm.response.to.have.status(201);
+    pm.response.to.have.header("Location");
+    const body = pm.response.json();
+    pm.expect(body.username).to.eql("ami-de-test");
+    pm.expect(body).to.not.have.property("passwordHash");
+    pm.expect(body).to.not.have.property("password");
+});
+
+// Connexion ami-de-test
+pm.test("Connexion de l'ami : 200", function () {
+    pm.response.to.have.status(200);
+});
+
+if (pm.response.code === 200) {
+    pm.environment.set("amiToken", pm.response.json().token);
+}
+
+// Comptes, vus par l'ami
+pm.test("L'ami sur /api/admin : 403", function () {
+    pm.response.to.have.status(403);
+    pm.expect(pm.response.json().detail)
+        .to.eql("Accès refusé : ton compte n'a pas le droit de faire ça.");
+});</code></pre>
+        </figure>
+      </details>
+      <p>Si tu renvoies <code>Créer ami-de-test</code> une seconde fois, ton test échoue, et c'est normal : la réponse est <code>409</code>, <code>Un compte nommé « ami-de-test » existe déjà</code>.</p>
       <p>Regarde ce que la base a rangé :</p>
       <figure class="code terminal">
         <figcaption>Git Bash</figcaption>
@@ -431,13 +594,23 @@ Content-Type: application/problem+json
       </figure>
       <p>À noter : deux lignes, deux empreintes qui commencent par <code>{bcrypt}$2a$10$</code>, et aucun mot de passe lisible.</p>
 
-      <p><strong>f. Supprimer le compte d'essai.</strong> Il n'y a pas de route pour ça : psql, directement.</p>
+      <p><strong>g. Supprimer le compte d'essai.</strong> Il n'y a pas de route pour ça : psql, directement.</p>
       <figure class="code terminal">
         <figcaption>Git Bash</figcaption>
 <pre><code class="language-bash">docker compose exec db psql -U forge -d forge -c "DELETE FROM accounts WHERE username = 'ami-de-test'"</code></pre>
       </figure>
-      <p>Attendu : <code>DELETE 1</code>. Puis <code>Ctrl+C</code> dans l'onglet 1.</p>
-      <p class="question">❓ Le jeton <code>$AMI</code> fonctionne-t-il encore, maintenant que son compte n'existe plus ? Relance l'application, puis essaie <code>curl -s http://localhost:8090/api/exercises -H "Authorization: Bearer $AMI"</code>, et <code>/api/auth/me</code>. Qu'est-ce que ça dit des jetons ? (<a href="../../../assets/md.html?f=decisions/0005-comptes-et-connexion-par-jeton.md">ADR 0005</a>, « Négatif »)</p>
+      <p>Attendu : <code>DELETE 1</code>.</p>
+      <p class="question">❓ Le jeton <code>amiToken</code> fonctionne-t-il encore, maintenant que son compte n'existe plus ? Relance l'application (<code>Ctrl+C</code>, puis <code>./mvnw spring-boot:run</code>). Dans Postman, duplique <code>Avec jeton</code> et <code>Mon compte</code> (<strong>⋯</strong> puis <strong>Duplicate</strong>), règle leur Authorization sur <strong>Bearer Token</strong>, Token <code>{{amiToken}}</code>, et envoie-les. Qu'est-ce que ça dit des jetons ? (<a href="../../../assets/md.html?f=decisions/0005-comptes-et-connexion-par-jeton.md">ADR 0005</a>, « Négatif »)</p>
+      <p>Supprime ensuite ces deux copies (<strong>⋯</strong> puis <strong>Delete</strong>), puis arrête l'application (<code>Ctrl+C</code>).</p>
+
+      <p><strong>h. Ranger la collection dans le dépôt.</strong> Sur la collection <code>Forge</code> : <strong>⋯</strong> (View more actions), <strong>More</strong>, puis <strong>Export collection</strong>. Si Postman demande pourquoi, choisis <strong>Other</strong>. Exporte au format <strong>Collection v2.1</strong> (JSON), et enregistre le fichier sous <code>C:\Dev\projects\forge\src\test\postman\forge.postman_collection.json</code>, en créant le dossier <code>postman</code>.</p>
+      <p>Pourquoi : la collection part dans le commit, avec le code qu'elle teste. Elle se relit comme le reste, et chaque TP la complétera. L'environnement, lui, ne part pas avec : ton mot de passe et tes jetons restent dans Postman.</p>
+      <p>Si Postman signale un secret dans la collection, c'est le mot de passe de <code>ami-de-test</code>, écrit dans deux requêtes : ce compte n'existe plus, tu peux exporter quand même. Vérifie ensuite qu'aucun jeton ne s'est glissé dans le fichier :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · à la racine du projet</figcaption>
+<pre><code class="language-bash">grep -c "eyJ" src/test/postman/forge.postman_collection.json</code></pre>
+      </figure>
+      <p>Attendu : <code>0</code>. Un jeton commence toujours par <code>eyJ</code> : c'est le début de <code>{"alg":"HS256"}</code>, son en-tête, encodé en base64.</p>
     </section>
 
     <!-- ============================================================ -->
@@ -475,6 +648,7 @@ Content-Type: application/problem+json
         <li><input type="checkbox" id="c4"><label for="c4"><code>POST /api/auth/login</code> renvoie un jeton ; un mauvais mot de passe et un nom inconnu reçoivent la même réponse</label></li>
         <li><input type="checkbox" id="c5"><label for="c5">Sans jeton ou avec un jeton modifié : <code>401</code> au format <code>ProblemDetail</code> ; un compte <code>USER</code> sur <code>/api/admin</code> : <code>403</code></label></li>
         <li><input type="checkbox" id="c6"><label for="c6">Le compte d'essai a été créé, s'est connecté, puis a été supprimé</label></li>
+        <li><input type="checkbox" id="c10"><label for="c10">Dans Postman, tu as écrit les tests de tes requêtes ; la collection <code>Forge</code> passe au Runner sans échec, et elle est exportée dans <code>src/test/postman/</code></label></li>
         <li><input type="checkbox" id="c7"><label for="c7"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 138</code></strong>, <code>BUILD SUCCESS</code></label></li>
         <li><input type="checkbox" id="c8"><label for="c8">Les deux « casse-le » sont faits, et le code est remis en ordre</label></li>
         <li><input type="checkbox" id="c9"><label for="c9">Le commit est au format conventionnel, et poussé</label></li>
@@ -484,7 +658,7 @@ Content-Type: application/problem+json
     <section id="commits">
       <h2><span class="num">⎇</span> Commit proposé</h2>
       <div class="commit"><code>feat(security): ajoute les comptes et la connexion par jeton JWT</code></div>
-      <p>Un seul commit, cette fois : dès que le starter entre dans <code>pom.xml</code>, les 103 tests existants reçoivent <code>401</code>, tant que la configuration de sécurité et les jetons des tests ne sont pas là. Tout part donc ensemble : ton code, la V6, <code>pom.xml</code>, <code>application.yml</code>, et les tests installés pour toi. Jamais <code>.env</code>.</p>
+      <p>Un seul commit, cette fois : dès que le starter entre dans <code>pom.xml</code>, les 103 tests existants reçoivent <code>401</code>, tant que la configuration de sécurité et les jetons des tests ne sont pas là. Tout part donc ensemble : ton code, la V6, <code>pom.xml</code>, <code>application.yml</code>, les tests installés pour toi, et ta collection Postman. Jamais <code>.env</code>.</p>
     </section>
 
     <nav class="page-nav">

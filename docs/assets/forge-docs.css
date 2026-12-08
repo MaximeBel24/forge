@@ -582,6 +582,19 @@ tr.highlight td { background: var(--accent-soft); }
   border: 1px dashed color-mix(in srgb, var(--danger) 45%, transparent);
 }
 
+/* Une solution repliée : on essaie d’abord, on ouvre ensuite. */
+details.solution {
+  margin: 1rem 0;
+  padding: .7rem 1rem;
+  border-radius: var(--radius);
+  border: 1px dashed var(--border);
+  background: var(--surface);
+}
+details.solution > summary { cursor: pointer; font-weight: 600; color: var(--accent-strong); }
+details.solution[open] > summary { margin-bottom: .6rem; }
+details.solution > figure.code:last-child { margin-bottom: .3rem; }
+code.nowrap { white-space: nowrap; }
+
 .checklist { list-style: none; padding: 0; margin: 1rem 0; }
 .checklist li {
   display: flex;
