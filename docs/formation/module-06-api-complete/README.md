@@ -1,7 +1,7 @@
 # Module 6 : l'API complète
 
 > **Objectif** : faire de Forge une API prête pour la salle. Des tests qui tournent partout, des règles métier plus justes, des statistiques de progression calculées en SQL, et une porte d'entrée fermée à clé, avec un compte pour chaque ami, avant la mise en ligne du module 7.
-> **État** : 🔄 étape 5 en cours, la dernière du module. Les « casse-le » des étapes 3 et 4, et l'atelier `git bisect` de l'étape 3, sont laissés de côté : facultatifs, à faire quand tu veux.
+> **État** : ✅ terminé. Les « casse-le » des étapes 3, 4 et 5, et l'atelier `git bisect` de l'étape 3, restent facultatifs : à faire quand tu veux.
 
 ## Objectifs pédagogiques
 
@@ -22,9 +22,27 @@
 | 2. Les règles métier : une migration sur des données existantes, la liste des séances, corriger une série | [Cours](02-regles-metier/cours.html) | [TP](02-regles-metier/tp.html) | ✅ |
 | 3. Les statistiques en SQL avancé : renommer la base, fonctions de fenêtre, index, `EXPLAIN ANALYZE`, et `git bisect` | [Cours](03-statistiques-sql/cours.html) | [TP](03-statistiques-sql/tp.html) | ✅ (atelier `git bisect` et casse-le facultatifs) |
 | 4. Se connecter : Spring Security, comptes et mots de passe BCrypt, jetons JWT, rôles, `401` et `403` | [Cours](04-se-connecter/cours.html) | [TP](04-se-connecter/tp.html) | ✅ (casse-le facultatifs) |
-| 5. Chacun ses données : Lombok, les séances et les exercices de chaque compte, le catalogue commun, et `git rebase -i` avant la pull request | [Cours](05-chacun-ses-donnees/cours.html) | [TP](05-chacun-ses-donnees/tp.html) | 🔄 |
+| 5. Chacun ses données : Lombok, les séances et les exercices de chaque compte, le catalogue commun, et `git rebase -i` avant la pull request | [Cours](05-chacun-ses-donnees/cours.html) | [TP](05-chacun-ses-donnees/tp.html) | ✅ (casse-le facultatifs) |
 
 Tout le travail se fait sur la branche `module-06-api-complete`, et le module se termine par une pull request. Le choix de Testcontainers est expliqué dans l'[ADR 0004](../../decisions/0004-tests-avec-testcontainers.md). Le passage à plusieurs utilisateurs, avec des comptes créés par l'admin et des jetons JWT, dans l'[ADR 0005](../../decisions/0005-comptes-et-connexion-par-jeton.md).
+
+## Bilan
+
+**Ce que tu as construit :**
+- [x] des tests d'intégration contre un vrai PostgreSQL 18, jetable, démarré par Testcontainers : les mêmes résultats sur ta machine et ailleurs
+- [x] la règle « une seule séance en cours », tenue par la base avec un index unique partiel, après une migration qui corrige d'abord les données existantes
+- [x] la liste des séances page par page (`Slice`), et la correction ou la suppression d'une série (`PUT`, `DELETE`)
+- [x] le renommage de `workout_sessions` en `workouts`, colonnes, index et contraintes compris, sans copier une seule ligne
+- [x] des statistiques en SQL avancé : le volume par semaine, semaines vides comprises, avec sa moyenne mobile sur quatre semaines, et la progression par exercice ; un index choisi d'après `EXPLAIN ANALYZE`
+- [x] des comptes créés par l'admin, des mots de passe hachés en BCrypt, une connexion par jeton JWT, deux rôles, et la différence entre `401` et `403`
+- [x] des données par compte : chaque séance a son propriétaire, les exercices se partagent entre un catalogue commun et des exercices perso, et la séance d'un autre répond `404` ; les statistiques ne comptent que les tiennes
+- [x] Lombok pour les constructeurs, les getters et les loggers, encadré par un `lombok.config` qui interdit les setters, `@Data`, `@ToString` et `@EqualsAndHashCode`
+- [x] une collection Postman versionnée, qui rejoue la connexion et l'isolation des comptes, avec tes tests
+- [x] un historique propre avant la pull request : `git rebase -i`, un message corrigé, un `fixup!` fondu, et `git push --force-with-lease`
+
+**Le code à la fin du module** : 172 tests (66 à la fin du module 5), 7 migrations Flyway, 18 endpoints derrière Spring Security. Chaque ami a son compte, créé par l'admin, et ne voit que ses séances et ses exercices.
+
+**Et pour le module 7** : la mise en production. Une image Docker, une CI/CD avec GitHub Actions, et AWS avec CloudFormation, jusqu'au jalon 1 (`v0.1.0`) : l'API tourne sur AWS, et tu saisis tes séances pour de vrai.
 
 ## Lexique
 

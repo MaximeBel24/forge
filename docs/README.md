@@ -49,7 +49,7 @@ Les cours et les TP sont des pages HTML, qui partagent le style et les scripts d
 | 3. Spring Boot : le projet, le conteneur IoC, la configuration, la connexion à PostgreSQL | [Sommaire du module](formation/module-03-spring-boot/README.md) | ✅ Terminé |
 | 4. JPA, Hibernate, Spring Data et migrations Flyway : les entités, les transactions | [Sommaire du module](formation/module-04-jpa-et-flyway/README.md) | ✅ Terminé |
 | 5. L'API REST avec Spring MVC : controllers, DTO, validation, erreurs | [Sommaire du module](formation/module-05-api-rest/README.md) | ✅ Terminé |
-| 6. L'API complète : tests avec Testcontainers, règles métier, statistiques en SQL avancé, comptes et connexion par jeton, données par utilisateur | [Sommaire du module](formation/module-06-api-complete/README.md) | 🔄 Étapes 1 à 4 ✅, étape 5 en cours |
+| 6. L'API complète : tests avec Testcontainers, règles métier, statistiques en SQL avancé, comptes et connexion par jeton, données par utilisateur | [Sommaire du module](formation/module-06-api-complete/README.md) | ✅ Terminé |
 | 7. Mise en production : image Docker, CI/CD GitHub Actions, AWS avec CloudFormation | | ⏳ |
 | 🏁 **Jalon 1 (`v0.1.0`) : l'API tourne sur AWS, je saisis mes séances pour de vrai** | | |
 | 8. L'application React Native : saisie en salle, graphiques | | ⏳ |
