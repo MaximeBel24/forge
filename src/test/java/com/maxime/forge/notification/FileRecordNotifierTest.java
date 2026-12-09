@@ -23,7 +23,7 @@ public class FileRecordNotifierTest {
         Path file = tempDir.resolve("records.log");
         FileRecordNotifier notifier = new FileRecordNotifier(file);
 
-        Exercise benchPress = new Exercise("Développé couché", MuscleGroup.CHEST);
+        Exercise benchPress = Exercise.inCatalog("Développé couché", MuscleGroup.CHEST);
 
         notifier.notifyRecord(benchPress, 101.0);
         notifier.notifyRecord(benchPress, 104.0);

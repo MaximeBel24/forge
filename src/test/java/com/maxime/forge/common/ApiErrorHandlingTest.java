@@ -7,8 +7,8 @@ import com.maxime.forge.account.Role;
 import com.maxime.forge.exercise.ExerciseService;
 import com.maxime.forge.exercise.MuscleGroup;
 import com.maxime.forge.notification.RecordNotifier;
-import com.maxime.forge.workout.WorkoutType;
 import com.maxime.forge.workout.WorkoutService;
+import com.maxime.forge.workout.WorkoutType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -75,8 +75,8 @@ class ApiErrorHandlingTest {
 
     @Test
     void hidesUnexpectedErrors() throws Exception {
-        UUID benchPressId = exerciseService.createExercise("Développé couché", MuscleGroup.CHEST).getId();
-        UUID workoutId = workoutService.startWorkout(LocalDate.of(2026, 12, 2), WorkoutType.PUSH).getId();
+        UUID benchPressId = exerciseService.createCatalogExercise("Développé couché", MuscleGroup.CHEST).getId();
+        UUID workoutId = workoutService.startWorkout(julien.getId(), LocalDate.of(2026, 12, 2), WorkoutType.PUSH).getId();
 
         // La première série est un record : le notificateur en panne lève une RuntimeException.
         mockMvc.perform(post("/api/workouts/{id}/sets", workoutId)

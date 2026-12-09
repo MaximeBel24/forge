@@ -1,6 +1,8 @@
 package com.maxime.forge.workout;
 
 import com.maxime.forge.IntegrationTest;
+import com.maxime.forge.TestAccounts;
+import com.maxime.forge.account.Role;
 import com.maxime.forge.exercise.ExerciseService;
 import com.maxime.forge.exercise.MuscleGroup;
 import com.maxime.forge.notification.RecordNotifier;
@@ -39,6 +41,10 @@ class WorkoutServiceRollbackTest {
         };
     }
 
+    @Autowired
+    private TestAccounts accounts;
+
+    private UUID julienId;
     private UUID benchPressId;
 
     @BeforeEach
@@ -46,18 +52,19 @@ class WorkoutServiceRollbackTest {
         String database = jdbcClient.sql("SELECT current_database()").query(String.class).single();
         assertEquals("forge_test", database);
 
-        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises").update();
+        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises, accounts").update();
+        julienId = accounts.create("julien", Role.USER).getId();
 
-        benchPressId = exerciseService.createExercise("Développé couché", MuscleGroup.CHEST).getId();
+        benchPressId = exerciseService.createCatalogExercise("Développé couché", MuscleGroup.CHEST).getId();
     }
 
     @Test
     void rollsBackWhenNotificationFails() {
-        UUID workoutId = workoutService.startWorkout(LocalDate.of(2026, 11, 23), WorkoutType.PUSH).getId();
+        UUID workoutId = workoutService.startWorkout(julienId, LocalDate.of(2026, 11, 23), WorkoutType.PUSH).getId();
 
         // Dans logSet, la série est ajoutée et enregistrée, PUIS la notification du record échoue.
         IllegalStateException e = assertThrows(IllegalStateException.class,
-                () -> workoutService.logSet(workoutId, benchPressId, 8, 80, 7));
+                () -> workoutService.logSet(julienId, workoutId, benchPressId, 8, 80, 7));
         assertEquals("panne de notification", e.getMessage());
 
         // La transaction est annulée : la série n'est pas en base.

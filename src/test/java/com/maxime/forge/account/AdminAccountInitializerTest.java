@@ -42,7 +42,7 @@ class AdminAccountInitializerTest {
         String database = jdbcClient.sql("SELECT current_database()").query(String.class).single();
         assertEquals("forge_test", database);
 
-        jdbcClient.sql("TRUNCATE accounts").update();
+        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises, accounts").update();
     }
 
     @Test

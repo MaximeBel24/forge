@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class SetEntryTest {
 
-    private final Exercise bench = new Exercise("Développé couché", MuscleGroup.CHEST);
+    private final Exercise bench = Exercise.inCatalog("Développé couché", MuscleGroup.CHEST);
 
     @Test
     void refusesZeroReps() {

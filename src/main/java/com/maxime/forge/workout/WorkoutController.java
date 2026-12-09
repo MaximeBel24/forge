@@ -1,5 +1,6 @@
 package com.maxime.forge.workout;
 
+import com.maxime.forge.security.CurrentAccountId;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -26,47 +27,57 @@ public class WorkoutController {
     private final WorkoutService workoutService;
 
     @GetMapping("/{workoutId}")
-    public WorkoutResponse getWorkout(@PathVariable UUID workoutId) {
-        return WorkoutResponse.from(workoutService.getWorkout(workoutId));
+    public WorkoutResponse getWorkout(@CurrentAccountId UUID accountId, @PathVariable UUID workoutId) {
+        return WorkoutResponse.from(workoutService.getWorkout(accountId, workoutId));
     }
 
     @PostMapping
-    public ResponseEntity<WorkoutResponse> startWorkout(@Valid @RequestBody StartWorkoutRequest request) {
-        Workout workout = workoutService.startWorkout(request.date(), request.type());
+    public ResponseEntity<WorkoutResponse> startWorkout(@CurrentAccountId UUID accountId,
+                                                        @Valid @RequestBody StartWorkoutRequest request) {
+        Workout workout = workoutService.startWorkout(accountId, request.date(), request.type());
         URI location = URI.create("/api/workouts/" + workout.getId());
         return ResponseEntity.created(location)
                 .body(WorkoutResponse.from(workout));
     }
 
     @PutMapping("/{workoutId}/sets/{setNumber}")
-    public WorkoutResponse replaceSet(@PathVariable UUID workoutId,
+    public WorkoutResponse replaceSet(@CurrentAccountId UUID accountId,
+                                      @PathVariable UUID workoutId,
                                       @PathVariable int setNumber,
                                       @Valid @RequestBody LogSetRequest request) {
-        Workout workout = workoutService.replaceSet(workoutId, setNumber, request.exerciseId(), request.reps(), request.weightKg(), request.rpe());
+        Workout workout = workoutService.replaceSet(
+                accountId, workoutId, setNumber, request.exerciseId(), request.reps(), request.weightKg(), request.rpe()
+        );
         return WorkoutResponse.from(workout);
     }
 
     @DeleteMapping("/{workoutId}/sets/{setNumber}")
-    public WorkoutResponse removeSet(@PathVariable UUID workoutId,
+    public WorkoutResponse removeSet(@CurrentAccountId UUID accountId,
+                                     @PathVariable UUID workoutId,
                                      @PathVariable int setNumber) {
-        return WorkoutResponse.from(workoutService.removeSet(workoutId, setNumber));
+        return WorkoutResponse.from(workoutService.removeSet(accountId, workoutId, setNumber));
     }
 
     @PostMapping("/{workoutId}/sets")
-    public WorkoutResponse logSet(@PathVariable UUID workoutId, @Valid @RequestBody LogSetRequest request) {
-        Workout workout = workoutService.logSet(workoutId, request.exerciseId(), request.reps(), request.weightKg(), request.rpe());
+    public WorkoutResponse logSet(@CurrentAccountId UUID accountId,
+                                  @PathVariable UUID workoutId, @Valid @RequestBody LogSetRequest request) {
+        Workout workout = workoutService.logSet(
+                accountId, workoutId, request.exerciseId(), request.reps(), request.weightKg(), request.rpe()
+        );
         return WorkoutResponse.from(workout);
     }
 
     @PostMapping("/{workoutId}/finish")
-    public WorkoutResponse finishWorkout(@PathVariable UUID workoutId) {
-        Workout workout = workoutService.finishWorkout(workoutId);
+    public WorkoutResponse finishWorkout(@CurrentAccountId UUID accountId,
+                                         @PathVariable UUID workoutId) {
+        Workout workout = workoutService.finishWorkout(accountId, workoutId);
         return WorkoutResponse.from(workout);
     }
 
     @GetMapping
-    public WorkoutListResponse listWorkouts(@RequestParam(defaultValue = "0") @Min(0) int page,
+    public WorkoutListResponse listWorkouts(@CurrentAccountId UUID accountId,
+                                            @RequestParam(defaultValue = "0") @Min(0) int page,
                                             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return WorkoutListResponse.from(workoutService.listWorkouts(page, size));
+        return WorkoutListResponse.from(workoutService.listWorkouts(accountId, page, size));
     }
 }

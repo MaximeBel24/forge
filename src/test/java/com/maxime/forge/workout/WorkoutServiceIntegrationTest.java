@@ -1,6 +1,8 @@
 package com.maxime.forge.workout;
 
 import com.maxime.forge.IntegrationTest;
+import com.maxime.forge.TestAccounts;
+import com.maxime.forge.account.Role;
 import com.maxime.forge.exercise.ExerciseService;
 import com.maxime.forge.exercise.MuscleGroup;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +34,10 @@ class WorkoutServiceIntegrationTest {
     @Autowired
     private ExerciseService exerciseService;
 
+    @Autowired
+    private TestAccounts accounts;
+
+    private UUID julienId;
     private UUID benchPressId;
 
     @BeforeEach
@@ -39,9 +45,10 @@ class WorkoutServiceIntegrationTest {
         String database = jdbcClient.sql("SELECT current_database()").query(String.class).single();
         assertEquals("forge_test", database);
 
-        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises").update();
+        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises, accounts").update();
+        julienId = accounts.create("julien", Role.USER).getId();
 
-        benchPressId = exerciseService.createExercise("Développé couché", MuscleGroup.CHEST).getId();
+        benchPressId = exerciseService.createCatalogExercise("Développé couché", MuscleGroup.CHEST).getId();
     }
 
     private List<Integer> repsInDatabase(UUID workoutId) {
@@ -53,27 +60,27 @@ class WorkoutServiceIntegrationTest {
 
     @Test
     void persistsLoggedSets() {
-        UUID workoutId = workoutService.startWorkout(LocalDate.of(2026, 11, 23), WorkoutType.PUSH).getId();
+        UUID workoutId = workoutService.startWorkout(julienId, LocalDate.of(2026, 11, 23), WorkoutType.PUSH).getId();
 
-        workoutService.logSet(workoutId, benchPressId, 8, 80, 7);
-        workoutService.logSet(workoutId, benchPressId, 6, 85, 8);
+        workoutService.logSet(julienId, workoutId, benchPressId, 8, 80, 7);
+        workoutService.logSet(julienId, workoutId, benchPressId, 6, 85, 8);
 
         assertEquals(List.of(8, 6), repsInDatabase(workoutId));
     }
 
     @Test
     void persistsFinishedWorkout() {
-        UUID workoutId = workoutService.startWorkout(LocalDate.of(2026, 11, 23), WorkoutType.PUSH).getId();
-        workoutService.logSet(workoutId, benchPressId, 8, 80, 7);
+        UUID workoutId = workoutService.startWorkout(julienId, LocalDate.of(2026, 11, 23), WorkoutType.PUSH).getId();
+        workoutService.logSet(julienId, workoutId, benchPressId, 8, 80, 7);
 
-        workoutService.finishWorkout(workoutId);
+        workoutService.finishWorkout(julienId, workoutId);
 
         String status = jdbcClient.sql("SELECT status FROM workouts WHERE id = :id")
                 .param("id", workoutId)
                 .query(String.class)
                 .single();
         assertEquals("FINISHED", status);
-        assertThrows(IllegalStateException.class, () -> workoutService.logSet(workoutId, benchPressId, 3, 90, 9));
+        assertThrows(IllegalStateException.class, () -> workoutService.logSet(julienId, workoutId, benchPressId, 3, 90, 9));
         assertEquals(List.of(8), repsInDatabase(workoutId));
     }
 
@@ -87,7 +94,7 @@ class WorkoutServiceIntegrationTest {
             for (int i = 0; i < attempts; i++) {
                 executor.submit(() -> {
                     startSignal.await();                                      // tous partent au même signal
-                    workoutService.startWorkout(LocalDate.of(2026, 12, 3), WorkoutType.PUSH);
+                    workoutService.startWorkout(julienId, LocalDate.of(2026, 12, 3), WorkoutType.PUSH);
                     return successes.incrementAndGet();
                 });
             }

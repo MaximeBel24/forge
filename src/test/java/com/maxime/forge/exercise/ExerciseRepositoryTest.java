@@ -1,6 +1,8 @@
 package com.maxime.forge.exercise;
 
 import com.maxime.forge.IntegrationTest;
+import com.maxime.forge.TestAccounts;
+import com.maxime.forge.account.Role;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,7 +11,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.sql.SQLException;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -23,81 +24,120 @@ public class ExerciseRepositoryTest {
     @Autowired
     private ExerciseRepository repository;
 
+    @Autowired
+    private TestAccounts accounts;
+
+    private UUID julienId;
+    private UUID claraId;
+
     @BeforeEach
     void cleanDatabase() {
         String database = jdbcClient.sql("SELECT current_database()").query(String.class).single();
         assertEquals("forge_test", database);
 
-        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises").update();
+        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises, accounts").update();
+        julienId = accounts.create("julien", Role.USER).getId();
+        claraId = accounts.create("clara", Role.USER).getId();
+    }
+
+    private List<String> names(List<Exercise> exercises) {
+        return exercises.stream().map(Exercise::getName).toList();
     }
 
     @Test
-    void savesAndFindsById() {
-        Exercise exercise = new Exercise("Traction", MuscleGroup.BACK);
-        repository.save(exercise);
+    void savesAndFindsCatalogExercise() {
+        Exercise exercise = repository.save(Exercise.inCatalog("Traction", MuscleGroup.BACK));
 
-        Exercise found = repository.findById(exercise.getId()).orElseThrow();
+        Exercise found = repository.findVisibleById(exercise.getId(), julienId).orElseThrow();
 
-        assertEquals(exercise.getId(), found.getId());
         assertEquals("Traction", found.getName());
         assertEquals(MuscleGroup.BACK, found.getMuscleGroup());
+        assertFalse(found.isPersonal());
     }
 
     @Test
     void returnsEmptyForUnknownId() {
-        Optional<Exercise> notFound = repository.findById(UUID.randomUUID());
-        assertTrue(notFound.isEmpty());
+        assertTrue(repository.findVisibleById(UUID.randomUUID(), julienId).isEmpty());
     }
 
     @Test
-    void findsAllSortedByName() {
-        repository.save(new Exercise("Squat", MuscleGroup.LEGS));
-        repository.save(new Exercise("Développé couché", MuscleGroup.CHEST));
+    void personalExerciseIsVisibleToItsOwnerOnly() {
+        Exercise mine = repository.save(Exercise.personal(julienId, "Hip thrust", MuscleGroup.LEGS));
 
-        List<Exercise> all = repository.findAllByOrderByNameAsc();
-
-        List<String> names = all.stream().map(Exercise::getName).toList();
-        assertEquals(List.of("Développé couché", "Squat"), names);
+        assertTrue(repository.findVisibleById(mine.getId(), julienId).orElseThrow().isPersonal());
+        assertTrue(repository.findVisibleById(mine.getId(), claraId).isEmpty());
     }
 
     @Test
-    void updatesExistingExercise() {
-        Exercise original = new Exercise("Développé incliné", MuscleGroup.CHEST);
-        repository.save(original);
+    void listsCatalogAndOwnExercisesSortedByName() {
+        repository.save(Exercise.inCatalog("Squat", MuscleGroup.LEGS));
+        repository.save(Exercise.inCatalog("Développé couché", MuscleGroup.CHEST));
+        repository.save(Exercise.personal(julienId, "Hip thrust", MuscleGroup.LEGS));
+        repository.save(Exercise.personal(claraId, "Face pull", MuscleGroup.SHOULDERS));
 
-        Exercise renamed = new Exercise(original.getId(), "Développé incliné aux haltères", MuscleGroup.CHEST);
-        repository.save(renamed);
-
-        assertEquals("Développé incliné aux haltères", repository.findById(original.getId()).orElseThrow().getName());
-        assertEquals(1, repository.findAllByOrderByNameAsc().size());
+        assertEquals(List.of("Développé couché", "Hip thrust", "Squat"), names(repository.findAllVisible(julienId)));
+        assertEquals(List.of("Développé couché", "Face pull", "Squat"), names(repository.findAllVisible(claraId)));
     }
 
     @Test
-    void refusesDuplicateName() {
-        repository.save(new Exercise("Arm curl", MuscleGroup.ARMS));
+    void refusesDuplicateNameInCatalog() {
+        repository.save(Exercise.inCatalog("Arm curl", MuscleGroup.ARMS));
 
+        // Deux owner_id vides : sans NULLS NOT DISTINCT, PostgreSQL les jugerait différents et laisserait passer.
         DataIntegrityViolationException e = assertThrows(DataIntegrityViolationException.class,
-                () -> repository.save(new Exercise("Arm curl", MuscleGroup.ARMS)));
+                () -> repository.save(Exercise.inCatalog("Arm curl", MuscleGroup.ARMS)));
 
         SQLException cause = assertInstanceOf(SQLException.class, e.getMostSpecificCause());
         assertEquals("23505", cause.getSQLState());
-        assertEquals(1, repository.findAllByOrderByNameAsc().size());
+        assertEquals(1, repository.findAllVisible(julienId).size());
     }
 
     @Test
-    void findsByName() {
-        repository.save(new Exercise("Squat", MuscleGroup.LEGS));
+    void refusesDuplicateNameForTheSameAccount() {
+        repository.save(Exercise.personal(julienId, "Hip thrust", MuscleGroup.LEGS));
 
-        Exercise found = repository.findByName("Squat").orElseThrow();
+        DataIntegrityViolationException e = assertThrows(DataIntegrityViolationException.class,
+                () -> repository.save(Exercise.personal(julienId, "Hip thrust", MuscleGroup.LEGS)));
 
-        assertEquals(MuscleGroup.LEGS, found.getMuscleGroup());
-        assertTrue(repository.findByName("Inconnu").isEmpty());
+        SQLException cause = assertInstanceOf(SQLException.class, e.getMostSpecificCause());
+        assertEquals("23505", cause.getSQLState());
+    }
+
+    @Test
+    void acceptsTheSameNameForTwoAccounts() {
+        repository.save(Exercise.personal(julienId, "Hip thrust", MuscleGroup.LEGS));
+        repository.save(Exercise.personal(claraId, "Hip thrust", MuscleGroup.LEGS));
+
+        assertEquals(List.of("Hip thrust"), names(repository.findAllVisible(julienId)));
+        assertEquals(List.of("Hip thrust"), names(repository.findAllVisible(claraId)));
+    }
+
+    @Test
+    void databaseAcceptsAPersonalExerciseNamedLikeTheCatalog() {
+        repository.save(Exercise.inCatalog("Squat", MuscleGroup.LEGS));
+
+        // (vide, Squat) et (julien, Squat) sont deux couples différents : la base laisse passer.
+        // C'est ExerciseService qui refuse ce doublon, avant même d'écrire.
+        repository.save(Exercise.personal(julienId, "Squat", MuscleGroup.LEGS));
+
+        assertEquals(List.of("Squat", "Squat"), names(repository.findAllVisible(julienId)));
+    }
+
+    @Test
+    void tellsWhereANameIsTaken() {
+        repository.save(Exercise.inCatalog("Squat", MuscleGroup.LEGS));
+        repository.save(Exercise.personal(julienId, "Hip thrust", MuscleGroup.LEGS));
+
+        assertTrue(repository.existsByOwnerIdIsNullAndName("Squat"));
+        assertFalse(repository.existsByOwnerIdIsNullAndName("Hip thrust"));
+        assertTrue(repository.existsByOwnerIdAndName(julienId, "Hip thrust"));
+        assertFalse(repository.existsByOwnerIdAndName(claraId, "Hip thrust"));
     }
 
     @Test
     void refusesBlankName() {
         DataIntegrityViolationException e = assertThrows(DataIntegrityViolationException.class,
-                () -> repository.save(new Exercise("   ", MuscleGroup.ARMS)));
+                () -> repository.save(Exercise.inCatalog("   ", MuscleGroup.ARMS)));
 
         SQLException cause = assertInstanceOf(SQLException.class, e.getMostSpecificCause());
         assertEquals("23514", cause.getSQLState());
@@ -105,7 +145,7 @@ public class ExerciseRepositoryTest {
 
     @Test
     void appliesAllMigrations() {
-        Integer applied = jdbcClient.sql("SELECT count(*) FROM flyway_schema_history WHERE version = '3' AND success")
+        Integer applied = jdbcClient.sql("SELECT count(*) FROM flyway_schema_history WHERE version = '7' AND success")
                 .query(Integer.class)
                 .single();
 
@@ -113,25 +153,24 @@ public class ExerciseRepositoryTest {
     }
 
     @Test
-    void searchesByNameIgnoringCase() {
-        repository.save(new Exercise("Développé incliné", MuscleGroup.CHEST));
-        repository.save(new Exercise("Squat", MuscleGroup.LEGS));
-        repository.save(new Exercise("Développé couché", MuscleGroup.CHEST));
+    void searchesVisibleExercisesIgnoringCase() {
+        repository.save(Exercise.inCatalog("Développé incliné", MuscleGroup.CHEST));
+        repository.save(Exercise.inCatalog("Squat", MuscleGroup.LEGS));
+        repository.save(Exercise.personal(julienId, "Développé couché", MuscleGroup.CHEST));
+        repository.save(Exercise.personal(claraId, "Développé militaire", MuscleGroup.SHOULDERS));
 
-        List<String> found = repository.findByNameContainingIgnoreCaseOrderByNameAsc("développé").stream()
-                .map(Exercise::getName)
-                .toList();
-
-        assertEquals(List.of("Développé couché", "Développé incliné"), found);
-        assertEquals(1, repository.findByNameContainingIgnoreCaseOrderByNameAsc("SQUAT").size());
+        assertEquals(List.of("Développé couché", "Développé incliné"),
+                names(repository.searchVisible(julienId, "développé")));
+        assertEquals(List.of("Squat"), names(repository.searchVisible(julienId, "SQUAT")));
     }
 
     @Test
     void searchTreatsInputAsPlainText() {
-        repository.save(new Exercise("Squat", MuscleGroup.LEGS));
+        repository.save(Exercise.inCatalog("Squat", MuscleGroup.LEGS));
 
-        // Une tentative d'injection SQL, puis le joker de LIKE : tous deux cherchés comme du simple texte.
-        assertTrue(repository.findByNameContainingIgnoreCaseOrderByNameAsc("' OR '1'='1").isEmpty());
-        assertTrue(repository.findByNameContainingIgnoreCaseOrderByNameAsc("%").isEmpty());
+        // Une tentative d'injection SQL, puis les deux jokers de LIKE : tous cherchés comme du simple texte.
+        assertTrue(repository.searchVisible(julienId, "' OR '1'='1").isEmpty());
+        assertTrue(repository.searchVisible(julienId, "%").isEmpty());
+        assertTrue(repository.searchVisible(julienId, "_").isEmpty());
     }
 }

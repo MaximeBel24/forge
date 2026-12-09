@@ -7,14 +7,15 @@ import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 
 public class WorkoutTest {
 
-    private final Exercise bench = new Exercise("Développé couché", MuscleGroup.CHEST);
-    private final Workout workout = new Workout(LocalDate.now(), WorkoutType.PUSH);
+    private final Exercise bench = Exercise.inCatalog("Développé couché", MuscleGroup.CHEST);
+    private final Workout workout = new Workout(UUID.randomUUID(), LocalDate.now(), WorkoutType.PUSH);
     private final SetEntry set = new SetEntry(bench, 8, 80, 8);
 
     @Test

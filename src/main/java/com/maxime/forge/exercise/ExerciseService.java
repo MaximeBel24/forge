@@ -5,7 +5,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -14,29 +13,31 @@ public class ExerciseService {
 
     private final ExerciseRepository exerciseRepository;
 
-    public Exercise createExercise(String name, MuscleGroup muscleGroup) {
-        Exercise exercise = new Exercise(name, muscleGroup);
-        if (exerciseRepository.findByName(name).isPresent()) {
+    public Exercise createCatalogExercise(String name, MuscleGroup muscleGroup) {
+        if (exerciseRepository.existsByOwnerIdIsNullAndName(name)) {
             throw new IllegalStateException("Un exercice nommé « " + name + " » existe déjà");
         }
-        return exerciseRepository.save(exercise);
+        return exerciseRepository.save(Exercise.inCatalog(name, muscleGroup));
     }
 
-    public List<Exercise> listExercises() {
-        return exerciseRepository.findAllByOrderByNameAsc();
+    public Exercise createPersonalExercise(UUID accountId, String name, MuscleGroup muscleGroup) {
+        if (exerciseRepository.existsByOwnerIdIsNullAndName(name)
+                || exerciseRepository.existsByOwnerIdAndName(accountId, name)) {
+            throw new IllegalStateException("Un exercice nommé « " + name + " » existe déjà");
+        }
+        return exerciseRepository.save(Exercise.personal(accountId, name, muscleGroup));
     }
 
-    public Exercise getExercise(UUID exerciseId) {
-        return exerciseRepository.findById(exerciseId)
+    public List<Exercise> listExercises(UUID accountId) {
+        return exerciseRepository.findAllVisible(accountId);
+    }
+
+    public List<Exercise> searchExercises(UUID accountId, String text) {
+        return exerciseRepository.searchVisible(accountId, text);
+    }
+
+    public Exercise getExercise(UUID accountId, UUID exerciseId) {
+        return exerciseRepository.findVisibleById(exerciseId, accountId)
                 .orElseThrow(() -> new NotFoundException("Exercice introuvable : " + exerciseId));
     }
-
-    public Optional<Exercise> findByName(String name) {
-        return exerciseRepository.findByName(name);
-    }
-
-    public List<Exercise> searchExercises(String text) {
-        return exerciseRepository.findByNameContainingIgnoreCaseOrderByNameAsc(text);
-    }
-
 }

@@ -13,21 +13,20 @@ public interface WorkoutRepository extends Repository<Workout, UUID> {
 
     Workout save(Workout workout);
 
-    Optional<Workout> findById(UUID workoutId);
+    @Query("SELECT w FROM Workout w LEFT JOIN FETCH w.sets WHERE w.id = :workoutId AND w.accountId = :accountId")
+    Optional<Workout> findWithSetsByIdAndAccountId(UUID workoutId, UUID accountId);
 
-    @Query("SELECT s FROM Workout ws JOIN ws.sets s WHERE s.exercise.id = :exerciseId")
-    List<SetEntry> findSetsByExerciseId(UUID exerciseId);
+    boolean existsByAccountIdAndStatus(UUID accountId, WorkoutStatus status);
 
-    @Query("SELECT ws From Workout ws LEFT JOIN FETCH ws.sets WHERE ws.id = :workoutId")
-    Optional<Workout> findWithSetsById(UUID workoutId);
-
-    boolean existsByStatus(WorkoutStatus status);
+    @Query("SELECT s FROM Workout w JOIN w.sets s WHERE s.exercise.id = :exerciseId AND w.accountId = :accountId")
+    List<SetEntry> findSetsByExerciseIdAndAccountId(UUID exerciseId, UUID accountId);
 
     @Query("""
-            SELECT new com.maxime.forge.workout.WorkoutSummary(ws.id, ws.date, ws.type, ws.status, COUNT(s.reps))
-            FROM Workout ws LEFT JOIN ws.sets s
-            GROUP BY ws.id, ws.date, ws.type, ws.status
-            ORDER BY ws.date DESC, ws.id
+            SELECT new com.maxime.forge.workout.WorkoutSummary(w.id, w.date, w.type, w.status, COUNT(s.reps))
+            FROM Workout w LEFT JOIN w.sets s
+            WHERE w.accountId = :accountId
+            GROUP BY w.id, w.date, w.type, w.status
+            ORDER BY w.date DESC, w.id
             """)
-    Slice<WorkoutSummary> findSummaries(Pageable pageable);
+    Slice<WorkoutSummary> findSummaries(UUID accountId, Pageable pageable);
 }

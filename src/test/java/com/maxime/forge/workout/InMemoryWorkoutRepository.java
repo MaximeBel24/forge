@@ -23,19 +23,29 @@ public class InMemoryWorkoutRepository implements WorkoutRepository {
         return workout;          // comme Spring Data : on renvoie la séance enregistrée
     }
 
-    @Override
-    public Optional<Workout> findById(UUID workoutId) {
-        return Optional.ofNullable(workouts.get(workoutId));
-    }
-
-    @Override
-    public Optional<Workout> findWithSetsById(UUID workoutId) {
-        return findById(workoutId);      // en mémoire, les séries sont toujours là
-    }
-
-    @Override
-    public boolean existsByStatus(WorkoutStatus status) {
+    // Les séances de ce compte seulement : la condition que la requête JPQL met dans son WHERE.
+    private List<Workout> workoutsOf(UUID accountId) {
+        List<Workout> found = new ArrayList<>();
         for (Workout workout : workouts.values()) {
+            if (workout.getAccountId().equals(accountId)) {
+                found.add(workout);
+            }
+        }
+        return found;
+    }
+
+    @Override
+    public Optional<Workout> findWithSetsByIdAndAccountId(UUID workoutId, UUID accountId) {
+        Workout workout = workouts.get(workoutId);
+        if (workout == null || !workout.getAccountId().equals(accountId)) {
+            return Optional.empty();
+        }
+        return Optional.of(workout);     // en mémoire, les séries sont toujours là
+    }
+
+    @Override
+    public boolean existsByAccountIdAndStatus(UUID accountId, WorkoutStatus status) {
+        for (Workout workout : workoutsOf(accountId)) {
             if (workout.getStatus() == status) {
                 return true;
             }
@@ -45,9 +55,9 @@ public class InMemoryWorkoutRepository implements WorkoutRepository {
 
     // Ce que fait la requête JPQL, mais en Java, et sans découper en pages.
     @Override
-    public Slice<WorkoutSummary> findSummaries(Pageable pageable) {
+    public Slice<WorkoutSummary> findSummaries(UUID accountId, Pageable pageable) {
         List<WorkoutSummary> summaries = new ArrayList<>();
-        for (Workout workout : workouts.values()) {
+        for (Workout workout : workoutsOf(accountId)) {
             summaries.add(new WorkoutSummary(workout.getId(), workout.getDate(), workout.getType(),
                     workout.getStatus(), workout.getSets().size()));
         }
@@ -55,11 +65,11 @@ public class InMemoryWorkoutRepository implements WorkoutRepository {
         return new SliceImpl<>(summaries);
     }
 
-    // Ce que fait la requête JPQL, mais en Java : les séries de toutes les séances, filtrées par exercice.
+    // Ce que fait la requête JPQL, mais en Java : les séries des séances du compte, filtrées par exercice.
     @Override
-    public List<SetEntry> findSetsByExerciseId(UUID exerciseId) {
+    public List<SetEntry> findSetsByExerciseIdAndAccountId(UUID exerciseId, UUID accountId) {
         List<SetEntry> sets = new ArrayList<>();
-        for (Workout workout : workouts.values()) {
+        for (Workout workout : workoutsOf(accountId)) {
             for (SetEntry set : workout.getSets()) {
                 if (set.exercise().getId().equals(exerciseId)) {
                     sets.add(set);

@@ -31,6 +31,8 @@ public class Workout {
     @Id
     private UUID id;
 
+    private UUID accountId;
+
     @Column(name = "workout_date")
     private LocalDate date;
 
@@ -48,8 +50,9 @@ public class Workout {
     @ListIndexBase(1)
     private List<SetEntry> sets = new ArrayList<>();
 
-    public Workout(LocalDate date, WorkoutType type) {
+    public Workout(UUID accountId, LocalDate date, WorkoutType type) {
         this.id = UUID.randomUUID();
+        this.accountId = Objects.requireNonNull(accountId, "accountId est obligatoire");
         this.date = date;
         this.type = type;
         this.status = WorkoutStatus.IN_PROGRESS;

@@ -30,7 +30,7 @@ class DatabaseSchemaTest {
 
     @Test
     void workoutsTableFollowsTheCode() {
-        assertEquals(List.of("id", "workout_date", "workout_type", "status"), columns("workouts"));
+        assertEquals(List.of("id", "workout_date", "workout_type", "status", "account_id"), columns("workouts"));
         assertEquals(List.of(), columns("workout_sessions"));           // l'ancienne table n'existe plus
     }
 
@@ -76,5 +76,34 @@ class DatabaseSchemaTest {
                 .query(String.class)
                 .list();
         assertTrue(indexes.contains("accounts_username_key"), () -> "index : " + indexes);   // UNIQUE crée un index
+    }
+
+    private String indexDefinition(String indexName) {
+        List<String> definitions = jdbcClient.sql("SELECT indexdef FROM pg_indexes WHERE indexname = :name")
+                .param("name", indexName)
+                .query(String.class)
+                .list();
+        assertEquals(1, definitions.size(), () -> "l'index " + indexName + " est introuvable");
+        return definitions.getFirst();
+    }
+
+    @Test
+    void oneWorkoutInProgressPerAccount() {
+        String definition = indexDefinition("one_workout_in_progress");
+        assertTrue(definition.contains("(account_id) WHERE"), definition);
+        assertTrue(indexDefinition("workouts_account_id_idx").endsWith("(account_id)"));
+    }
+
+    @Test
+    void exercisesBelongToTheCatalogOrToAnAccount() {
+        assertEquals(List.of("id", "name", "muscle_group", "owner_id"), columns("exercises"));
+
+        List<String> uniques = jdbcClient.sql("""
+                        SELECT conname || ' ' || pg_get_constraintdef(oid) FROM pg_constraint
+                        WHERE conrelid = 'exercises'::regclass AND contype = 'u'
+                        """)
+                .query(String.class)
+                .list();
+        assertEquals(List.of("exercises_owner_id_name_key UNIQUE NULLS NOT DISTINCT (owner_id, name)"), uniques);
     }
 }

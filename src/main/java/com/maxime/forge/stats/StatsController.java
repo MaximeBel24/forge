@@ -1,5 +1,6 @@
 package com.maxime.forge.stats;
 
+import com.maxime.forge.security.CurrentAccountId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,13 +20,15 @@ public class StatsController {
     private final StatsService statsService;
 
     @GetMapping("/weekly-volume")
-    public WeeklyVolumeResponse weeklyVolume(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+    public WeeklyVolumeResponse weeklyVolume(@CurrentAccountId UUID accountId,
+                                             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                              @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return new WeeklyVolumeResponse(statsService.weeklyVolume(from, to));
+        return new WeeklyVolumeResponse(statsService.weeklyVolume(accountId, from, to));
     }
 
     @GetMapping("/exercises/{exerciseId}/progression")
-    public ExerciseProgression progression(@PathVariable UUID exerciseId) {
-        return statsService.progression(exerciseId);
+    public ExerciseProgression progression(@CurrentAccountId UUID accountId,
+                                           @PathVariable UUID exerciseId) {
+        return statsService.progression(accountId, exerciseId);
     }
 }

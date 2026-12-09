@@ -14,7 +14,7 @@ public class StatsRepository {
 
     private final JdbcClient jdbcClient;
 
-    public List<WeeklyVolume> weeklyVolume(LocalDate from, LocalDate to) {
+    public List<WeeklyVolume> weeklyVolume(UUID accountId, LocalDate from, LocalDate to) {
         return jdbcClient.sql("""
                             WITH weeks AS (
                                 SELECT week_start::date AS week_start
@@ -25,7 +25,8 @@ public class StatsRepository {
                                        count(DISTINCT w.id) AS workouts,
                                        coalesce(sum(s.reps * s.weight_kg), 0) as volume_kg
                                 FROM weeks
-                                LEFT JOIN workouts w ON w.status = 'FINISHED'
+                                LEFT JOIN workouts w ON w.account_id = :accountId
+                                                    AND w.status = 'FINISHED'
                                                     AND w.workout_date >= weeks.week_start
                                                     AND w.workout_date < weeks.week_start + 7
                                 LEFT JOIN set_entries s ON s.workout_id = w.id
@@ -38,17 +39,19 @@ public class StatsRepository {
                         """)
                 .param("from", from)
                 .param("to", to)
+                .param("accountId", accountId)
                 .query(WeeklyVolume.class)
                 .list();
     }
 
-    public List<ExerciseProgress> progression(UUID exerciseId) {
+    public List<ExerciseProgress> progression(UUID accountId, UUID exerciseId) {
         return jdbcClient.sql("""
                             WITH per_workout AS (
                                 SELECT w.id, w.workout_date, max(s.weight_kg) AS top_weight_kg
                                 FROM set_entries s
                                 JOIN workouts w ON w.id = s.workout_id
                                 WHERE s.exercise_id = :exerciseId
+                                  AND w.account_id = :accountId
                                   AND w.status = 'FINISHED'
                                 GROUP BY w.id, w.workout_date
                             )
@@ -62,6 +65,7 @@ public class StatsRepository {
                             ORDER BY workout_date, id;
                         """)
                 .param("exerciseId", exerciseId)
+                .param("accountId", accountId)
                 .query(ExerciseProgress.class)
                 .list();
     }

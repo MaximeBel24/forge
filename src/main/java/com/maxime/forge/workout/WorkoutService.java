@@ -22,84 +22,75 @@ public class WorkoutService {
     private final ExerciseRepository exerciseRepository;
     private final RecordNotifier recordNotifier;
 
-    public Workout startWorkout(LocalDate date, WorkoutType type) {
-        if (workoutRepository.existsByStatus(WorkoutStatus.IN_PROGRESS)) {
+    public Workout startWorkout(UUID accountId, LocalDate date, WorkoutType type) {
+        if (workoutRepository.existsByAccountIdAndStatus(accountId, WorkoutStatus.IN_PROGRESS)) {
             throw new IllegalStateException("Une séance est déjà en cours : termine-la avant d'en démarrer une autre.");
         }
-        Workout workout = new Workout(date, type);
+        Workout workout = new Workout(accountId, date, type);
         return workoutRepository.save(workout);
     }
 
-    public Workout logSet(UUID workoutId, UUID exerciseId, int reps, double weightKg, double rpe) {
+    public Workout logSet(UUID accountId, UUID workoutId, UUID exerciseId, int reps, double weightKg, double rpe) {
 
-        Workout workout = getWorkout(workoutId);
-
-        Exercise exercise = getExercise(exerciseId);
-
+        Workout workout = getWorkout(accountId, workoutId);
+        Exercise exercise = getExercise(accountId, exerciseId);
         SetEntry set = new SetEntry(exercise, reps, weightKg, rpe);
 
-        double bestOneRepMax = findBestOneRepMax(exerciseId);
+        double bestOneRepMax = findBestOneRepMax(accountId, exerciseId);
 
         workout.addSet(set);
         Workout savedWorkout = workoutRepository.save(workout);
 
         double setOneRepMax = set.estimatedOneRepMax();
-
         if (setOneRepMax > bestOneRepMax) {
             recordNotifier.notifyRecord(exercise, setOneRepMax);
         }
-
         return savedWorkout;
     }
 
-    public Workout finishWorkout(UUID workoutId) {
-
-        Workout workout = getWorkout(workoutId);
-
+    public Workout finishWorkout(UUID accountId, UUID workoutId) {
+        Workout workout = getWorkout(accountId, workoutId);
         workout.finish();
-
         return workoutRepository.save(workout);
     }
 
     @Transactional(readOnly = true)
-    public Workout getWorkout(UUID workoutId) {
-        return workoutRepository.findWithSetsById(workoutId)
+    public Workout getWorkout(UUID accountId, UUID workoutId) {
+        return workoutRepository.findWithSetsByIdAndAccountId(workoutId, accountId)
                 .orElseThrow(() -> new NotFoundException("Séance introuvable : " + workoutId));
     }
 
-    public Workout replaceSet(UUID workoutId, int setNumber, UUID exerciseId, int reps, double weightKg, double rpe) {
-        Workout workout = getWorkout(workoutId);
-        SetEntry set = new SetEntry(getExercise(exerciseId), reps, weightKg, rpe);
+    public Workout replaceSet(UUID accountId, UUID workoutId, int setNumber, UUID exerciseId, int reps, double weightKg, double rpe) {
+        Workout workout = getWorkout(accountId, workoutId);
+        SetEntry set = new SetEntry(getExercise(accountId, exerciseId), reps, weightKg, rpe);
         workout.replaceSet(setNumber, set);
         return workoutRepository.save(workout);
     }
 
-    public Workout removeSet(UUID workoutId, int setNumber) {
-        Workout workout = getWorkout(workoutId);
+    public Workout removeSet(UUID accountId, UUID workoutId, int setNumber) {
+        Workout workout = getWorkout(accountId, workoutId);
         workout.removeSet(setNumber);
         return workoutRepository.save(workout);
     }
 
     @Transactional(readOnly = true)
-    public Slice<WorkoutSummary> listWorkouts(int page, int size) {
-        return workoutRepository.findSummaries(PageRequest.of(page, size));
+    public Slice<WorkoutSummary> listWorkouts(UUID accountId, int page, int size) {
+        return workoutRepository.findSummaries(accountId, PageRequest.of(page, size));
     }
 
-    private double findBestOneRepMax(UUID exerciseId) {
+    private double findBestOneRepMax(UUID accountId, UUID exerciseId) {
         double bestOneRepMax = 0;
-
-        for (SetEntry set : workoutRepository.findSetsByExerciseId(exerciseId)) {
+        for (SetEntry set : workoutRepository.findSetsByExerciseIdAndAccountId(exerciseId, accountId)) {
             double setOneRepMax = set.estimatedOneRepMax();
             if (setOneRepMax > bestOneRepMax) {
                 bestOneRepMax = setOneRepMax;
             }
         }
-
         return bestOneRepMax;
     }
 
-    private Exercise getExercise(UUID exerciseId) {
-        return exerciseRepository.findById(exerciseId)
+    private Exercise getExercise(UUID accountId, UUID exerciseId) {
+        return exerciseRepository.findVisibleById(exerciseId, accountId)
                 .orElseThrow(() -> new NotFoundException("Exercice introuvable : " + exerciseId));
     }
 }

@@ -16,15 +16,15 @@ public class StatsService {
     private final StatsRepository statsRepository;
     private final ExerciseService exerciseService;
 
-    public List<WeeklyVolume> weeklyVolume(LocalDate from, LocalDate to) {
+    public List<WeeklyVolume> weeklyVolume(UUID accountId, LocalDate from, LocalDate to) {
         if (from.isAfter(to)) {
             throw new IllegalArgumentException("La date de début doit précéder la date de fin.");
         }
-        return statsRepository.weeklyVolume(from, to);
+        return statsRepository.weeklyVolume(accountId, from, to);
     }
 
-    public ExerciseProgression progression(UUID exerciseId) {
-        Exercise exercise = exerciseService.getExercise(exerciseId);
-        return new ExerciseProgression(exercise.getId(), exercise.getName(), statsRepository.progression(exerciseId));
+    public ExerciseProgression progression(UUID accountId, UUID exerciseId) {
+        Exercise exercise = exerciseService.getExercise(accountId, exerciseId);
+        return new ExerciseProgression(exercise.getId(), exercise.getName(), statsRepository.progression(accountId, exerciseId));
     }
 }

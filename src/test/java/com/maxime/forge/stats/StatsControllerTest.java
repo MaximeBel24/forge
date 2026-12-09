@@ -54,13 +54,13 @@ class StatsControllerTest {
     void cleanDatabase() {
         jdbcClient.sql("TRUNCATE set_entries, workouts, exercises, accounts").update();
         julien = accounts.create("julien", Role.USER);
-        benchPressId = exerciseService.createExercise("Développé couché", MuscleGroup.CHEST).getId();
+        benchPressId = exerciseService.createCatalogExercise("Développé couché", MuscleGroup.CHEST).getId();
     }
 
     private void finishedWorkout(LocalDate date, int reps, double weightKg) {
-        UUID workoutId = workoutService.startWorkout(date, WorkoutType.PUSH).getId();
-        workoutService.logSet(workoutId, benchPressId, reps, weightKg, 8);
-        workoutService.finishWorkout(workoutId);
+        UUID workoutId = workoutService.startWorkout(julien.getId(), date, WorkoutType.PUSH).getId();
+        workoutService.logSet(julien.getId(), workoutId, benchPressId, reps, weightKg, 8);
+        workoutService.finishWorkout(julien.getId(), workoutId);
     }
 
     // ---------- GET /api/stats/weekly-volume ----------
@@ -129,5 +129,15 @@ class StatsControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail", startsWith("Exercice introuvable")));
+    }
+
+    @Test
+    void returns404ForAnotherAccountsPersonalExercise() throws Exception {
+        Account clara = accounts.create("clara", Role.USER);
+        UUID facePullId = exerciseService.createPersonalExercise(clara.getId(), "Face pull", MuscleGroup.SHOULDERS).getId();
+
+        mockMvc.perform(get("/api/stats/exercises/{id}/progression", facePullId).with(accounts.as(julien)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Exercice introuvable : " + facePullId));
     }
 }
