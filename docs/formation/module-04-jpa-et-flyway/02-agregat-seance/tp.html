@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>L'agrégat séance et les transactions · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis tp.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 4 › Étape 2 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn " href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#travail-a-faire">Travail à faire</a></li>
+      <li><a href="#casse-le-expres">🔨 Casse-le exprès</a></li>
+      <li><a href="#criteres-de-validation">Critères de validation</a></li>
+      <li><a href="#commits-proposes">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 4 · JPA, Hibernate, Spring Data et Flyway · Étape 2 · Travaux pratiques</p>
+      <h1>L'agrégat séance et les transactions</h1>
+      <div class="meta"><span class="chip accent">✅ terminé</span></div>
+    </section>
+
+<p><strong>Objectif</strong> : ranger les séances et leurs séries dans PostgreSQL. À la fin, <code>InMemorySessionRepository</code> ne sert plus qu'aux tests unitaires, et chaque opération de <code>WorkoutService</code> est une transaction : tout ou rien.</p>
+
+<p>La base doit tourner (<code>docker compose up -d</code>). <strong>Ni dépendance ni migration</strong> cette fois : ton schéma du module 2 avait déjà prévu les séries. C'est le mapping Java qui s'adapte au schéma.</p>
+
+<div class="callout tech">
+<p>✅ <strong>Les tests de l'étape sont déjà dans ton dossier</strong> (section 7). Ils ne compilent qu'une fois la section 2 terminée : c'est normal.</p>
+</div>
+
+<h2 id="travail-a-faire">Travail à faire</h2>
+
+<h3 id="le-faux-repository-retourne-dans-les-tests">1. Le faux repository retourne dans les tests</h3>
+
+<p><code>InMemorySessionRepository</code> a été réécrit pour toi dans <strong><code>src/test/java/com/maxime/forge/workout/</code></strong> : sans <code>@Repository</code>, et son <code>save</code> renvoie la séance.</p>
+
+<p><strong>Supprime celui de <code>src/main</code>.</strong> Ses deux versions ne peuvent pas coexister.</p>
+
+<h3 id="sessionrepository-devient-une-interface-spring-data">2. <code>SessionRepository</code> devient une interface Spring Data</h3>
+
+<p>Comme <code>ExerciseRepository</code> à l'étape 1, elle hérite de <code>Repository&lt;WorkoutSession, UUID&gt;</code> :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Méthode</th><th>Rôle</th></tr></thead>
+<tbody>
+<tr><td><code>WorkoutSession save(WorkoutSession session)</code></td><td>enregistre la séance <strong>et ses séries</strong>, et renvoie la séance gérée</td></tr>
+<tr><td><code>Optional&lt;WorkoutSession&gt; findById(UUID sessionId)</code></td><td>cherche par identifiant</td></tr>
+<tr><td><code>List&lt;WorkoutSession&gt; findAll()</code></td><td>toutes les séances</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="setentry-devient-une-valeur-embeddable">3. <code>SetEntry</code> devient une valeur <code>@Embeddable</code></h3>
+
+<p>Sur le modèle d'<code>OrderLine</code> (cours, section 4) :</p>
+
+<ul>
+<li><code>@Embeddable</code> sur le <code>record</code>,</li>
+<li>l'exercice : <code>@ManyToOne</code>, et <code>@JoinColumn</code> vers la colonne <code>exercise_id</code>,</li>
+<li><code>weightKg</code> et <code>rpe</code> : <code>@Column(columnDefinition = …)</code>, avec le <strong>vrai type</strong> de leurs colonnes. Va le lire dans <code>V1__create_schema.sql</code>.</li>
+</ul>
+
+<p>Le constructeur compact et <code>estimatedOneRepMax()</code> ne changent pas.</p>
+
+<h3 id="workoutsession-devient-une-entite">4. <code>WorkoutSession</code> devient une entité</h3>
+
+<p>Sur le modèle d'<code>Order</code> (cours, sections 3 et 4) :</p>
+
+<ul>
+<li><code>@Entity</code>, <code>@Table(name = "workout_sessions")</code>, et <code>@Id</code> sur l'identifiant,</li>
+<li><code>date</code> et <code>type</code> : leurs colonnes s'appellent <code>session_date</code> et <code>session_type</code>, donc <code>@Column</code>,</li>
+<li>les deux enums en <code>EnumType.STRING</code>,</li>
+<li><code>sets</code> : <code>@ElementCollection</code>, <code>@CollectionTable</code> (table <code>set_entries</code>, colonne de jointure <code>session_id</code>), <code>@OrderColumn</code> (<code>set_number</code>), et <code>@ListIndexBase(1)</code>,</li>
+<li>les attributs ne sont plus <code>final</code>, et <code>sets</code> garde son <code>= new ArrayList&lt;&gt;()</code>,</li>
+<li>un constructeur <code>protected</code> sans paramètre.</li>
+</ul>
+
+<p>Le constructeur public, <code>addSet</code>, <code>finish</code>, <code>totalVolume</code> et les getters ne changent pas.</p>
+
+<h3 id="workoutservice-devient-transactionnel">5. <code>WorkoutService</code> devient transactionnel</h3>
+
+<ul>
+<li><code>@Transactional</code> sur la classe. ⚠️ <strong>L'import est <code>org.springframework.transaction.annotation.Transactional</code></strong> (cours, section 7).</li>
+<li><code>startSession</code> renvoie <strong>ce que renvoie <code>save</code></strong>, comme <code>createExercise</code> à l'étape 1.</li>
+</ul>
+
+<p>Le reste ne change pas. <strong>Garde le <code>sessionRepository.save(session)</code> de <code>logSet</code> et de <code>finishSession</code></strong> : le cours (section 6) explique pourquoi il ne sert à rien ici, et pourquoi on le garde quand même.</p>
+
+<h3 id="le-scenario-de-demo">6. Le scénario de démo</h3>
+
+<p>Dans <code>DemoScenario</code>, la <strong>troisième série</strong> passe à <strong>95 kg</strong> (toujours 3 répétitions, RPE 9). La quatrième, celle qui est refusée, ne change pas. Tu verras pourquoi à la section 8.</p>
+
+<h3 id="les-tests">7. Les tests</h3>
+
+<div class="callout tech">
+<p>✅ <strong>Écrits pour toi.</strong> Ton rôle : les lancer, et les garder au vert.</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Classe</th><th>Test</th><th>Ce qu'il prouve</th></tr></thead>
+<tbody>
+<tr><td><code>SessionRepositoryTest</code></td><td><code>savesAndFindsSessionWithItsSets</code></td><td>une séance relue depuis la base retrouve sa date, son type, son statut et ses séries, y compris 102,5 kg et RPE 8,5</td></tr>
+<tr><td></td><td><code>numbersSetsFromOne</code></td><td>les séries sont numérotées 1, 2, 3 dans <code>set_number</code></td></tr>
+<tr><td></td><td><code>keepsFinishedStatus</code></td><td>le statut <code>FINISHED</code> est bien rangé</td></tr>
+<tr><td></td><td><code>returnsEmptyForUnknownId</code></td><td>un identifiant inconnu donne une boîte vide</td></tr>
+<tr><td><code>WorkoutServiceIntegrationTest</code></td><td><code>persistsLoggedSets</code></td><td>deux séries notées par le service sont en base, dans l'ordre</td></tr>
+<tr><td></td><td><code>persistsFinishedSession</code></td><td>une séance terminée vaut <code>FINISHED</code> en base, et la série refusée n'y est pas</td></tr>
+<tr><td><code>WorkoutServiceRollbackTest</code></td><td><code>rollsBackWhenNotificationFails</code></td><td>si la notification échoue après l'ajout, la série n'est pas en base</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><code>WorkoutServiceTest</code> ne change pas : il tourne toujours avec les faux repositories, sans base ni Spring. Les techniques de ces tests (<code>flushAndClear</code>, <code>@TestBean</code>…) sont expliquées dans le cours, section 9.</p>
+
+<p>✅ <code>./mvnw clean test</code> doit afficher <strong><code>Tests run: 39</code></strong>.</p>
+
+<h3 id="verifier">8. Vérifier</h3>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw spring-boot:run -Dspring-boot.run.profiles=demo</code></pre>
+</figure>
+
+<p><strong>Attendu</strong> (SQL abrégé) :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Exercices en base : [Développé couché, Squat]
+select … from workout_sessions ws1_0 where ws1_0.id=?
+insert into workout_sessions (session_date,status,session_type,id) values (?,?,?,?)
+…
+insert into set_entries (session_id,set_number,exercise_id,reps,weight_kg,rpe) values (?,?,?,?,?,?)
+…
+*** RECORD *** Développé couché : 104,5 kg
+insert into set_entries (session_id,set_number,exercise_id,reps,weight_kg,rpe) values (?,?,?,?,?,?)
+select … from workout_sessions ws1_0 where ws1_0.id=?
+update workout_sessions set session_date=?,status=?,session_type=? where id=?
+…
+La séance est terminée, impossible d'ajouter une série</code></pre>
+</figure>
+
+<p><strong>Un seul record, cette fois.</strong> Le meilleur 1RM se calcule maintenant sur <strong>toutes les séances en base</strong>, y compris celle du seed (85 kg × 6 = 102,0 kg). 80 × 8 (101,3 kg) et 85 × 6 (102,0 kg) ne la battent pas. 95 × 3 (104,5 kg), si.</p>
+
+<p><strong>Relance la même commande</strong> : plus aucun record. Les 104,5 kg sont en base. Jusqu'à l'étape 1, la séance disparaissait à l'arrêt du programme. Maintenant, elle reste.</p>
+
+<p>Regarde ce que contient ta base :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">docker compose exec db psql -U forge -d forge -c "SELECT ws.session_type, ws.status, count(se.set_number) AS series, max(se.weight_kg) AS max_kg FROM workout_sessions ws LEFT JOIN set_entries se ON se.session_id = ws.id GROUP BY ws.id ORDER BY ws.status DESC"</code></pre>
+</figure>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code> session_type |   status    | series | max_kg
+--------------+-------------+--------+--------
+ PUSH         | IN_PROGRESS |      3 |  90.00
+ PUSH         | FINISHED    |      3 |  95.00
+ PUSH         | FINISHED    |      3 |  95.00
+(3 rows)</code></pre>
+</figure>
+
+<p><strong>Observe le SQL du second lancement</strong> : à chaque série notée, Hibernate relit les séries de <strong>toutes</strong> les séances, avec une requête par séance. C'est le problème N+1 (cours, section 8), et le sujet de l'étape 3.</p>
+
+<h2 id="casse-le-expres">🔨 Casse-le exprès</h2>
+
+<ol>
+<li><strong>Le livreur est parti</strong> : retire <code>@Transactional</code> de <code>WorkoutService</code>, puis lance <code>./mvnw clean test</code>. Quels tests échouent, et avec quelle exception ? Dans la pile d'appels, quelle ligne de ton code ouvre le carton ? Pourquoi n'y a-t-il plus de session à ce moment-là ? (cours, sections 5 et 7). Remets l'annotation.</li>
+<li><strong>L'enregistrement invisible</strong> : retire la ligne <code>sessionRepository.save(session);</code> de <code>logSet</code>, puis relance les tests. Ils restent verts : qui a écrit la série en base ? (cours, section 6). Remets la ligne.</li>
+</ol>
+
+<h2 id="criteres-de-validation">Critères de validation</h2>
+
+<ul class="checklist" data-key="m04-e02-tp-1">
+<li><input type="checkbox" id="m04-e02-tp-1-c1" checked><label for="m04-e02-tp-1-c1"><code>InMemorySessionRepository</code> n'existe plus dans <code>src/main</code></label></li>
+<li><input type="checkbox" id="m04-e02-tp-1-c2" checked><label for="m04-e02-tp-1-c2"><code>SessionRepository</code> est une interface Spring Data</label></li>
+<li><input type="checkbox" id="m04-e02-tp-1-c3" checked><label for="m04-e02-tp-1-c3"><code>WorkoutSession</code> est une entité, <code>SetEntry</code> une valeur <code>@Embeddable</code>, toujours sans setter</label></li>
+<li><input type="checkbox" id="m04-e02-tp-1-c4" checked><label for="m04-e02-tp-1-c4"><code>WorkoutService</code> est <code>@Transactional</code> (l'import de Spring), et <code>startSession</code> renvoie ce que renvoie <code>save</code></label></li>
+<li><input type="checkbox" id="m04-e02-tp-1-c5" checked><label for="m04-e02-tp-1-c5"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 39</code></strong>, <code>BUILD SUCCESS</code></label></li>
+<li><input type="checkbox" id="m04-e02-tp-1-c6" checked><label for="m04-e02-tp-1-c6">La démo, lancée deux fois, affiche un record au premier lancement et aucun au second. La base contient 3 séances</label></li>
+<li><input type="checkbox" id="m04-e02-tp-1-c7" checked><label for="m04-e02-tp-1-c7">Les 2 expériences du « casse-le exprès » sont faites, et le code est remis en ordre</label></li>
+<li><input type="checkbox" id="m04-e02-tp-1-c8" checked><label for="m04-e02-tp-1-c8">Les commits sont au format conventionnel, et poussés</label></li>
+</ul>
+
+<h2 id="commits-proposes">Commits proposés</h2>
+
+<ul>
+<li><code>feat(workout): range les séances et leurs séries en base avec JPA</code></li>
+<li><code>docs(module-04): ajoute le cours et le TP de l'étape 2</code></li>
+</ul>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-04-jpa-et-flyway/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

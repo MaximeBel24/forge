@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>La structure du projet et les tests · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 0 › Étape 3 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#la-structure-d-un-projet-et-les-packages">1. La structure d'un projet et les packages</a></li>
+      <li><a href="#les-tests-avec-junit">2. Les tests avec JUnit</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 0 · les fondations · Étape 3</p>
+      <h1>La structure du projet et les tests</h1>
+      <p class="lead">Les dossiers Maven, les packages, et l'anatomie d'un test JUnit.</p>
+    </section>
+
+<h2 id="la-structure-d-un-projet-et-les-packages"><span class="num">1</span> La structure d'un projet et les packages</h2>
+
+<h3 id="les-dossiers">Les dossiers</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Chaque tiroir de la cuisine a une fonction. Et le matériel de contrôle qualité n'est jamais rangé avec les plats servis : le goûteur goûte le plat, mais le plat ne contient jamais le goûteur.</p>
+</div>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>forge/
+├── pom.xml
+└── src/
+    ├── main/
+    │   ├── java/          ← le code livré
+    │   └── resources/     ← les fichiers non-Java (config, SQL…), copiés tels quels
+    └── test/
+        ├── java/          ← les tests, jamais livrés
+        └── resources/
+target/                    ← généré par Maven : on n'y touche jamais, on ne le commite jamais</code></pre>
+</figure>
+
+<ul>
+<li>Le code de <code>test</code> <strong>voit</strong> le code de <code>main</code>. L'inverse est <strong>faux</strong>.</li>
+<li>Dans IntelliJ : <code>src/main/java</code> apparaît en <strong>bleu</strong>, et <code>src/test/java</code> en <strong>vert</strong>. Si ce n'est pas le cas, le projet n'est pas chargé comme projet Maven. Fais alors clic droit sur <code>pom.xml</code> → <strong>Add as Maven Project</strong>.</li>
+</ul>
+
+<h3 id="les-packages">Les packages</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Ce sont les rayons étiquetés du tiroir. L'étiquette sert aussi de <strong>nom de famille</strong> : « la Béchamel du rayon sauces » n'est pas « la Béchamel du rayon desserts ».</p>
+</div>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<ul>
+<li><strong>Un package, c'est un dossier.</strong> <code>com.maxime.forge</code> correspond à <code>com/maxime/forge/</code>.</li>
+<li><strong>Le vrai nom d'une classe, c'est <code>package.Classe</code>.</strong> Par exemple, <code>java.util.List</code> et <code>java.awt.List</code> ne se confondent pas.</li>
+<li><strong>La convention</strong> : le package de base est <code>groupId</code> + <code>artifactId</code>, donc <code>com.maxime.forge</code>.</li>
+<li><strong>La première ligne de chaque fichier</strong> est <code>package com.maxime.forge;</code>. Elle doit correspondre <strong>exactement</strong> aux dossiers.</li>
+<li><strong>Un test est dans le même package que la classe qu'il teste</strong>, même si les dossiers racines diffèrent.</li>
+</ul>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Le package par défaut</strong> (une classe sans ligne <code>package</code>) est à proscrire :</p>
+</div>
+
+<ul>
+<li>Java <strong>interdit d'importer</strong> une classe du package par défaut depuis un vrai package,</li>
+<li>Spring Boot, lancé depuis le package par défaut, parcourt toutes les classes de toutes les bibliothèques.</li>
+</ul>
+
+<hr>
+
+<h2 id="les-tests-avec-junit"><span class="num">2</span> Les tests avec JUnit</h2>
+
+<h3 id="l-anatomie-d-un-test">L'anatomie d'un test</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Un test est une <strong>fiche de contrôle qualité</strong> : <em>je prépare</em>, <em>je lance</em>, <em>je vérifie</em>. On peut le raconter en une phrase : « <strong>Étant donné</strong> …, <strong>quand</strong> …, <strong>alors</strong> … ».</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>C'est le schéma <strong>Arrange / Act / Assert</strong> :</p>
+</div>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">package com.exemple.shop;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class PriceTest {
+
+    @Test
+    void addsTwentyPercentVat() {
+        // Arrange : préparer
+        double amount = 100.0;
+
+        // Act : agir
+        double result = Price.withVat(amount);
+
+        // Assert : vérifier (attendu, obtenu, marge d'erreur)
+        assertEquals(120.0, result, 0.001);
+    }
+}</code></pre>
+</figure>
+
+<h3 id="les-regles">Les règles</h3>
+
+<ul>
+<li><strong>Le nom de la classe finit par <code>Test</code>.</strong> Sinon Surefire ne la trouve pas, et il ne prévient pas.</li>
+<li><strong>Le fichier porte le nom de la classe</strong> (une règle de Java).</li>
+<li><strong><code>@Test</code> vient de <code>org.junit.jupiter.api.Test</code>.</strong> <code>org.junit.Test</code> est JUnit 4 : ne mélange jamais les deux.</li>
+<li><strong>Une méthode de test</strong> : <code>void</code>, sans paramètre, pas <code>private</code>. <code>public</code> n'est pas nécessaire.</li>
+<li><strong><code>import static</code></strong> permet d'écrire <code>assertEquals(...)</code> au lieu de <code>Assertions.assertEquals(...)</code>.</li>
+<li><strong><code>assertEquals(attendu, obtenu)</code></strong> : l'ordre compte. S'il est inversé, le message d'erreur sera trompeur.</li>
+</ul>
+
+<h3 id="les-double-et-la-marge-d-erreur">Les <code>double</code> et la marge d'erreur</h3>
+
+<p>Un <code>double</code> est une <strong>approximation</strong> : <code>0.1 + 0.2</code> donne <code>0.30000000000000004</code>. Dès qu'une valeur vient d'un <strong>calcul</strong>, on compare avec une marge : <code>assertEquals(101.33, result, 0.01)</code>. Une valeur renvoyée telle quelle, sans calcul, peut se comparer sans marge.</p>
+
+<h3 id="nommer-un-test">Nommer un test</h3>
+
+<p>On nomme un test d'après le <strong>comportement</strong> vérifié, pas d'après les valeurs utilisées.</p>
+
+<ul>
+<li>❌ <code>hundredEuros()</code> : on ne sait pas ce qui est vérifié.</li>
+<li>✅ <code>addsTwentyPercentVat()</code> : on sait immédiatement quelle règle est cassée.</li>
+</ul>
+
+<p><strong>Choisis une forme et garde-la partout.</strong> Forge utilise un verbe à la troisième personne : <code>returnsLiftedWeightForSingleRep</code>, <code>refusesZeroReps</code>.</p>
+
+<p><strong><code>@DisplayName("…")</code></strong> affiche une phrase libre, en français, dans les résultats des tests. Mets-le sur tous les tests d'une classe, ou sur aucun.</p>
+
+<h3 id="les-versions-de-junit">Les versions de JUnit</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Version</th><th>Coordonnées</th><th>Ce qu'on écrit</th></tr></thead>
+<tbody>
+<tr><td>JUnit 3</td><td><code>junit:junit:3.x</code></td><td>la classe <code>extends TestCase</code>, les méthodes commencent par <code>test…</code></td></tr>
+<tr><td>JUnit 4 (2006)</td><td><code>junit:junit:4.x</code></td><td><code>@Test</code> importé de <code>org.junit.Test</code></td></tr>
+<tr><td>JUnit 5 « Jupiter » (2017)</td><td><code>org.junit.jupiter</code></td><td><code>@Test</code> importé de <code>org.junit.jupiter.api.Test</code></td></tr>
+<tr><td>JUnit 6 (2025)</td><td><code>org.junit.jupiter</code></td><td>même API que la 5, nécessite Java 17 au minimum</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>L'API et le moteur sont deux choses distinctes</strong> :</p>
+
+<ul>
+<li><code>junit-jupiter-api</code> contient ce que <strong>tu écris</strong> (<code>@Test</code>, <code>assertEquals</code>…),</li>
+<li><code>junit-jupiter-engine</code> contient ce qui <strong>exécute</strong> les tests,</li>
+<li><code>junit-jupiter</code> <strong>regroupe les deux</strong>. C'est celui qu'on déclare.</li>
+</ul>
+
+<p>C'est la même idée que <strong>JPA</strong>, l'API, et <strong>Hibernate</strong>, le moteur : on y reviendra au module 4.</p>
+
+<h3 id="les-pieges">Les pièges</h3>
+
+<ul>
+<li><div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Un test vide passe.</strong> JUnit le compte comme réussi.</p>
+</div></li>
+<li><div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Fais échouer chaque test au moins une fois</strong> (en cassant exprès le code testé) avant de lui faire confiance.</p>
+</div></li>
+<li>💡 <strong><code>static</code> est adapté à un calcul pur</strong>, qui n'a besoin d'aucun autre objet, comme <code>OneRepMax.estimate</code>. On verra au module 1 pourquoi ce n'est plus le cas dès qu'une classe dépend d'autres classes.</li>
+</ul>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-00-fondations/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

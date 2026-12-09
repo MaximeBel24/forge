@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Le bilan, et écrire dans un fichier · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 1 › Étape 4 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#ce-que-l-injection-de-dependances-apporte-et-ce-qu-elle-n-apporte-pas">1. Ce que l'injection de dépendances apporte (et ce qu'elle n'apporte pas)</a></li>
+      <li><a href="#bonus-ecrire-dans-un-fichier">2. Bonus : écrire dans un fichier</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 1 · objets et dépendances · Étape 4</p>
+      <h1>Le bilan, et écrire dans un fichier</h1>
+      <p class="lead">Ce que l'injection de dépendances apporte (et ce qu'elle n'apporte pas), puis le bonus : écrire dans un fichier.</p>
+    </section>
+
+<div class="callout tech">
+<p>À lire <strong>après</strong> avoir fait les expériences de l'étape 4 : la section 1 donne les conclusions.</p>
+</div>
+
+<h2 id="ce-que-l-injection-de-dependances-apporte-et-ce-qu-elle-n-apporte-pas"><span class="num">1</span> Ce que l'injection de dépendances apporte (et ce qu'elle n'apporte pas)</h2>
+
+<h3 id="elle-apporte-changer-d-implementation-en-une-seule-ligne">Elle apporte : changer d'implémentation en une seule ligne</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>On remplace le haut-parleur de la cuisine par un autre modèle sans toucher à une seule recette.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Ajouter une nouvelle implémentation, c'est <strong>ajouter</strong> une classe et changer <strong>une</strong> ligne dans le point d'assemblage. Le code des services n'est pas modifié. C'est le principe <strong>ouvert/fermé</strong> : un code <strong>ouvert à l'extension</strong> (on ajoute des implémentations), mais <strong>fermé à la modification</strong> (on ne retouche pas ce qui marche). <code>git diff --stat</code> le prouve : le service n'apparaît pas dans la liste des fichiers modifiés.</p>
+</div>
+
+<h3 id="elle-apporte-des-tests-qui-etaient-impossibles">Elle apporte : des tests qui étaient impossibles</h3>
+
+<p>Avec un fake, on peut vérifier ce que le service <strong>annonce</strong>, ce qu'il <strong>n'annonce pas</strong>, et dans <strong>quel ordre</strong> il fait les choses. Par exemple, « une série refusée n'annonce aucun record » protège l'ordre <code>addSet</code> puis notification dans <code>logSet</code>.</p>
+
+<h3 id="elle-n-apporte-pas-un-assemblage-correct-a-coup-sur">Elle n'apporte pas : un assemblage correct à coup sûr</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Le gérant peut toujours se tromper et installer deux frigos.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>L'injection de dépendances <strong>déplace</strong> la responsabilité de l'assemblage vers le point d'assemblage, mais elle ne l'élimine pas. Si <code>Main</code> donne deux repositories différents aux deux services, le bug « Exercice introuvable » revient. C'est pour ça qu'on veut <strong>un seul</strong> point d'assemblage, le plus simple possible. Avec Spring, c'est le conteneur qui s'en charge, et il crée <strong>une seule instance</strong> de chaque bean par défaut.</p>
+</div>
+
+<h3 id="les-dependances-obligatoires-fail-fast-dans-le-constructeur">Les dépendances obligatoires : <em>fail fast</em> dans le constructeur</h3>
+
+<p>Une dépendance <code>null</code> passée au constructeur ne plante pas tout de suite. Elle plante <strong>plus tard</strong>, au premier usage (par exemple au premier record), loin de la cause. On la refuse donc <strong>dès la construction</strong> :</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public LoanService(BookRepository bookRepository, EmailSender emailSender) {
+    this.bookRepository = Objects.requireNonNull(bookRepository, "bookRepository est obligatoire");
+    this.emailSender = Objects.requireNonNull(emailSender, "emailSender est obligatoire");
+}</code></pre>
+</figure>
+
+<p><code>Objects.requireNonNull</code> <strong>renvoie</strong> la valeur reçue si elle n'est pas <code>null</code>. On peut donc vérifier et affecter en une seule ligne.</p>
+
+<div class="callout tech">
+<p>💡 Spring applique le même principe : s'il ne trouve pas une dépendance demandée par un constructeur, <strong>l'application refuse de démarrer</strong>, et le message indique quel type manque. L'erreur apparaît au démarrage, pas en pleine utilisation.</p>
+</div>
+
+<h3 id="et-ensuite-le-module-2">Et ensuite : le module 2</h3>
+
+<p>Aujourd'hui, <code>InMemoryExerciseRepository</code> <strong>perd tout</strong> à l'arrêt du programme. Au module 2, on écrira une vraie base de données à la main, en JDBC : ce sera <strong>une nouvelle implémentation</strong> de <code>ExerciseRepository</code> et de <code>SessionRepository</code>. Grâce à l'étape 3, <strong>les services ne changeront pas d'une ligne</strong>.</p>
+
+<h2 id="bonus-ecrire-dans-un-fichier"><span class="num">2</span> Bonus : écrire dans un fichier</h2>
+
+<h3 id="l-idee">L'idée</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Un fichier, c'est un <strong>cahier rangé sur une étagère</strong> (le disque). Pour y écrire, il faut :</p>
+</div>
+
+<ul>
+<li>connaître son <strong>adresse</strong> : le chemin,</li>
+<li>choisir entre <strong>écrire à la suite</strong> de ce qui existe déjà, ou <strong>arracher toutes les pages</strong> et recommencer,</li>
+<li>prévoir un <strong>plan B</strong>, parce que ça peut rater : étagère verrouillée, cahier introuvable, plus de place.</li>
+</ul>
+
+<p>Contrairement à un <code>System.out.println</code>, ce qui est écrit <strong>reste</strong> après l'arrêt du programme. C'est la première trace de Forge qui survit à un redémarrage.</p>
+
+<h3 id="l-adresse-path">L'adresse : <code>Path</code></h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">Path file = Path.of("audit.log");                    // chemin relatif
+Path other = Path.of("C:/Dev/logs/audit.log");       // chemin absolu
+Path inFolder = folder.resolve("audit.log");         // "audit.log" à l'intérieur du dossier folder</code></pre>
+</figure>
+
+<p>Un chemin <strong>relatif</strong> part du <strong>dossier depuis lequel le programme est lancé</strong>. Depuis IntelliJ, ou depuis un terminal à la racine du projet, c'est la racine du projet.</p>
+
+<h3 id="ecrire-files-writestring-et-ses-options">Écrire : <code>Files.writeString</code> et ses options</h3>
+
+<p><code>Files.writeString(chemin, texte, options...)</code> écrit du texte en <strong>UTF-8</strong>, ce qui conserve les accents. Ce sont les <strong>options</strong> qui décident de ce qui arrive au contenu déjà présent :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Options</th><th>🍳 Image</th><th>Effet</th></tr></thead>
+<tbody>
+<tr><td><em>(aucune)</em></td><td>arracher toutes les pages</td><td>crée le fichier ou <strong>écrase tout son contenu</strong>. ⚠️ C'est le piège classique : chaque écriture efface la précédente.</td></tr>
+<tr><td><code>CREATE, APPEND</code></td><td>écrire à la suite</td><td>crée le fichier s'il n'existe pas, puis <strong>ajoute à la fin</strong></td></tr>
+<tr><td><code>CREATE_NEW</code></td><td>exiger un cahier neuf</td><td>échoue si le fichier existe déjà</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Le retour à la ligne</strong> n'est pas le même selon le système : <code>\r\n</code> sous Windows, <code>\n</code> ailleurs. <code>System.lineSeparator()</code> donne celui du système en cours.</p>
+
+<h3 id="le-plan-b-obligatoire-les-exceptions-verifiees">Le plan B obligatoire : les exceptions vérifiées</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Certaines erreurs sont tellement prévisibles (disque plein, droits insuffisants, réseau coupé) que Java <strong>oblige</strong> à prévoir un plan B.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Java distingue deux familles d'exceptions :</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Famille</th><th>Exemples</th><th>Obligation</th></tr></thead>
+<tbody>
+<tr><td><strong>Non vérifiées</strong> (<em>unchecked</em>, héritent de <code>RuntimeException</code>)</td><td><code>IllegalArgumentException</code>, <code>IllegalStateException</code>, <code>NullPointerException</code></td><td>aucune</td></tr>
+<tr><td><strong>Vérifiées</strong> (<em>checked</em>)</td><td><code>IOException</code>, <code>SQLException</code></td><td>les <strong>attraper</strong> (<code>try / catch</code>) ou les <strong>déclarer</strong> (<code>throws</code>), sinon le code ne compile pas</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Une implémentation ne peut pas déclarer plus d'exceptions vérifiées que son interface.</strong> Si la méthode de l'interface ne déclare pas <code>throws IOException</code>, l'implémentation ne le peut pas non plus. On <strong>emballe</strong> alors l'exception vérifiée dans une exception non vérifiée, <code>UncheckedIOException</code>, <strong>en gardant la cause</strong> (<code>e</code>). La stack trace affichera ainsi la vraie raison de l'échec, dans une section <code>Caused by:</code>.</p>
+</div>
+
+<h3 id="l-exemple-complet">L'exemple complet</h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public class FileAuditLogger implements AuditLogger {
+
+    private final Path file;
+
+    public FileAuditLogger(Path file) {                  // le chemin est injecté (voir plus bas)
+        this.file = Objects.requireNonNull(file, "file est obligatoire");
+    }
+
+    @Override
+    public void log(String event) {
+        String line = LocalDateTime.now() + " ; " + event + System.lineSeparator();
+        try {
+            Files.writeString(file, line, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Écriture impossible dans " + file, e);   // on garde la cause
+        }
+    }
+}</code></pre>
+</figure>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">// Dans Main, le point d'assemblage
+AuditLogger auditLogger = new FileAuditLogger(Path.of("audit.log"));</code></pre>
+</figure>
+
+<p>Les imports viennent de <code>java.nio.file</code> (<code>Path</code>, <code>Files</code>, <code>StandardOpenOption</code>) et de <code>java.io</code> (<code>IOException</code>, <code>UncheckedIOException</code>).</p>
+
+<h3 id="pourquoi-injecter-le-chemin">Pourquoi injecter le chemin ?</h3>
+
+<p>C'est <strong>l'injection de dépendances, encore une fois</strong>. Si le chemin était écrit en dur dans la classe, les tests écriraient dans le vrai fichier du projet. En le recevant par le constructeur, <code>Main</code> choisit le vrai fichier, et un test choisit un fichier <strong>temporaire</strong>.</p>
+
+<h3 id="tester-l-ecriture-tempdir">Tester l'écriture : <code>@TempDir</code></h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">class FileAuditLoggerTest {
+
+    @TempDir                       // import org.junit.jupiter.api.io.TempDir
+    private Path tempDir;          // JUnit crée un dossier vide avant chaque test, puis le supprime
+
+    @Test
+    void appendsOneLinePerEvent() throws IOException {
+        Path file = tempDir.resolve("audit.log");
+        FileAuditLogger logger = new FileAuditLogger(file);
+
+        logger.log("connexion");
+        logger.log("déconnexion");
+
+        List&lt;String&gt; lines = Files.readAllLines(file);
+        assertEquals(2, lines.size());
+        assertTrue(lines.get(1).endsWith("déconnexion"));
+    }
+}</code></pre>
+</figure>
+
+<ul>
+<li><strong>Une méthode de test peut déclarer <code>throws IOException</code>.</strong> Si l'exception survient, le test échoue avec son message, ce qui est exactement ce qu'on veut.</li>
+<li><strong><code>Files.readAllLines</code></strong> relit le fichier, ligne par ligne.</li>
+</ul>
+
+<h3 id="pour-aller-plus-loin-faut-il-faire-planter-le-programme-si-l-ecriture-echoue">Pour aller plus loin : faut-il faire planter le programme si l'écriture échoue ?</h3>
+
+<p>Dans Forge, la série est <strong>déjà enregistrée</strong> quand le notifier est appelé. Si l'écriture du fichier échoue et que l'exception remonte, l'appelant croira que <strong>toute</strong> l'opération a échoué, alors que la série a bien été enregistrée. Pour un effet secondaire comme une annonce, on préfère parfois <strong>attraper l'erreur, la signaler</strong> (avec <code>System.err.println</code>, en attendant un vrai système de logs) <strong>et continuer</strong>. C'est un choix de conception : on y reviendra avec les logs, au module 15.</p>
+
+<p>On retrouvera <code>SQLException</code>, une autre exception vérifiée, dès le module 2.</p>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-01-objets-et-dependances/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

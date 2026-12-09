@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Le nouveau flux Git · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis tp.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 2 › Étape 1 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn " href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#travail-a-faire">Travail à faire</a></li>
+      <li><a href="#casse-le-expres">🔨 Casse-le exprès</a></li>
+      <li><a href="#criteres-de-validation">Critères de validation</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 2 · PostgreSQL et JDBC · Étape 1 · Travaux pratiques</p>
+      <h1>Le nouveau flux Git</h1>
+      <div class="meta"><span class="chip accent">✅ terminé</span></div>
+    </section>
+
+<h2 id="travail-a-faire">Travail à faire</h2>
+
+<p><strong>1. Créer le dépôt sur GitHub</strong></p>
+
+<ul>
+<li>Sur github.com, crée un <strong>New repository</strong> nommé <code>forge</code>.</li>
+<li>Visibilité : à toi de choisir. <strong>Privé</strong> pour l'instant est un bon choix, tu pourras le rendre public quand tu voudras le montrer.</li>
+<li><div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p>Ne coche <strong>rien</strong> : ni README, ni <code>.gitignore</code>, ni licence. Le dépôt doit être <strong>vide</strong>.</p>
+</div></li>
+</ul>
+
+<p><strong>2. Relier ton dépôt local et envoyer <code>main</code></strong></p>
+
+<p>GitHub t'affiche l'URL du dépôt (<code>https://github.com/&lt;ton-pseudo&gt;/forge.git</code>).</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git remote add origin https://github.com/&lt;ton-pseudo&gt;/forge.git</code></pre>
+</figure>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git remote -v</code></pre>
+</figure>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git push -u origin main</code></pre>
+</figure>
+
+<p>Au premier <code>push</code>, une fenêtre de connexion à GitHub s'ouvre dans ton navigateur.</p>
+
+<p><strong>3. Créer la branche du module et l'envoyer</strong></p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git switch -c module-02-postgresql-jdbc</code></pre>
+</figure>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git push -u origin module-02-postgresql-jdbc</code></pre>
+</figure>
+
+<p><strong>4. Ton premier commit conventionnel</strong></p>
+
+<p>Les supports mis à jour (clôture du module 1, ouverture du module 2) ne sont pas encore commités. Ils t'ont suivi sur la nouvelle branche. Commite-les au format conventionnel, puis envoie-les :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git add docs</code></pre>
+</figure>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git commit -m "docs: clôture le module 1 et ouvre le module 2"</code></pre>
+</figure>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git push</code></pre>
+</figure>
+
+<h2 id="casse-le-expres">🔨 Casse-le exprès</h2>
+
+<ol>
+<li>Crée une branche jetable : <code>git switch -c essai</code>.</li>
+<li>Crée un fichier <code>essai.txt</code>, puis commite-le : <code>chore: teste les branches</code>.</li>
+<li>Lance <code>git log --oneline --graph --all</code> et repère tes trois branches.</li>
+<li>Reviens sur la branche du module (<code>git switch module-02-postgresql-jdbc</code>). <strong>À observer</strong> : où est passé <code>essai.txt</code> ?</li>
+<li>Retourne sur <code>essai</code>, puis reviens encore sur la branche du module.</li>
+<li>Supprime la branche jetable avec <code>git branch -d essai</code>. <strong>À observer</strong> : pourquoi Git refuse-t-il ?</li>
+<li>Supprime-la pour de bon avec <code>git branch -D essai</code>.</li>
+<li>Sur GitHub, va dans l'onglet <strong>Code</strong> et ouvre la liste des branches. GitHub te propose peut-être déjà <strong>Compare &amp; pull request</strong> : <strong>ne l'ouvre pas encore</strong>, ce sera pour l'étape 7.</li>
+</ol>
+
+<h2 id="criteres-de-validation">Critères de validation</h2>
+
+<ul class="checklist" data-key="m02-e01-tp-1">
+<li><input type="checkbox" id="m02-e01-tp-1-c1" checked><label for="m02-e01-tp-1-c1">Sur GitHub, <code>main</code> contient tes <strong>10 commits</strong></label></li>
+<li><input type="checkbox" id="m02-e01-tp-1-c2" checked><label for="m02-e01-tp-1-c2"><code>git branch -vv</code> montre <code>module-02-postgresql-jdbc</code> liée à <code>origin/module-02-postgresql-jdbc</code></label></li>
+<li><input type="checkbox" id="m02-e01-tp-1-c3" checked><label for="m02-e01-tp-1-c3">Le commit <code>docs: clôture le module 1 et ouvre le module 2</code> est visible sur GitHub, sur la branche du module</label></li>
+<li><input type="checkbox" id="m02-e01-tp-1-c4" checked><label for="m02-e01-tp-1-c4"><code>git branch</code> ne liste plus que <code>main</code> et <code>module-02-postgresql-jdbc</code> (la branche <code>essai</code> est supprimée)</label></li>
+<li><input type="checkbox" id="m02-e01-tp-1-c5" checked><label for="m02-e01-tp-1-c5"><code>git status</code> est propre</label></li>
+</ul>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-02-postgresql-et-jdbc/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

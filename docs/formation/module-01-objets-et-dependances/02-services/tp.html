@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Les services, version naïve · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis tp.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 1 › Étape 2 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn " href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#travail-a-faire">Travail à faire</a></li>
+      <li><a href="#constats-sans-reparer">Constats (sans réparer)</a></li>
+      <li><a href="#commit">Commit</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 1 · objets et dépendances · Étape 2 · Travaux pratiques</p>
+      <h1>Les services, version naïve</h1>
+      <div class="meta"><span class="chip accent">✅ terminé</span></div>
+    </section>
+
+<h2 id="travail-a-faire">Travail à faire</h2>
+
+<p><strong>Le stockage</strong> : <code>ExerciseRepository</code> et <code>SessionRepository</code> (de simples classes) stockent dans une <code>HashMap&lt;UUID, …&gt;</code>, avec :</p>
+
+<ul>
+<li><code>save(...)</code>,</li>
+<li><code>findById(UUID)</code>, qui renvoie un <code>Optional</code>,</li>
+<li><code>findAll()</code>, qui renvoie une copie.</li>
+</ul>
+
+<p><strong>L'annonce</strong> : <code>RecordNotifier.notifyRecord(Exercise exercise, double estimatedOneRepMax)</code> affiche :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Nouveau record sur Développé couché : 1RM estimé 101,3 kg</code></pre>
+</figure>
+
+<p><strong><code>ExerciseService</code></strong></p>
+
+<ul>
+<li><code>createExercise(String name, MuscleGroup muscleGroup)</code> : créer, ranger, renvoyer.</li>
+</ul>
+
+<p><strong><code>WorkoutService</code></strong></p>
+
+<ul>
+<li><code>startSession(LocalDate date, SessionType type)</code> : créer, ranger, renvoyer.</li>
+<li><p><code>logSet(UUID sessionId, UUID exerciseId, int reps, double weightKg, double rpe)</code> :</p>
+<ol>
+<li>récupérer la séance, sinon lever « Séance introuvable » (méthode privée <code>findSessionOrThrow</code>),</li>
+<li>récupérer l'exercice, sinon lever « Exercice introuvable »,</li>
+<li>créer la <code>SetEntry</code>,</li>
+<li>calculer le meilleur 1RM estimé existant pour cet exercice, toutes séances confondues, <strong>avant</strong> l'ajout (méthode privée <code>findBestOneRepMax</code>, qui compare les exercices <strong>par <code>id</code>, avec <code>equals</code></strong>),</li>
+<li>ajouter la série, puis ranger la séance,</li>
+<li>si le 1RM estimé de la série dépasse ce meilleur, notifier. La première série d'un exercice est un record.</li>
+</ol></li>
+<li><code>finishSession(UUID sessionId)</code> : récupérer, terminer, ranger.</li>
+</ul>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>La règle de l'étape</strong> : chaque service fabrique <strong>lui-même</strong> ses dépendances, avec <code>new</code> dans ses attributs.</p>
+</div>
+
+<p><strong><code>Main</code></strong> : le scénario</p>
+
+<ol>
+<li>Créer « Développé couché » (<code>CHEST</code>) et « Squat » (<code>LEGS</code>) avec <code>ExerciseService</code>.</li>
+<li>Démarrer une séance <code>PUSH</code> aujourd'hui avec <code>WorkoutService</code>.</li>
+<li>Enregistrer 80 kg × 8 @7, 85 kg × 6 @8 et 90 kg × 3 @9 au développé couché.</li>
+<li>Terminer la séance, puis tenter une 4e série <strong>via le service</strong>, dans un <code>try / catch (IllegalStateException e)</code> qui affiche <code>e.getMessage()</code>.</li>
+</ol>
+
+<h2 id="constats-sans-reparer">Constats (sans réparer)</h2>
+
+<ul class="checklist" data-key="m01-e02-tp-1">
+<li><input type="checkbox" id="m01-e02-tp-1-c1" checked><label for="m01-e02-tp-1-c1"><strong>Le scénario plante avec « Exercice introuvable ».</strong> Il y a deux <code>ExerciseRepository</code>, donc deux maps séparées.</label></li>
+<li><input type="checkbox" id="m01-e02-tp-1-c2" checked><label for="m01-e02-tp-1-c2"><strong>Le test « pas de notification » est impossible.</strong> Le notifier ne peut pas être remplacé, et l'exercice ne peut pas être rangé dans le repository du service.</label></li>
+<li><input type="checkbox" id="m01-e02-tp-1-c3" checked><label for="m01-e02-tp-1-c3"><strong>Passer à une base de données obligerait à modifier</strong> les repositories <strong>et</strong> chaque service qui les fabrique.</label></li>
+</ul>
+
+<p>Le test impossible est marqué <code>@Disabled("Impossible tant que le notifier n'est pas remplaçable : étape 3")</code>.</p>
+
+<h2 id="commit">Commit</h2>
+
+<ul>
+<li><code>Ajoute les services (version naïve : chaque service crée ses dépendances)</code></li>
+</ul>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-01-objets-et-dependances/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

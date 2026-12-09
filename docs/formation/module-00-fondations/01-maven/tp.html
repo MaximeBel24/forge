@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Le projet Maven · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis tp.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 0 › Étape 1 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn " href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout no-toc">
+
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 0 · les fondations · Étape 1 · Travaux pratiques</p>
+      <h1>Le projet Maven</h1>
+      <div class="meta"><span class="chip accent">✅ terminé</span></div>
+    </section>
+
+<p><strong>Contexte</strong> : le projet <code>C:\Dev\projects\forge</code> est vide. On veut un projet Maven minimal, avec JUnit pour les tests.</p>
+
+<p><strong>Travail à faire</strong></p>
+
+<ol>
+<li>Ouvre le dossier dans IntelliJ, puis crée <code>pom.xml</code> à la racine. Fais ensuite clic droit sur le fichier → <strong>Add as Maven Project</strong>.</li>
+<li><p><strong>Tape</strong> le <code>pom.xml</code> toi-même. Seul l'en-tête <code>&lt;project xmlns=…&gt;</code> peut être copié-collé.</p>
+<ul>
+<li>GAV : <code>com.maxime</code> / <code>forge</code> / <code>0.1.0-SNAPSHOT</code></li>
+<li>Java : <code>maven.compiler.release</code></li>
+<li>Encodage : UTF-8</li>
+<li>Dépendance : <code>org.junit.jupiter:junit-jupiter</code>, dernière version sur central.sonatype.com, avec le scope adapté</li>
+</ul></li>
+</ol>
+
+<p><strong>Critères de validation</strong></p>
+
+<ul class="checklist" data-key="m00-e01-tp-1">
+<li><input type="checkbox" id="m00-e01-tp-1-c1" checked><label for="m00-e01-tp-1-c1"><code>mvn dependency:tree</code> affiche <code>com.maxime:forge:jar:0.1.0-SNAPSHOT</code> en première ligne</label></li>
+<li><input type="checkbox" id="m00-e01-tp-1-c2" checked><label for="m00-e01-tp-1-c2">JUnit apparaît avec <code>:test</code>, suivi de ses dépendances transitives</label></li>
+<li><input type="checkbox" id="m00-e01-tp-1-c3" checked><label for="m00-e01-tp-1-c3"><code>BUILD SUCCESS</code></label></li>
+</ul>
+
+<p><strong>🔨 Casse-le exprès</strong></p>
+
+<ol>
+<li>Supprime une balise fermante, lance la commande et lis l'erreur.</li>
+<li>Mets une version de JUnit inexistante (<code>99.0.0</code>). Où Maven est-il allé chercher ?</li>
+<li>Lance <code>mvn help:effective-pom</code> et repère <code>src/main/java</code> et <code>maven-surefire-plugin</code>.</li>
+</ol>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-00-fondations/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

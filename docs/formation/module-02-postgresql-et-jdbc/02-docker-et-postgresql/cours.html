@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Docker et PostgreSQL · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 2 › Étape 2 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#pourquoi-une-base-de-donnees">1. Pourquoi une base de données ?</a></li>
+      <li><a href="#docker-livrer-une-application-avec-son-environnement">2. Docker : livrer une application avec son environnement</a></li>
+      <li><a href="#docker-compose-decrire-plutot-que-taper">3. Docker Compose : décrire plutôt que taper</a></li>
+      <li><a href="#les-secrets-le-fichier-env">4. Les secrets : le fichier <code>.env</code></a></li>
+      <li><a href="#se-connecter-avec-psql">5. Se connecter avec psql</a></li>
+      <li><a href="#l-adr-garder-la-trace-d-une-decision">6. L'ADR : garder la trace d'une décision</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 2 · PostgreSQL et JDBC · Étape 2</p>
+      <h1>Docker et PostgreSQL</h1>
+      <p class="lead">Une vraie base de données, lancée en une commande sans rien installer sur Windows, et la trace écrite de ce choix : ton premier ADR.</p>
+    </section>
+
+<h2 id="pourquoi-une-base-de-donnees"><span class="num">1</span> Pourquoi une base de données ?</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Aujourd'hui, Forge prend ses notes sur des <strong>post-it</strong> : les <code>HashMap</code>, perdues dès l'arrêt du programme. Au module 1, tu as aussi écrit dans un <strong>cahier</strong> (<code>records.log</code>) : ça survit à l'arrêt, mais pour retrouver « mon meilleur squat de mars », il faut relire tout le cahier, et rien n'empêche d'y écrire n'importe quoi.</p>
+</div>
+
+<p>Une base de données, c'est une <strong>archive tenue par un archiviste</strong>. Il range chaque fiche à sa place, retrouve n'importe laquelle instantanément, refuse ce qui ne respecte pas les règles, et ne perd rien, même si on coupe le courant au milieu d'une écriture.</p>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Besoin</th><th><code>HashMap</code></th><th>Fichier</th><th>Base de données</th></tr></thead>
+<tbody>
+<tr><td>Survivre à l'arrêt du programme</td><td>❌</td><td>✅</td><td>✅</td></tr>
+<tr><td>Retrouver vite (« toutes mes séries de squat depuis mars »)</td><td>✅, tant que tout tient en mémoire</td><td>❌ il faut tout relire</td><td>✅ requêtes et index</td></tr>
+<tr><td>Faire respecter des règles (« pas de série sans exercice »)</td><td>seulement dans ton code</td><td>❌</td><td>✅ contraintes</td></tr>
+<tr><td>Tout ou rien (« la séance <strong>et</strong> ses séries, ou rien du tout »)</td><td>❌</td><td>❌</td><td>✅ transactions</td></tr>
+<tr><td>Plusieurs écritures en même temps sans rien casser</td><td>❌</td><td>❌</td><td>✅</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Pourquoi PostgreSQL ?</strong> C'est une base <strong>relationnelle</strong> (les données sont rangées dans des tables reliées entre elles), open source, réputée pour sa fiabilité et son respect du standard SQL. C'est aussi la base qu'on retrouvera sur AWS au module 7, et celle qui accueillera la recherche par IA au module 14 grâce à l'extension pgvector. Ce choix est documenté dans l'ADR 0001 (section 6).</p>
+
+<h2 id="docker-livrer-une-application-avec-son-environnement"><span class="num">2</span> Docker : livrer une application avec son environnement</h2>
+
+<h3 id="le-probleme">Le problème</h3>
+
+<p>Installer PostgreSQL directement sur Windows, c'est :</p>
+
+<ul>
+<li>un service qui tourne en permanence sur ta machine,</li>
+<li>une version à mettre à jour à la main,</li>
+<li>une désinstallation pénible,</li>
+<li>et le jour où un collègue, ou le serveur AWS, a une autre version : « ça marche sur ma machine », encore une fois.</li>
+</ul>
+
+<h3 id="l-idee">L'idée</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Tu connais déjà le principe depuis le module 1 : <strong>la classe et l'objet</strong>.</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Docker</th><th>En clair</th><th>Ce que tu connais déjà</th></tr></thead>
+<tbody>
+<tr><td><strong>Image</strong></td><td>un modèle figé : un mini-système Linux avec PostgreSQL déjà installé et configuré</td><td>une <strong>classe</strong> (le moule)</td></tr>
+<tr><td><strong>Conteneur</strong></td><td>une image <strong>en cours d'exécution</strong>, isolée du reste de ta machine</td><td>un <strong>objet</strong> (une instance)</td></tr>
+<tr><td><strong>Docker Hub</strong></td><td>le dépôt public des images</td><td>Maven Central</td></tr>
+<tr><td><strong>Tag</strong> (<code>postgres:18</code>)</td><td>la version d'une image</td><td>la <code>version</code> d'une dépendance</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Comme pour Maven, <strong>on fixe toujours la version</strong>. <code>postgres:latest</code> changerait de version majeure sans prévenir, le jour où une nouvelle sort.</p>
+
+<h3 id="le-conteneur-est-jetable-le-volume-ne-l-est-pas">Le conteneur est jetable, le volume ne l'est pas</h3>
+
+<p>Un conteneur se supprime et se recrée en quelques secondes à partir de son image. Mais <strong>tout ce qu'il a écrit à l'intérieur disparaît avec lui</strong>.</p>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Pour garder les données d'une base, on les range dans un <strong>volume</strong> : un <strong>coffre posé à côté de la cuisine</strong>. On peut démolir la cuisine et la reconstruire, le coffre reste là, avec tout son contenu.</p>
+</div>
+
+<h3 id="les-ports">Les ports</h3>
+
+<p>Le conteneur est isolé, y compris son réseau. PostgreSQL écoute sur le port <strong>5432 à l'intérieur du conteneur</strong>. Pour le joindre depuis ta machine (et bientôt depuis ton code Java), on <strong>publie</strong> ce port :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>"5432:5432"   →   port de ta machine : port du conteneur</code></pre>
+</figure>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>C'est le <strong>passe-plat</strong> entre la cuisine du conteneur et la salle, ta machine. Si le port 5432 était déjà pris chez toi, on écrirait <code>"5433:5432"</code>, et on se connecterait au port 5433.</p>
+</div>
+
+<h2 id="docker-compose-decrire-plutot-que-taper"><span class="num">3</span> Docker Compose : décrire plutôt que taper</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Comme avec Maven : plutôt que de retaper une longue commande à chaque fois, on écrit une <strong>fiche</strong> qui décrit ce qu'on veut, et Compose s'en occupe. <code>compose.yaml</code> est le <code>pom.xml</code> de ton environnement.</p>
+</div>
+
+<h3 id="lire-du-yaml">Lire du YAML</h3>
+
+<ul>
+<li><code>clé: valeur</code></li>
+<li><strong>L'indentation marque l'imbrication</strong>, comme les balises en XML. On utilise des <strong>espaces</strong>, jamais de tabulations.</li>
+<li><code>- élément</code> : un élément de liste.</li>
+<li><code># …</code> : un commentaire.</li>
+<li>Une valeur qui contient <code>:</code> se met entre guillemets (<code>"5432:5432"</code>).</li>
+</ul>
+
+<h3 id="un-exemple-sur-un-autre-sujet-un-blog-avec-mariadb">Un exemple, sur un autre sujet : un blog avec MariaDB</h3>
+
+<figure class="code">
+  <figcaption>YAML</figcaption>
+<pre><code class="language-yaml">services:
+  database:                          # le nom du service, choisi librement
+    image: mariadb:11.4              # l'image et son tag : version fixée
+    environment:                     # variables lues par l'image au PREMIER démarrage
+      MARIADB_DATABASE: ${DB_NAME}   # ${…} : valeur lue dans le fichier .env (section 4)
+      MARIADB_USER: ${DB_USER}
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    ports:
+      - "3306:3306"                  # port de ta machine : port du conteneur
+    volumes:
+      - blog-db-data:/var/lib/mysql  # volume nommé : chemin des données DANS le conteneur
+    healthcheck:                     # comment Docker sait que la base est prête
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  blog-db-data:                      # déclaration du volume nommé</code></pre>
+</figure>
+
+<p><strong>Chaque image a ses propres variables et son propre chemin de données.</strong> Ils sont documentés sur sa page Docker Hub. Pour l'image <code>postgres</code> :</p>
+
+<ul>
+<li><strong>les variables</strong> : <code>POSTGRES_USER</code>, <code>POSTGRES_PASSWORD</code> (obligatoire) et <code>POSTGRES_DB</code>,</li>
+<li><strong>la vérification « prête »</strong> : la commande <code>pg_isready</code>, fournie dans l'image.</li>
+</ul>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Le piège de PostgreSQL 18.</strong> À partir de la version 18, l'image <code>postgres</code> range ses données dans un autre dossier. Le volume doit être monté sur <strong><code>/var/lib/postgresql</code></strong>, et non plus sur <code>/var/lib/postgresql/data</code> comme dans la plupart des tutos écrits pour les versions précédentes. Leçon générale : <strong>les tutos vieillissent, c'est la documentation de l'image qui fait foi.</strong></p>
+</div>
+
+<h3 id="les-commandes-compose">Les commandes Compose</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Commande</th><th>Effet</th></tr></thead>
+<tbody>
+<tr><td><code>docker compose up -d</code></td><td>crée et démarre les services, en arrière-plan (<code>-d</code> pour <em>detached</em>)</td></tr>
+<tr><td><code>docker compose ps</code></td><td>l'état des services : <code>running</code>, <code>healthy</code>…</td></tr>
+<tr><td><code>docker compose logs db</code></td><td>les journaux du service <code>db</code> (<code>-f</code> pour les suivre en direct, <code>Ctrl+C</code> pour sortir)</td></tr>
+<tr><td><code>docker compose exec db &lt;commande&gt;</code></td><td>lance une commande <strong>dans</strong> le conteneur</td></tr>
+<tr><td><code>docker compose stop</code> / <code>start</code></td><td>arrête / redémarre, sans rien supprimer</td></tr>
+<tr><td><code>docker compose down</code></td><td>arrête et <strong>supprime les conteneurs</strong>. Les volumes restent.</td></tr>
+<tr><td><code>docker compose down -v</code></td><td>idem, <strong>et supprime les volumes</strong> : ⚠️ les données sont perdues</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="les-secrets-le-fichier-env"><span class="num">4</span> Les secrets : le fichier <code>.env</code></h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>La combinaison du coffre ne s'écrit pas sur la fiche de mise en place affichée en cuisine.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Compose lit automatiquement un fichier <strong><code>.env</code></strong> placé à côté de <code>compose.yaml</code>, et remplace chaque <code>${NOM}</code> par sa valeur.</p>
+</div>
+
+<ul>
+<li><strong><code>.env</code></strong> contient les vraies valeurs. Il va <strong>dans le <code>.gitignore</code></strong>, et n'est jamais commité.</li>
+<li><strong><code>.env.example</code></strong> contient les mêmes clés avec des valeurs factices. Lui est <strong>commité</strong> : il documente ce qu'il faut renseigner pour lancer le projet.</li>
+</ul>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code># .env.example
+DB_NAME=blog
+DB_USER=blog
+DB_PASSWORD=change-me
+DB_ROOT_PASSWORD=change-me</code></pre>
+</figure>
+
+<p><strong>Pourquoi s'embêter pour une base locale ?</strong> Le mot de passe n'a rien de critique ici. Mais c'est ce réflexe qui protégera tes clés AWS au module 7. Et un secret commité <strong>reste dans l'historique Git</strong>, même après avoir été supprimé du fichier.</p>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Ajoute <code>.env</code> au <code>.gitignore</code> avant de créer le fichier.</strong> Sinon, IntelliJ risque de l'ajouter à Git dès sa création, comme <code>records.log</code> au module 1.</p>
+</div>
+
+<p>💡 <strong><code>$$</code> dans <code>compose.yaml</code>.</strong> Compose remplace lui-même les <code>${…}</code> en lisant le <code>.env</code>. Si tu veux qu'une variable soit lue <strong>par le conteneur</strong>, au moment où la commande s'exécute (par exemple dans un healthcheck), double le dollar : <code>$${POSTGRES_USER}</code>. Compose le transformera en <code>${POSTGRES_USER}</code>, que le conteneur lira dans son propre environnement.</p>
+
+<h2 id="se-connecter-avec-psql"><span class="num">5</span> Se connecter avec psql</h2>
+
+<p><code>psql</code> est le client en ligne de commande de PostgreSQL. Il est déjà présent dans l'image : pas besoin de l'installer sur Windows.</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">docker compose exec db psql -U &lt;utilisateur&gt; -d &lt;base&gt;</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Dans psql</th><th>Effet</th></tr></thead>
+<tbody>
+<tr><td><code>SELECT version();</code></td><td>une requête SQL. Elle se termine <strong>toujours</strong> par <code>;</code></td></tr>
+<tr><td><code>\conninfo</code></td><td>à quelle base, avec quel utilisateur, sur quel port tu es connecté</td></tr>
+<tr><td><code>\l</code></td><td>la liste des bases</td></tr>
+<tr><td><code>\dt</code></td><td>la liste des tables de la base courante</td></tr>
+<tr><td><code>\d nom_table</code></td><td>la structure d'une table</td></tr>
+<tr><td><code>\?</code></td><td>l'aide des commandes psql</td></tr>
+<tr><td><code>\q</code></td><td>quitter</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Les commandes qui commencent par <code>\</code> sont propres à psql. Elles ne font pas partie du SQL et ne prennent pas de <code>;</code>.</p>
+
+<p>💡 <strong>Si Git Bash répond <code>the input device is not a TTY</code></strong>, préfixe la commande par <code>winpty</code>, ou lance-la depuis PowerShell ou le terminal d'IntelliJ.</p>
+
+<h2 id="l-adr-garder-la-trace-d-une-decision"><span class="num">6</span> L'ADR : garder la trace d'une décision</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>C'est le <strong>carnet de bord du chef</strong> : pourquoi on a choisi ce fournisseur plutôt qu'un autre, à quelle date, et en sachant quoi. Six mois plus tard, quand quelqu'un demande « pourquoi on n'a pas pris X ? », la réponse est écrite. Et ce quelqu'un, c'est souvent toi.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Un <strong>ADR</strong> (<em>Architecture Decision Record</em>) est une page courte, au format suivant :</p>
+</div>
+
+<figure class="code">
+  <figcaption>Markdown</figcaption>
+<pre><code class="language-markdown"># 0001. Titre de la décision
+
+- Statut : Accepté
+- Date : 2026-10-07
+
+## Contexte
+Le problème et ses contraintes, sans parler encore de solution.
+
+## Options envisagées
+Chaque option, avec ses avantages et ses inconvénients.
+
+## Décision
+L'option retenue, en une ou deux phrases, et pourquoi.
+
+## Conséquences
+Ce que ça implique : le positif, le négatif, ce qu'il faudra faire.</code></pre>
+</figure>
+
+<p><strong>Les règles :</strong></p>
+
+<ul>
+<li><strong>une décision par ADR</strong>, en une page au maximum,</li>
+<li><strong>numéroté</strong>, dans <code>docs/decisions/</code> (<code>0001-…</code>, <code>0002-…</code>),</li>
+<li><strong>on n'efface jamais un ADR.</strong> Si la décision change, on en écrit un nouveau, et l'ancien passe au statut « Remplacé par 000X ». L'historique des raisonnements reste lisible,</li>
+<li><strong>les statuts possibles</strong> : Proposé, Accepté, Remplacé, Abandonné.</li>
+</ul>
+
+<p><strong>Un exemple, sur un autre sujet :</strong></p>
+
+<figure class="code">
+  <figcaption>Markdown</figcaption>
+<pre><code class="language-markdown"># 0003. Mettre en cache les articles avec Redis
+
+- Statut : Accepté
+- Date : 2026-03-12
+
+## Contexte
+La page d'accueil du blog charge les 20 derniers articles à chaque visite. Aux heures
+de pointe, la base répond en 800 ms et le serveur sature.
+
+## Options envisagées
+- **Cache en mémoire dans l'application** : rien à installer, mais perdu à chaque
+  redémarrage, et pas partagé entre nos deux serveurs.
+- **Redis** : partagé, très rapide, expiration automatique, mais un service de plus
+  à faire tourner et à surveiller.
+- **Seulement ajouter un index** : simple, mais insuffisant (450 ms mesurées).
+
+## Décision
+On utilise Redis, avec une expiration de 5 minutes, parce que l'application tourne
+sur deux serveurs et que le cache doit être partagé entre eux.
+
+## Conséquences
+- La page d'accueil passe sous les 50 ms.
+- Un article publié peut mettre jusqu'à 5 minutes à apparaître.
+- Redis rejoint le `compose.yaml` et la supervision.</code></pre>
+</figure>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-02-postgresql-et-jdbc/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

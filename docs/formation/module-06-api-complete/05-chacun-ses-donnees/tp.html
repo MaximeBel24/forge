@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chacun ses données : isoler les comptes, et Lombok · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 6 › Étape 5 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn" href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#t1">1. Lombok dans Forge</a></li>
+      <li><a href="#t2">2. Sauvegarder la base</a></li>
+      <li><a href="#t3">3. La V7</a></li>
+      <li><a href="#t4">4. Les exercices</a></li>
+      <li><a href="#t5">5. Les séances</a></li>
+      <li><a href="#t6">6. Les statistiques et /me</a></li>
+      <li><a href="#t7">7. Les tests</a></li>
+      <li><a href="#casse">🔨 Casse-le exprès (facultatif)</a></li>
+      <li><a href="#t8">8. Pour de vrai, avec Postman</a></li>
+      <li><a href="#t9">9. Commit, puis réécrire l'historique</a></li>
+      <li><a href="#t10">10. Fermer le module 6</a></li>
+      <li><a href="#criteres">Critères de validation</a></li>
+      <li><a href="#commits">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 6 · Étape 5 · Travaux pratiques</p>
+      <h1>Chacun ses données : isoler les comptes, et Lombok</h1>
+      <p class="lead">D'abord, Lombok remplace les constructeurs, les getters et les loggers que tu tapais à la main, sans changer un seul test. Ensuite, chaque séance et chaque exercice perso reçoit un propriétaire, et l'API ne montre plus à chacun que les siens. Pour finir, tu nettoies l'historique de la branche, et tu fermes le module 6.</p>
+      <div class="meta">
+        <span class="chip accent">✅ Terminé</span>
+        <span class="chip">Branche module-06-api-complete</span>
+        <span class="chip">Cible : 138, puis 172 tests</span>
+      </div>
+    </section>
+
+    <div class="callout rule">
+      <div class="callout-title">🎯 Le déroulé de l'étape</div>
+      <ol>
+        <li><strong>Section 1, seule :</strong> Lombok, sur ton code actuel. Les 138 tests existants, inchangés, prouvent que rien n'a bougé. Un commit à part, <code>refactor</code>, poussé.</li>
+        <li><strong>Préviens-moi :</strong> j'installe alors les tests de l'étape 5. Ils ne compileront qu'à la fin de la section 6 : jusque-là, lance l'application avec <code>-Dmaven.test.skip=true</code>, qui saute leur compilation.</li>
+        <li><strong>Sections 2 à 8 :</strong> la sauvegarde, la V7, le code, les tests, Postman.</li>
+        <li><strong>Sections 9 et 10 :</strong> le commit, la réécriture de l'historique, la pull request, le tag.</li>
+      </ol>
+    </div>
+
+    <p>Les noms de classes, de méthodes et les messages de ce TP sont ceux qu'attendent les tests : recopie-les exactement. Les modèles sont dans le cours, avec la bibliothèque : <code>memberId</code> y devient <code>accountId</code>, <code>Reading</code> devient <code>Workout</code>, <code>Shelf</code> devient <code>Exercise</code>, un rayon « commun » devient un exercice « du catalogue », et <code>/api/librarian</code> devient <code>/api/admin</code>.</p>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t1">
+      <h3><span class="step">1</span> Lombok dans Forge</h3>
+      <div class="files">
+        <span class="chip">pom.xml</span>
+        <span class="chip">lombok.config</span>
+        <span class="chip">14 beans</span>
+        <span class="chip">3 entités</span>
+      </div>
+      <p><strong>Pourquoi :</strong> ne plus taper ce qui ne décide de rien. Et le faire seul, dans un commit à part : si les 138 tests passent sans qu'on y touche, la refonte n'a rien changé (<a href="cours.html#lombok">cours, section 1</a>).</p>
+
+      <p><strong>a. Les deux morceaux de <code>pom.xml</code>.</strong> La dépendance, à la fin de <code>&lt;dependencies&gt;</code>, juste avant <code>&lt;/dependencies&gt;</code> :</p>
+      <figure class="code">
+        <figcaption>XML · pom.xml</figcaption>
+<pre><code class="language-xml">        &lt;dependency&gt;
+            &lt;groupId&gt;org.projectlombok&lt;/groupId&gt;
+            &lt;artifactId&gt;lombok&lt;/artifactId&gt;
+            &lt;optional&gt;true&lt;/optional&gt;
+        &lt;/dependency&gt;</code></pre>
+      </figure>
+      <p>Le plugin, dans <code>&lt;build&gt;&lt;plugins&gt;</code>, <strong>avant</strong> le <code>&lt;plugin&gt;</code> de <code>spring-boot-maven-plugin</code> :</p>
+      <figure class="code">
+        <figcaption>XML · pom.xml</figcaption>
+<pre><code class="language-xml">            &lt;plugin&gt;
+                &lt;groupId&gt;org.apache.maven.plugins&lt;/groupId&gt;
+                &lt;artifactId&gt;maven-compiler-plugin&lt;/artifactId&gt;
+                &lt;configuration&gt;
+                    &lt;annotationProcessorPaths&gt;
+                        &lt;path&gt;
+                            &lt;groupId&gt;org.projectlombok&lt;/groupId&gt;
+                            &lt;artifactId&gt;lombok&lt;/artifactId&gt;
+                        &lt;/path&gt;
+                    &lt;/annotationProcessorPaths&gt;
+                &lt;/configuration&gt;
+            &lt;/plugin&gt;</code></pre>
+      </figure>
+      <p>Recharge Maven dans IntelliJ : l'icône <strong>M</strong> avec une flèche, ou <strong>Maven → Reload All Maven Projects</strong>. Si une bulle <strong>Lombok requires enabled annotation processing</strong> apparaît, clique sur <strong>Enable annotation processing</strong>.</p>
+
+      <p><strong>b. <code>lombok.config</code></strong>, un nouveau fichier à la racine du projet, à côté de <code>pom.xml</code>. Chaque ligne est expliquée dans le <a href="cours.html#lombok">cours</a>, « lombok.config » :</p>
+      <figure class="code">
+        <figcaption>lombok.config</figcaption>
+<pre><code># Lombok s'arrête ici : il ne lit pas d'autre lombok.config dans les dossiers au-dessus du projet.
+config.stopBubbling = true
+
+# Interdits dans Forge. Une entité change par ses méthodes (finish, addSet…), jamais par un setter ;
+# et un toString, un equals ou un hashCode générés lisent tous les champs, listes paresseuses comprises.
+lombok.data.flagUsage = error
+lombok.setter.flagUsage = error
+lombok.toString.flagUsage = error
+lombok.equalsAndHashCode.flagUsage = error
+
+# Un @Qualifier ou un @Value posé sur un champ suit le champ jusqu'au constructeur de @RequiredArgsConstructor.
+lombok.copyableAnnotations += org.springframework.beans.factory.annotation.Qualifier
+lombok.copyableAnnotations += org.springframework.beans.factory.annotation.Value</code></pre>
+      </figure>
+
+      <p><strong>c. Les beans : <code>@RequiredArgsConstructor</code>.</strong> Dans chacune de ces 13 classes, le constructeur ne fait que recopier ses paramètres (avec <code>requireNonNull</code>). Supprime-le, et pose <code>@RequiredArgsConstructor</code> sur la classe, à côté de ses autres annotations. Ne touche pas aux champs : ni à leur ordre, ni à leur <code>final</code>.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Package</th><th>Classes</th></tr></thead>
+          <tbody>
+            <tr><td><code>account</code></td><td><code>AccountService</code>, <code>AdminAccountController</code>, <code>AdminAccountInitializer</code></td></tr>
+            <tr><td><code>exercise</code></td><td><code>ExerciseController</code>, <code>ExerciseService</code></td></tr>
+            <tr><td><code>notification</code></td><td><code>FileRecordNotifier</code></td></tr>
+            <tr><td><code>security</code></td><td><code>AuthController</code>, <code>TokenService</code></td></tr>
+            <tr><td><code>stats</code></td><td><code>StatsController</code>, <code>StatsRepository</code>, <code>StatsService</code></td></tr>
+            <tr><td><code>workout</code></td><td><code>WorkoutController</code>, <code>WorkoutService</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p><strong>d. Les loggers : <code>@Slf4j</code>.</strong> Dans <code>AdminAccountInitializer</code> et <code>ForgeExceptionHandler</code>, supprime la ligne <code>private static final Logger log = LoggerFactory.getLogger(…);</code> et pose <code>@Slf4j</code> sur la classe.</p>
+
+      <p><strong>e. Les entités : <code>@Getter</code> et <code>@NoArgsConstructor(access = AccessLevel.PROTECTED)</code>.</strong> Pose les deux annotations sur la classe, puis supprime :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Entité</th><th>À supprimer</th><th>À garder</th></tr></thead>
+          <tbody>
+            <tr><td><code>Account</code></td><td><code>protected Account()</code>, et les 4 getters</td><td>le constructeur public</td></tr>
+            <tr><td><code>Exercise</code></td><td><code>protected Exercise()</code>, et les 3 getters</td><td>les deux constructeurs publics</td></tr>
+            <tr><td><code>Workout</code></td><td><code>protected Workout()</code>, et les 4 getters <code>getId</code>, <code>getDate</code>, <code>getType</code>, <code>getStatus</code></td><td>le constructeur public, <code>getSets()</code> (il renvoie une copie), et toutes les méthodes métier</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p><strong>f. Les imports.</strong> <code>java.util.Objects</code> ne sert plus dans les beans, ni <code>org.slf4j.Logger</code> et <code>org.slf4j.LoggerFactory</code>. Dans IntelliJ, <strong>Code → Optimize Imports</strong> (<code>Ctrl+Alt+O</code>) les retire du fichier ouvert ; sur le dossier <code>src/main/java</code>, il les retire partout.</p>
+
+      <p><strong>g. Compiler, puis lire ce que Lombok a écrit.</strong> Dans Git Bash, à la racine du projet :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">./mvnw -q clean compile</code></pre>
+      </figure>
+      <p>Attendu : aucune sortie. Une erreur <code>constructor … is already defined</code> désigne un constructeur vide resté à côté de <code>@NoArgsConstructor</code>. Ensuite :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">javap -p target/classes/com/maxime/forge/workout/WorkoutService.class</code></pre>
+      </figure>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Sortie réelle, sur le prototype</figcaption>
+<pre><code>public class com.maxime.forge.workout.WorkoutService {
+  private final com.maxime.forge.workout.WorkoutRepository workoutRepository;
+  private final com.maxime.forge.exercise.ExerciseRepository exerciseRepository;
+  private final com.maxime.forge.notification.RecordNotifier recordNotifier;
+  public com.maxime.forge.workout.Workout startWorkout(java.time.LocalDate, com.maxime.forge.workout.WorkoutType);
+  …
+  public com.maxime.forge.workout.WorkoutService(com.maxime.forge.workout.WorkoutRepository, com.maxime.forge.exercise.ExerciseRepository, com.maxime.forge.notification.RecordNotifier);
+  …
+}</code></pre>
+      </figure>
+      <p>À noter : le constructeur à trois paramètres est là, dans l'ordre des champs. Tu ne l'as pas écrit : Lombok l'a ajouté au <code>.class</code>. Fais de même avec <code>Workout.class</code> : un seul <code>getSets()</code>, et <code>protected com.maxime.forge.workout.Workout();</code> à la fin.</p>
+
+      <p><strong>h. Les 138 tests, sans en changer un seul.</strong></p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">./mvnw clean test</code></pre>
+      </figure>
+      <p>✅ Attendu : <strong><code>Tests run: 138</code></strong>, <code>BUILD SUCCESS</code>. Les tests qui construisent un service à la main, comme <code>new WorkoutService(workoutRepository, exerciseRepository, recordNotifier)</code>, appellent maintenant le constructeur de Lombok.</p>
+      <p class="question">❓ Pose <code>@Setter</code> sur <code>Workout</code>, relance <code>./mvnw -q compile</code>, lis l'erreur, puis retire l'annotation. Quelle ligne de <code>lombok.config</code> l'a produite ? Quelle règle de <code>Workout</code> un <code>setStatus</code> aurait-il permis de contourner ? (<a href="cours.html#lombok">cours, section 1</a>, « Et les setters ? »)</p>
+
+      <p><strong>i. Le commit, seul.</strong> IntelliJ ajoute tout seul les nouveaux fichiers à l'index : on repart d'un index vide, puis on n'ajoute que la refonte.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · un bloc à la fois</figcaption>
+<pre><code class="language-bash">git restore --staged .
+git add pom.xml lombok.config src/main
+git status --short</code></pre>
+      </figure>
+      <p>Attendu : <code>pom.xml</code>, <code>lombok.config</code> et 17 fichiers de <code>src/main</code>, rien d'autre.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git commit -m "refactor: génère constructeurs, getters et loggers avec Lombok"
+git push</code></pre>
+      </figure>
+      <p><strong>Puis préviens-moi :</strong> j'installe les tests de l'étape 5.</p>
+    </section>
+
+    <div class="callout ok">
+      <div class="callout-title">✅ Déjà fait pour toi, après la section 1</div>
+      <p>Les tests de l'étape 5 : deux nouvelles classes (<code>AdminExerciseControllerTest</code>, <code>LinkDataToAccountsMigrationTest</code>), et des tests d'isolation ajoutés dans neuf classes existantes. Chaque classe vide maintenant les quatre tables d'un coup (<a href="cours.html#tests">cours, section 9</a>). Les faux repositories en mémoire, <code>InMemoryWorkoutRepository</code> et <code>InMemoryExerciseRepository</code>, ont les nouvelles méthodes : c'est pourquoi les noms des sections 4 et 5 doivent être exacts.</p>
+    </div>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t2">
+      <h3><span class="step">2</span> Sauvegarder la base</h3>
+      <div class="files"><span class="chip">forge-v6-backup.sql</span></div>
+      <p><strong>Pourquoi :</strong> la V7 va modifier tes vraies séances, au premier démarrage de la section 8. Si quelque chose tourne mal, cette copie remet la base exactement comme avant (<a href="cours.html#migration">cours, section 3</a>).</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · à la racine du projet, la base démarrée (docker compose up -d)</figcaption>
+<pre><code class="language-bash">docker compose exec -T db pg_dump -U forge forge &gt; forge-v6-backup.sql</code></pre>
+      </figure>
+      <p>Deux vérifications :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">grep -c "PostgreSQL database dump complete" forge-v6-backup.sql
+git check-ignore -v forge-v6-backup.sql</code></pre>
+      </figure>
+      <p>Attendu : <code>1</code> (la sauvegarde est allée jusqu'au bout), puis <code>.gitignore:6:*-backup.sql	forge-v6-backup.sql</code> (Git ne la proposera jamais dans un commit : elle contient les empreintes des mots de passe).</p>
+      <details class="solution">
+        <summary>Si un jour il faut revenir à cette sauvegarde</summary>
+        <p>Arrête d'abord l'application. La première commande se connecte à la base <code>postgres</code>, qui existe toujours, pour supprimer <code>forge</code> et la recréer vide. La seconde y rejoue la sauvegarde.</p>
+        <figure class="code terminal">
+          <figcaption>Git Bash · vérifié sur une base jetable</figcaption>
+<pre><code class="language-bash">docker compose exec -T db psql -U forge -d postgres -c "DROP DATABASE forge WITH (FORCE)" -c "CREATE DATABASE forge OWNER forge"
+docker compose exec -T db psql -U forge -d forge -q &lt; forge-v6-backup.sql</code></pre>
+        </figure>
+        <p>Attendu : <code>DROP DATABASE</code>, <code>CREATE DATABASE</code>, puis presque rien. La base est revenue en V6.</p>
+      </details>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t3">
+      <h3><span class="step">3</span> La V7</h3>
+      <div class="files"><span class="chip">db/migration/V7__link_data_to_accounts.sql</span></div>
+      <p><strong>Pourquoi :</strong> donner un propriétaire aux séances, celles d'avant comprises, et un propriétaire facultatif aux exercices. Modèle : <code>V9__link_data_to_members.sql</code>, dans le <a href="cours.html#migration">cours, sections 3</a> et <a href="cours.html#catalogue">4</a>.</p>
+      <p>Dans cet ordre :</p>
+      <ol>
+        <li><strong>Les séances.</strong> Une colonne <code>account_id</code> (<code>uuid</code>, facultative pour l'instant, clé étrangère vers <code>accounts (id)</code>).</li>
+        <li><strong>Le garde-fou</strong> : un bloc <code>DO</code>. S'il existe des séances et aucun compte de rôle <code>'ADMIN'</code>, <code>RAISE EXCEPTION</code> avec ce message exact : <code>V7 : la base contient des séances, mais aucun compte ADMIN pour les recevoir.</code></li>
+        <li><strong>Le remplissage</strong> : toutes les séances reçoivent l'identifiant du premier compte <code>ADMIN</code>, par ordre de <code>username</code>.</li>
+        <li><strong>L'exigence</strong> : <code>account_id</code> devient <code>NOT NULL</code>.</li>
+        <li><strong>L'index « une séance en cours »</strong> : supprime <code>one_workout_in_progress</code>, puis recrée-le, sous le même nom, sur <code>(account_id)</code>, toujours <code>WHERE status = 'IN_PROGRESS'</code>.</li>
+        <li><strong>L'index de la clé étrangère</strong> : <code>workouts_account_id_idx</code>, sur <code>workouts (account_id)</code>.</li>
+        <li><strong>Les exercices.</strong> Une colonne <code>owner_id</code> (<code>uuid</code>, facultative, clé étrangère vers <code>accounts (id)</code>). Les exercices existants forment le catalogue : elle reste vide pour eux.</li>
+        <li><strong>L'unicité du nom</strong> : supprime la contrainte <code>exercises_name_key</code>, puis ajoute <code>exercises_owner_id_name_key</code>, <code>UNIQUE NULLS NOT DISTINCT (owner_id, name)</code>.</li>
+      </ol>
+      <p>Ne démarre pas l'application maintenant : le code Java ne connaît pas encore ces colonnes. La V7 s'appliquera à ta base à la section 8.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t4">
+      <h3><span class="step">4</span> Les exercices</h3>
+      <div class="files">
+        <span class="chip">security/CurrentAccountId.java</span>
+        <span class="chip">exercise/Exercise.java</span>
+        <span class="chip">exercise/ExerciseRepository.java</span>
+        <span class="chip">exercise/ExerciseService.java</span>
+        <span class="chip">exercise/ExerciseResponse.java</span>
+        <span class="chip">exercise/ExerciseController.java</span>
+        <span class="chip">exercise/AdminExerciseController.java</span>
+      </div>
+      <p><strong>Pourquoi :</strong> un catalogue commun, géré par l'admin, et des exercices perso que seul leur propriétaire voit (<a href="cours.html#repository">cours, sections 5</a> à <a href="cours.html#current">7</a>, <code>Shelf</code>).</p>
+      <ol>
+        <li><strong><code>CurrentAccountId</code></strong>, dans <code>com.maxime.forge.security</code> : la méta-annotation du <a href="cours.html#current">cours, section 7</a>, à l'identique, sous ce nom.</li>
+        <li><strong><code>Exercise</code></strong> :
+          <ul>
+            <li>un champ <code>private UUID ownerId;</code> ;</li>
+            <li>les deux constructeurs publics disparaissent. À leur place, un constructeur <code>private Exercise(UUID ownerId, String name, MuscleGroup muscleGroup)</code>, qui tire l'<code>id</code> au hasard et garde les <code>requireNonNull</code> de <code>name</code> et <code>muscleGroup</code> ;</li>
+            <li><code>public static Exercise inCatalog(String name, MuscleGroup muscleGroup)</code> et <code>public static Exercise personal(UUID ownerId, String name, MuscleGroup muscleGroup)</code>. <code>personal</code> refuse un <code>ownerId</code> absent : <code>requireNonNull</code>, message <code>ownerId est obligatoire</code> ;</li>
+            <li><code>public boolean isPersonal()</code>.</li>
+          </ul>
+        </li>
+        <li><strong><code>ExerciseRepository</code></strong> : garde <code>save</code>. Supprime <code>findById</code>, <code>findByName</code>, <code>findAllByOrderByNameAsc</code> et <code>findByNameContainingIgnoreCaseOrderByNameAsc</code> : chacune pouvait renvoyer l'exercice perso d'un autre. À leur place :
+          <ul>
+            <li><code>Optional&lt;Exercise&gt; findVisibleById(UUID exerciseId, UUID accountId)</code>, <code>@Query</code> ;</li>
+            <li><code>List&lt;Exercise&gt; findAllVisible(UUID accountId)</code>, <code>@Query</code>, triée par nom ;</li>
+            <li><code>List&lt;Exercise&gt; searchVisible(UUID accountId, String text)</code>, <code>@Query</code> avec <code>LOCATE</code>, triée par nom ;</li>
+            <li><code>boolean existsByOwnerIdIsNullAndName(String name)</code> et <code>boolean existsByOwnerIdAndName(UUID ownerId, String name)</code>, dérivées.</li>
+          </ul>
+        </li>
+        <li><strong><code>ExerciseService</code></strong> : <code>createExercise</code> et <code>findByName</code> disparaissent. À leur place :
+          <ul>
+            <li><code>Exercise createCatalogExercise(String name, MuscleGroup muscleGroup)</code> : un nom déjà au catalogue, <code>IllegalStateException</code>, message exact <code>Un exercice nommé « Squat » existe déjà</code>, avec le nom reçu ;</li>
+            <li><code>Exercise createPersonalExercise(UUID accountId, String name, MuscleGroup muscleGroup)</code> : le même message si le nom est au catalogue <strong>ou</strong> parmi les exercices perso de ce compte ;</li>
+            <li><code>List&lt;Exercise&gt; listExercises(UUID accountId)</code> et <code>List&lt;Exercise&gt; searchExercises(UUID accountId, String text)</code> ;</li>
+            <li><code>Exercise getExercise(UUID accountId, UUID exerciseId)</code> : invisible pour ce compte, <code>NotFoundException</code>, message <code>Exercice introuvable : </code> suivi de l'identifiant.</li>
+          </ul>
+        </li>
+        <li><strong><code>ExerciseResponse</code></strong> : une quatrième composante, <code>boolean personal</code>, remplie par <code>exercise.isPersonal()</code>.</li>
+        <li><strong><code>ExerciseController</code></strong> : chaque méthode reçoit <code>@CurrentAccountId UUID accountId</code> en premier paramètre. <code>GET</code> (avec ou sans <code>?search</code>) et <code>GET /{exerciseId}</code> passent le compte au service ; <code>POST</code> crée un exercice <strong>perso</strong>, <code>201</code>, <code>Location: /api/exercises/{id}</code>.</li>
+        <li><strong><code>AdminExerciseController</code></strong>, nouveau, sous <code>/api/admin/exercises</code> : <code>POST</code>, qui reçoit un <code>CreateExerciseRequest</code>, appelle <code>createCatalogExercise</code>, et répond <code>201</code>, avec <code>Location: /api/exercises/{id}</code>. Aucune règle de sécurité à écrire : <code>/api/admin/**</code> est déjà réservé à l'admin.</li>
+      </ol>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t5">
+      <h3><span class="step">5</span> Les séances</h3>
+      <div class="files">
+        <span class="chip">workout/Workout.java</span>
+        <span class="chip">workout/WorkoutRepository.java</span>
+        <span class="chip">workout/WorkoutService.java</span>
+        <span class="chip">workout/WorkoutController.java</span>
+      </div>
+      <p><strong>Pourquoi :</strong> chaque séance a un propriétaire, et personne d'autre ne la lit ni ne la modifie (<a href="cours.html#repository">cours, sections 5</a> et <a href="cours.html#service">6</a>, <code>Reading</code>).</p>
+      <ol>
+        <li><strong><code>Workout</code></strong> : un champ <code>private UUID accountId;</code>, entre <code>id</code> et <code>date</code>. Le constructeur devient <code>Workout(UUID accountId, LocalDate date, WorkoutType type)</code>, et refuse un compte absent : <code>requireNonNull</code>, message <code>accountId est obligatoire</code>. <code>@Getter</code> fournit <code>getAccountId()</code>.</li>
+        <li><strong><code>WorkoutRepository</code></strong> : garde <code>save</code>, supprime <code>findById</code>, et remplace les quatre autres :
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Avant</th><th>Après</th></tr></thead>
+              <tbody>
+                <tr><td><code>findWithSetsById(UUID workoutId)</code></td><td><code>findWithSetsByIdAndAccountId(UUID workoutId, UUID accountId)</code>, la même <code>@Query</code>, avec le compte dans le <code>WHERE</code></td></tr>
+                <tr><td><code>existsByStatus(WorkoutStatus status)</code></td><td><code>existsByAccountIdAndStatus(UUID accountId, WorkoutStatus status)</code>, dérivée</td></tr>
+                <tr><td><code>findSetsByExerciseId(UUID exerciseId)</code></td><td><code>findSetsByExerciseIdAndAccountId(UUID exerciseId, UUID accountId)</code></td></tr>
+                <tr><td><code>findSummaries(Pageable pageable)</code></td><td><code>findSummaries(UUID accountId, Pageable pageable)</code>, un <code>WHERE</code> avant le <code>GROUP BY</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </li>
+        <li><strong><code>WorkoutService</code></strong> : chaque méthode, publique ou privée, reçoit <code>UUID accountId</code> en <strong>premier</strong> paramètre, et le passe au repository : <code>startWorkout</code>, <code>logSet</code>, <code>finishWorkout</code>, <code>getWorkout</code>, <code>replaceSet</code>, <code>removeSet</code>, <code>listWorkouts</code>, <code>findBestOneRepMax</code>, <code>getExercise</code>. Les messages ne changent pas. Deux points :
+          <ul>
+            <li>le <code>getExercise</code> privé passe par <code>exerciseRepository.findVisibleById</code> : on ne range pas une série sur l'exercice perso d'un autre ;</li>
+            <li>le record se compare aux séries du compte seulement : <code>findSetsByExerciseIdAndAccountId</code>.</li>
+          </ul>
+        </li>
+        <li><strong><code>WorkoutController</code></strong> : chacune des sept méthodes reçoit <code>@CurrentAccountId UUID accountId</code> en premier paramètre, et le passe au service.</li>
+      </ol>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t6">
+      <h3><span class="step">6</span> Les statistiques et /me</h3>
+      <div class="files">
+        <span class="chip">stats/StatsRepository.java</span>
+        <span class="chip">stats/StatsService.java</span>
+        <span class="chip">stats/StatsController.java</span>
+        <span class="chip">security/AuthController.java</span>
+      </div>
+      <p><strong>Pourquoi :</strong> le volume et la progression ne comptent que tes séances, et la semaine vide reste à zéro (<a href="cours.html#stats">cours, section 8</a>).</p>
+      <ol>
+        <li><strong><code>StatsRepository</code></strong> :
+          <ul>
+            <li><code>weeklyVolume(UUID accountId, LocalDate from, LocalDate to)</code> : la condition <code>w.account_id = :accountId</code> entre dans le <strong><code>ON</code></strong> du <code>LEFT JOIN workouts w</code>, en premier, avant <code>w.status = 'FINISHED'</code>. Et un <code>.param("accountId", accountId)</code> de plus ;</li>
+            <li><code>progression(UUID accountId, UUID exerciseId)</code> : <code>AND w.account_id = :accountId</code> dans le <code>WHERE</code>, puisque la jointure est interne. Et le <code>.param</code>.</li>
+          </ul>
+        </li>
+        <li><strong><code>StatsService</code></strong> : <code>weeklyVolume(UUID accountId, LocalDate from, LocalDate to)</code> et <code>progression(UUID accountId, UUID exerciseId)</code>. La progression vérifie l'exercice par <code>exerciseService.getExercise(accountId, exerciseId)</code> : celui d'un autre répond <code>404</code>.</li>
+        <li><strong><code>StatsController</code></strong> : <code>@CurrentAccountId UUID accountId</code> en premier paramètre des deux méthodes.</li>
+        <li><strong><code>AuthController</code></strong> : <code>me(@CurrentAccountId UUID accountId)</code>, qui renvoie <code>AccountResponse.from(accountService.getAccount(accountId))</code>. L'import de <code>Jwt</code> ne sert plus.</li>
+      </ol>
+      <p>Le code compile maintenant en entier, tests compris. Plus besoin de <code>-Dmaven.test.skip=true</code>.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="t7">
+      <h2><span class="num">7</span> Les tests</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Classe</th><th>Tests</th><th>Ce qu'ils prouvent</th></tr></thead>
+          <tbody>
+            <tr><td><code>LinkDataToAccountsMigrationTest</code></td><td>3</td><td>sur une base en V6 : les séances d'avant vont à l'admin ; sans admin, la V7 s'arrête sur ton message et la base reste en V6 ; une base vide passe</td></tr>
+            <tr><td><code>DatabaseSchemaTest</code></td><td>+2</td><td><code>owner_id</code> facultatif et la contrainte <code>NULLS NOT DISTINCT</code> ; <code>account_id</code> obligatoire et l'index « une séance en cours » par compte</td></tr>
+            <tr><td><code>ExerciseRepositoryTest</code></td><td>+3</td><td>chacun voit le catalogue et les siens, triés ; un nom en double refusé au catalogue et chez un même compte, accepté chez deux comptes ; la base accepte un exercice perso au nom du catalogue (c'est le service qui refuse)</td></tr>
+            <tr><td><code>ExerciseControllerTest</code></td><td>+5</td><td>le <code>POST</code> crée un exercice perso ; la liste et la recherche ignorent les exercices des autres ; l'exercice perso d'un autre répond <code>404</code> ; un nom du catalogue en perso : <code>409</code></td></tr>
+            <tr><td><code>AdminExerciseControllerTest</code></td><td>3</td><td>l'admin ajoute au catalogue (<code>201</code>), un <code>USER</code> reçoit <code>403</code>, un doublon <code>409</code></td></tr>
+            <tr><td><code>WorkoutRepositoryTest</code></td><td>+4</td><td>chaque méthode filtre sur le compte ; une séance sans compte refusée (<code>23502</code>) ; une séance en cours par compte, et non plus pour toute la base</td></tr>
+            <tr><td><code>WorkoutServiceTest</code></td><td>+4</td><td>en mémoire : la séance d'un autre est introuvable ; son exercice perso aussi ; un autre compte démarre sa séance ; les records se comptent par compte</td></tr>
+            <tr><td><code>WorkoutControllerTest</code></td><td>+6</td><td>Clara ne lit, ne modifie, ne liste aucune séance de Julien ; elle ne range pas une série sur l'exercice perso de Julien, mais sur le sien, oui ; chacun sa séance en cours</td></tr>
+            <tr><td><code>StatsRepositoryTest</code></td><td>+2</td><td>le volume ne compte que le compte demandé, et garde ses semaines vides</td></tr>
+            <tr><td><code>StatsControllerTest</code></td><td>+1</td><td>la progression d'un exercice perso d'un autre : <code>404</code></td></tr>
+            <tr><td><code>RecordDetectionIntegrationTest</code></td><td>+1</td><td>le record d'un ami ne t'empêche pas de battre le tien</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">./mvnw clean test</code></pre>
+      </figure>
+      <p>✅ Attendu : <strong><code>Tests run: 172</code></strong>, <code>BUILD SUCCESS</code>.</p>
+      <p>Une erreur de compilation dans <code>InMemoryWorkoutRepository</code> ou <code>InMemoryExerciseRepository</code> désigne presque toujours une méthode de repository dont le nom ou l'ordre des paramètres ne correspond pas aux sections 4 et 5.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="casse">
+      <h2><span class="num">🔨</span> Casse-le exprès (facultatif)</h2>
+      <p>À faire <strong>avant</strong> la section 8, s'il te tente : le second touche à la V7, qui ne doit plus changer une fois appliquée à ta base. Remets chaque fichier exactement comme avant, puis relance <code>./mvnw clean test</code> : 172.</p>
+      <div class="breaker">
+        <h3>1. Le filtre au mauvais endroit</h3>
+        <ol>
+          <li>Dans <code>StatsRepository.weeklyVolume</code>, retire <code>w.account_id = :accountId AND</code> du <code>ON</code>, et ajoute à la place <code>WHERE w.account_id = :accountId</code> juste avant le <code>GROUP BY weeks.week_start</code>.</li>
+          <li>Lance <code>./mvnw test -Dtest=StatsRepositoryTest</code>. Combien de tests échouent ? Lis la liste des semaines que reçoit le premier.</li>
+          <li>Remets la condition dans le <code>ON</code>.</li>
+        </ol>
+        <p class="question">❓ Quelles semaines ont disparu, et pourquoi justement celles-là ? Pourquoi le même déplacement, dans <code>progression</code>, ne changerait-il rien ? (<a href="cours.html#stats">cours, section 8</a>)</p>
+      </div>
+      <div class="breaker">
+        <h3>2. Deux exercices « Squat » au catalogue</h3>
+        <ol>
+          <li>Dans la V7, retire <code>NULLS NOT DISTINCT</code> de la contrainte <code>exercises_owner_id_name_key</code>.</li>
+          <li>Lance <code>./mvnw test -Dtest=ExerciseRepositoryTest,DatabaseSchemaTest</code>. Lis le message de l'échec de <code>refusesDuplicateNameInCatalog</code>.</li>
+          <li>Remets <code>NULLS NOT DISTINCT</code>.</li>
+        </ol>
+        <p class="question">❓ Pourquoi la base accepte-t-elle alors deux exercices du catalogue au même nom, mais toujours pas deux exercices perso au même nom pour un même compte ? Le service aurait-il suffi à les empêcher ? (<a href="cours.html#catalogue">cours, section 4</a>, et <a href="cours.html#service">section 6</a>, la contrainte « en filet »)</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t8">
+      <h3><span class="step">8</span> Pour de vrai, avec Postman</h3>
+      <div class="files">
+        <span class="chip">Postman</span>
+        <span class="chip">src/test/postman/forge.postman_collection.json</span>
+      </div>
+      <p><strong>Pourquoi :</strong> voir ta vraie base recevoir la V7, puis vérifier, avec deux comptes, que chacun reste chez soi. Tu refais d'abord le compte d'essai de l'étape 4, puis un nouveau dossier essaie toutes les portes.</p>
+
+      <p><strong>a. Démarrer.</strong></p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">./mvnw spring-boot:run</code></pre>
+      </figure>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Log réel, sur une copie de ta base</figcaption>
+<pre><code>Current version of schema "public": 6
+Migrating schema "public" to version "7 - link data to accounts"
+Successfully applied 1 migration to schema "public", now at version v7 (execution time 00:00.020s)</code></pre>
+      </figure>
+      <p>Si tu lis à la place <code>aucun compte ADMIN pour les recevoir</code>, ta base n'a pas d'admin : rien n'a changé, elle est restée en V6. Dis-le-moi avant d'aller plus loin.</p>
+
+      <p><strong>b. Regarder ce que la V7 a fait</strong>, dans un second onglet Git Bash :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 2</figcaption>
+<pre><code class="language-bash">docker compose exec db psql -U forge -d forge -c "SELECT a.username, w.status, count(*) AS workouts FROM workouts w JOIN accounts a ON a.id = w.account_id GROUP BY a.username, w.status ORDER BY w.status" -c "SELECT name, owner_id FROM exercises ORDER BY name"</code></pre>
+      </figure>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Résultat réel, sur une copie de ta base</figcaption>
+<pre><code> username |   status    | workouts
+----------+-------------+----------
+ maxime   | FINISHED    |        5
+ maxime   | IN_PROGRESS |        1
+(2 rows)
+
+       name       | owner_id
+------------------+----------
+ Développé couché |
+ …
+(3 rows)</code></pre>
+      </figure>
+      <p>À noter : toutes tes séances sont à ton compte, et tes exercices, <code>owner_id</code> vide, forment le catalogue. Tu peux aussi lancer <code>\d workouts</code> : <code>account_id</code> est <code>not null</code>, et l'index est devenu <code>"one_workout_in_progress" UNIQUE, btree (account_id) WHERE status = 'IN_PROGRESS'::text</code>.</p>
+
+      <p><strong>c. Les deux comptes.</strong> Dans Postman, envoie <code>Connexion admin</code> (dossier <code>04 · Se connecter</code>), puis <code>Créer ami-de-test</code> et <code>Connexion ami-de-test</code> (dossier <code>04 · Compte d'essai</code>). Les variables <code>token</code> et <code>amiToken</code> sont à jour.</p>
+
+      <p><strong>d. Le dossier <code>05 · Chacun ses données</code>.</strong> Sur la collection <code>Forge</code>, <strong>⋯</strong> puis <strong>Add folder</strong>. Dix requêtes, dans cet ordre. Comme à l'étape 4, chaque URL commence par <code>{{baseUrl}}</code>, « hérité » prend le jeton de l'admin, et <strong>c'est toi qui écris les tests</strong> dans <strong>Scripts › Post-response</strong>, sauf les deux morceaux de script donnés plus bas.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Requête</th><th>Appel</th><th>Authorization</th><th>Ton test vérifie</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td><code>Mes séances</code></td><td><code>GET</code>&nbsp;<code class="nowrap">/api/workouts</code></td><td>hérité</td><td>script modèle, ci-dessous</td></tr>
+            <tr><td>2</td><td><code>Séance de l'admin, vue par l'ami</code></td><td><code>GET</code>&nbsp;<code class="nowrap">/api/workouts/{{adminWorkoutId}}</code></td><td>Bearer <code>{{amiToken}}</code></td><td><code>404</code>, et le <code>detail</code> exact, avec l'identifiant</td></tr>
+            <tr><td>3</td><td><code>Séances de l'ami</code></td><td><code>GET</code>&nbsp;<code class="nowrap">/api/workouts</code></td><td>Bearer <code>{{amiToken}}</code></td><td><code>200</code>, et une liste <code>workouts</code> vide</td></tr>
+            <tr><td>4</td><td><code>L'ami démarre une séance</code></td><td><code>POST</code>&nbsp;<code class="nowrap">/api/workouts</code></td><td>Bearer <code>{{amiToken}}</code></td><td><code>201</code> ; et l'<code>id</code> rangé dans <code>amiWorkoutId</code></td></tr>
+            <tr><td>5</td><td><code>Séance de l'ami, vue par l'admin</code></td><td><code>GET</code>&nbsp;<code class="nowrap">/api/workouts/{{amiWorkoutId}}</code></td><td>hérité</td><td><code>404</code>, et le <code>detail</code> exact</td></tr>
+            <tr><td>6</td><td><code>Exercice perso de l'ami</code></td><td><code>POST</code>&nbsp;<code class="nowrap">/api/exercises</code></td><td>Bearer <code>{{amiToken}}</code></td><td><code>201</code>, et <code>personal</code> à <code>true</code></td></tr>
+            <tr><td>7</td><td><code>Exercices vus par l'admin</code></td><td><code>GET</code>&nbsp;<code class="nowrap">/api/exercises</code></td><td>hérité</td><td><code>200</code>, et aucun nom <code>Hip thrust</code> ; puis le morceau de script donné</td></tr>
+            <tr><td>8</td><td><code>L'ami reprend un nom du catalogue</code></td><td><code>POST</code>&nbsp;<code class="nowrap">/api/exercises</code></td><td>Bearer <code>{{amiToken}}</code></td><td><code>409</code>, et le <code>detail</code> exact, avec le nom</td></tr>
+            <tr><td>9</td><td><code>Volume de l'ami</code></td><td><code>GET</code>&nbsp;<code class="nowrap">/api/stats/weekly-volume?from=2026-11-02&amp;to=2026-12-06</code></td><td>Bearer <code>{{amiToken}}</code></td><td><code>200</code>, cinq semaines, chacune à <code>volumeKg</code> <code>0</code></td></tr>
+            <tr><td>10</td><td><code>Catalogue, par l'ami</code></td><td><code>POST</code>&nbsp;<code class="nowrap">/api/admin/exercises</code></td><td>Bearer <code>{{amiToken}}</code></td><td><code>403</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Les corps, en <strong>raw</strong> et <strong>JSON</strong> :</p>
+      <figure class="code">
+        <figcaption>JSON · requête 4, L'ami démarre une séance</figcaption>
+<pre><code class="language-json">{
+  "date": "2026-12-08",
+  "type": "LEGS"
+}</code></pre>
+      </figure>
+      <figure class="code">
+        <figcaption>JSON · requête 6, Exercice perso de l'ami</figcaption>
+<pre><code class="language-json">{
+  "name": "Hip thrust",
+  "muscleGroup": "LEGS"
+}</code></pre>
+      </figure>
+      <figure class="code">
+        <figcaption>JSON · requête 8, L'ami reprend un nom du catalogue</figcaption>
+<pre><code class="language-json">{
+  "name": "{{catalogName}}",
+  "muscleGroup": "CHEST"
+}</code></pre>
+      </figure>
+      <figure class="code">
+        <figcaption>JSON · requête 10, Catalogue, par l'ami</figcaption>
+<pre><code class="language-json">{
+  "name": "Fente bulgare",
+  "muscleGroup": "LEGS"
+}</code></pre>
+      </figure>
+      <p>Le script modèle de la requête 1. Il vérifie la réponse, puis range l'identifiant de ta séance la plus récente, que la requête 2 va réclamer avec le jeton de l'ami :</p>
+      <figure class="code">
+        <figcaption>JavaScript · Scripts › Post-response de Mes séances</figcaption>
+<pre><code class="language-javascript">pm.test("Mes séances : 200, au moins une", function () {
+    pm.response.to.have.status(200);
+    pm.expect(pm.response.json().workouts.length).to.be.above(0);
+});
+
+if (pm.response.code === 200) {
+    pm.environment.set("adminWorkoutId", pm.response.json().workouts[0].id);
+}</code></pre>
+      </figure>
+      <p>Le morceau à mettre <strong>après</strong> ton test, dans la requête 7. Il range le nom d'un exercice du catalogue, que la requête 8 réutilise :</p>
+      <figure class="code">
+        <figcaption>JavaScript · fin du script de Exercices vus par l'admin</figcaption>
+<pre><code class="language-javascript">const catalogExercise = pm.response.json().find(exercise =&gt; !exercise.personal);
+pm.environment.set("catalogName", catalogExercise.name);</code></pre>
+      </figure>
+      <p>Deux outils de plus pour tes tests :</p>
+      <figure class="code" data-no-copy>
+        <figcaption>JavaScript · ce que Postman sait vérifier, suite</figcaption>
+<pre><code class="language-javascript">pm.environment.get("adminWorkoutId");                              // lire une variable
+pm.expect(body.workouts).to.eql([]);                               // une liste vide
+const names = body.map(exercise =&gt; exercise.name);                 // la liste des noms
+pm.expect(names).to.not.include("Hip thrust");                     // un élément absent
+body.weeks.forEach(week =&gt; pm.expect(week.volumeKg).to.eql(0));   // une vérification par élément</code></pre>
+      </figure>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Réponses réelles, sur le prototype</figcaption>
+<pre><code>1  Mes séances · 200
+   {"workouts":[{"id":"8904d3f4-…","date":"2026-12-07","type":"PUSH","status":"IN_PROGRESS","setCount":0},…],"page":0,"hasNext":false}
+
+2  Séance de l'admin, vue par l'ami · 404
+   {"detail":"Séance introuvable : 8904d3f4-fe34-45df-8c51-8978c9d56001","instance":"/api/workouts/8904d3f4-…","status":404,"title":"Not Found"}
+
+3  Séances de l'ami · 200
+   {"workouts":[],"page":0,"hasNext":false}
+
+4  L'ami démarre une séance · 201 · Location: /api/workouts/57c1e031-9990-4452-9ccb-22a31c328dc1
+   {"id":"57c1e031-…","date":"2026-12-08","type":"LEGS","status":"IN_PROGRESS","totalVolume":0.0,"sets":[]}
+
+5  Séance de l'ami, vue par l'admin · 404
+   {"detail":"Séance introuvable : 57c1e031-9990-4452-9ccb-22a31c328dc1",…}
+
+6  Exercice perso de l'ami · 201 · Location: /api/exercises/740f5d1e-…
+   {"id":"740f5d1e-…","name":"Hip thrust","muscleGroup":"LEGS","personal":true}
+
+7  Exercices vus par l'admin · 200
+   [{"id":"4cc3b4cb-…","name":"Développé couché","muscleGroup":"CHEST","personal":false},…]
+
+8  L'ami reprend un nom du catalogue · 409
+   {"detail":"Un exercice nommé « Développé couché » existe déjà","instance":"/api/exercises","status":409,"title":"Conflict"}
+
+9  Volume de l'ami · 200
+   {"weeks":[{"weekStart":"2026-11-02","workouts":0,"volumeKg":0.0,"movingAverageKg":0.0},… 5 semaines]}
+
+10 Catalogue, par l'ami · 403
+   {"detail":"Accès refusé : ton compte n'a pas le droit de faire ça.","instance":"/api/admin/exercises","status":403,"title":"Forbidden"}</code></pre>
+      </figure>
+      <details class="solution">
+        <summary>Une solution, à ouvrir après avoir essayé</summary>
+        <figure class="code">
+          <figcaption>JavaScript · les scripts des requêtes 2 à 10</figcaption>
+<pre><code class="language-javascript">// 2. Séance de l'admin, vue par l'ami
+pm.test("La séance de l'admin, pour l'ami : 404", function () {
+    pm.response.to.have.status(404);
+    pm.expect(pm.response.json().detail)
+        .to.eql("Séance introuvable : " + pm.environment.get("adminWorkoutId"));
+});
+
+// 3. Séances de l'ami
+pm.test("L'ami n'a aucune séance : 200, liste vide", function () {
+    pm.response.to.have.status(200);
+    pm.expect(pm.response.json().workouts).to.eql([]);
+});
+
+// 4. L'ami démarre une séance
+pm.test("L'ami démarre sa séance : 201", function () {
+    pm.response.to.have.status(201);
+});
+
+if (pm.response.code === 201) {
+    pm.environment.set("amiWorkoutId", pm.response.json().id);
+}
+
+// 5. Séance de l'ami, vue par l'admin
+pm.test("La séance de l'ami, pour l'admin : 404", function () {
+    pm.response.to.have.status(404);
+    pm.expect(pm.response.json().detail)
+        .to.eql("Séance introuvable : " + pm.environment.get("amiWorkoutId"));
+});
+
+// 6. Exercice perso de l'ami
+pm.test("Exercice perso : 201, personal à true", function () {
+    pm.response.to.have.status(201);
+    pm.expect(pm.response.json().personal).to.eql(true);
+});
+
+// 7. Exercices vus par l'admin (avant le morceau donné)
+pm.test("L'admin ne voit pas l'exercice de l'ami", function () {
+    pm.response.to.have.status(200);
+    const names = pm.response.json().map(exercise =&gt; exercise.name);
+    pm.expect(names).to.not.include("Hip thrust");
+});
+
+// 8. L'ami reprend un nom du catalogue
+pm.test("Un nom du catalogue, en exercice perso : 409", function () {
+    pm.response.to.have.status(409);
+    pm.expect(pm.response.json().detail)
+        .to.eql("Un exercice nommé « " + pm.environment.get("catalogName") + " » existe déjà");
+});
+
+// 9. Volume de l'ami
+pm.test("Volume de l'ami : cinq semaines, toutes à zéro", function () {
+    pm.response.to.have.status(200);
+    const weeks = pm.response.json().weeks;
+    pm.expect(weeks.length).to.eql(5);
+    weeks.forEach(week =&gt; pm.expect(week.volumeKg).to.eql(0));
+});
+
+// 10. Catalogue, par l'ami
+pm.test("L'ami sur /api/admin/exercises : 403", function () {
+    pm.response.to.have.status(403);
+});</code></pre>
+        </figure>
+      </details>
+      <p class="question">❓ Un test qui passe toujours ne prouve rien. Dans la requête 2, passe l'Authorization sur <strong>Inherit auth from parent</strong>, et renvoie-la : ton test échoue-t-il ? Avec quel statut ? Remets ensuite <code>{{amiToken}}</code>. (Sur le prototype : <code>statut 200 au lieu de 404</code>.)</p>
+      <p class="question">❓ À l'étape 4, la requête 4 répondait <code>409</code> : « Une séance est déjà en cours ». Qu'est-ce qui, dans la V7, la laisse passer maintenant ? (<a href="cours.html#migration">cours, section 3</a>, l'index)</p>
+      <p>Ce dossier ne se rejoue pas tel quel : une seconde fois, la requête 4 recevrait <code>409</code> (l'ami a déjà une séance en cours) et la 6 aussi (<code>Hip thrust</code> existe déjà). Après le nettoyage du point <strong>e</strong>, tout se rejoue, dans l'ordre : <code>Connexion admin</code>, le dossier <code>04 · Compte d'essai</code>, puis celui-ci.</p>
+
+      <p><strong>e. Supprimer le compte d'essai.</strong> D'abord, comme à l'étape 4 :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 2</figcaption>
+<pre><code class="language-bash">docker compose exec db psql -U forge -d forge -c "DELETE FROM accounts WHERE username = 'ami-de-test'"</code></pre>
+      </figure>
+      <figure class="code error">
+        <figcaption>Résultat réel, sur le prototype</figcaption>
+<pre><code>ERROR:  update or delete on table "accounts" violates foreign key constraint "workouts_account_id_fkey" on table "workouts"
+DETAIL:  Key (id)=(34fda94b-091f-426b-9007-0a9e8a1da3b6) is still referenced from table "workouts".</code></pre>
+      </figure>
+      <p>La séance de l'ami pointe vers son compte. Il faut supprimer ses données d'abord, dans une transaction (<a href="cours.html#tests">cours, section 9</a>). Colle ce bloc entier : le <code>&lt;&lt;'SQL'</code> envoie à psql toutes les lignes jusqu'au <code>SQL</code> final.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · onglet 2 · un seul bloc</figcaption>
+<pre><code class="language-bash">docker compose exec -T db psql -U forge -d forge &lt;&lt;'SQL'
+BEGIN;
+DELETE FROM workouts WHERE account_id = (SELECT id FROM accounts WHERE username = 'ami-de-test');
+DELETE FROM exercises WHERE owner_id = (SELECT id FROM accounts WHERE username = 'ami-de-test');
+DELETE FROM accounts WHERE username = 'ami-de-test';
+COMMIT;
+SQL</code></pre>
+      </figure>
+      <p>Attendu : <code>BEGIN</code>, <code>DELETE 1</code> trois fois, <code>COMMIT</code>. Arrête ensuite l'application (<code>Ctrl+C</code> dans l'onglet 1).</p>
+
+      <p><strong>f. Ranger la collection.</strong> Exporte-la comme à l'étape 4 (<strong>⋯</strong>, <strong>More</strong>, <strong>Export collection</strong>, <strong>Collection v2.1</strong>), sur le même fichier : <code>C:\Dev\projects\forge\src\test\postman\forge.postman_collection.json</code>, en acceptant de le remplacer. Puis :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · à la racine du projet</figcaption>
+<pre><code class="language-bash">grep -c "eyJ" src/test/postman/forge.postman_collection.json</code></pre>
+      </figure>
+      <p>Attendu : <code>0</code>, aucun jeton dans le fichier.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t9">
+      <h3><span class="step">9</span> Commit, puis réécrire l'historique</h3>
+      <div class="files"><span class="chip">git</span><span class="chip">VS Code</span></div>
+      <p><strong>Pourquoi :</strong> la branche va partir dans <code>main</code>. Avant, on répare le commit de l'étape 4 au mauvais message, et on fond son <code>fixup!</code> (<a href="cours.html#rebase">cours, section 10</a>).</p>
+
+      <p><strong>a. Le commit de l'étape 5, poussé normalement.</strong></p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · un bloc à la fois</figcaption>
+<pre><code class="language-bash">git restore --staged .
+git add src
+git status --short</code></pre>
+      </figure>
+      <p>Attendu : la V7, ton code, les tests, la collection. Ni <code>forge-v6-backup.sql</code>, ni <code>.env</code>.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git commit -m "feat: rattache les séances et les exercices perso à leur compte"
+git push</code></pre>
+      </figure>
+
+      <p><strong>b. Choisir l'éditeur de git.</strong> Aucun n'est réglé chez toi : git ouvrirait <code>vim</code>. VS Code est installé, et <code>--wait</code> fait attendre git jusqu'à ce que tu fermes l'onglet :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git config --global core.editor "code --wait"</code></pre>
+      </figure>
+
+      <p><strong>c. Lancer le rebase.</strong></p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git rebase -i --autosquash main</code></pre>
+      </figure>
+      <p>VS Code ouvre un fichier <code>git-rebase-todo</code>. Le haut ressemble à ceci, avec tes hashs pour les trois dernières lignes :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Liste réelle, sur une copie de ta branche</figcaption>
+<pre><code>pick 0044383 # test: lance les tests d'intégration avec Testcontainers
+…
+pick 3c1e9db # docs(module-06): ajoute le cours et le TP de l'étape 4, et l'ADR 0005
+pick bb9f3ed # docs(module-06): refait l'essai final de l'étape 4 dans Postman
+fixup 5b414ac # fixup! docs(module-06): refait l'essai final de l'étape 4 dans Postman
+pick 4fc9728 # docs(module-06): refait l'essai final de l'étape 4 dans Postman
+pick 0c46014 # docs(module-06): ajoute le cours et le TP de l'étape 5
+pick 134915a # refactor: génère constructeurs, getters et loggers avec Lombok
+pick 38e6803 # feat: rattache les séances et les exercices perso à leur compte
+
+# Rebase 352dff4..38e6803 onto 352dff4 (19 commands)</code></pre>
+      </figure>
+      <p>Le <code>fixup</code> est déjà à sa place, grâce à <code>--autosquash</code>. Une seule modification : sur la ligne de <code>bb9f3ed</code>, remplace <code>pick</code> par <code>reword</code>. Enregistre (<code>Ctrl+S</code>), puis ferme l'onglet (<code>Ctrl+W</code>).</p>
+      <p>Git rejoue les commits, et s'arrête sur <code>bb9f3ed</code> : VS Code ouvre son message.</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Le message réel, dans l'éditeur (début)</figcaption>
+<pre><code>docs(module-06): refait l'essai final de l'étape 4 dans Postman
+
+# Please enter the commit message for your changes. Lines starting
+# with '#' will be ignored, and an empty message aborts the commit.
+#
+# interactive rebase in progress; onto 352dff4
+# Last commands done (14 commands done):
+#    pick 3c1e9db # docs(module-06): ajoute le cours et le TP de l'étape 4, et l'ADR 0005
+#    reword bb9f3ed # docs(module-06): refait l'essai final de l'étape 4 dans Postman
+# Next commands to do (5 remaining commands):
+#    fixup 5b414ac # fixup! docs(module-06): refait l'essai final de l'étape 4 dans Postman
+#    pick 4fc9728 # docs(module-06): refait l'essai final de l'étape 4 dans Postman
+…
+# Changes to be committed:
+#	modified:   .env.example
+#	modified:   pom.xml
+#	new file:   src/main/java/com/maxime/forge/account/Account.java
+…</code></pre>
+      </figure>
+      <p>La liste des fichiers le confirme : ce commit est bien celui de la sécurité. Remplace la première ligne par :</p>
+      <figure class="code">
+        <figcaption>La nouvelle première ligne</figcaption>
+<pre><code>feat(security): ajoute les comptes et la connexion par jeton JWT</code></pre>
+      </figure>
+      <p>Enregistre, ferme l'onglet. Attendu, à la fin du terminal : <code>Successfully rebased and updated refs/heads/module-06-api-complete.</code></p>
+      <p>Si quelque chose s'est mal passé en cours de route, <code>git rebase --abort</code> remet tout comme avant le rebase.</p>
+
+      <p><strong>d. Vérifier.</strong></p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · un bloc à la fois</figcaption>
+<pre><code class="language-bash">git diff ORIG_HEAD</code></pre>
+      </figure>
+      <p>Attendu : <strong>aucune sortie</strong>. Le code est identique, à l'octet près.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git log --oneline main.. | head -6</code></pre>
+      </figure>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Sortie réelle, sur une copie de ta branche (tes hashs seront différents)</figcaption>
+<pre><code>855a57c feat: rattache les séances et les exercices perso à leur compte
+d6f159f refactor: génère constructeurs, getters et loggers avec Lombok
+a222045 docs(module-06): ajoute le cours et le TP de l'étape 5
+08c845f docs(module-06): refait l'essai final de l'étape 4 dans Postman
+fb0e16e feat(security): ajoute les comptes et la connexion par jeton JWT
+3c1e9db docs(module-06): ajoute le cours et le TP de l'étape 4, et l'ADR 0005</code></pre>
+      </figure>
+      <p>À noter : plus de <code>fixup!</code>, et <code>3c1e9db</code> a gardé son hash, comme tout ce qui précède <code>bb9f3ed</code>. Le commit de la sécurité contient maintenant la collection sous son bon nom :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git log --grep="^feat(security)" --name-only --format="%h %s" | grep -E "^[0-9a-f]{7} |postman"</code></pre>
+      </figure>
+      <p>Attendu : la ligne <code>… feat(security): ajoute les comptes et la connexion par jeton JWT</code>, puis <code>src/test/postman/forge.postman_collection.json</code>.</p>
+
+      <p><strong>e. Pousser l'histoire réécrite.</strong> <code>git status</code> dit maintenant que ta branche et celle de GitHub <code>have diverged</code>, et propose <code>git pull</code>. <strong>Ne le fais pas</strong> : il mêlerait les anciens commits aux nouveaux (<a href="cours.html#rebase">cours, section 10</a>).</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git push --force-with-lease</code></pre>
+      </figure>
+      <p>Attendu : une ligne qui commence par <code>+</code> et finit par <code>(forced update)</code>. Puis <code>git status</code> : <code>Your branch is up to date with 'origin/module-06-api-complete'.</code></p>
+      <p>Si tu lis <code>(stale info)</code> à la place : la branche de GitHub a reçu un commit que tu n'as pas. Rien n'a été écrasé. Arrête-toi là, et dis-le-moi.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t10">
+      <h3><span class="step">10</span> Fermer le module 6</h3>
+      <div class="files"><span class="chip">GitHub</span><span class="chip">git tag</span></div>
+      <p><strong>Pourquoi :</strong> la branche rejoint <code>main</code> par une pull request, et un tag marque la fin du module, comme pour les modules 4 et 5.</p>
+      <p><strong>a. Le bilan.</strong> Quand j'ai relu ton code, j'écris le bilan du module dans son README, et je te donne la commande du commit <code>docs</code>. Pousse-le.</p>
+      <p><strong>b. La pull request</strong>, sur GitHub :</p>
+      <ol>
+        <li>sur la page du dépôt, <strong>Compare &amp; pull request</strong> (ou <strong>Pull requests → New pull request</strong>, base <code>main</code>, compare <code>module-06-api-complete</code>) ;</li>
+        <li>titre : <code>Module 6 : l'API complète</code> ; dans la description, les cinq étapes, une ligne chacune ;</li>
+        <li><strong>Create pull request</strong>, relis l'onglet <strong>Commits</strong> : ton historique propre, sans <code>fixup!</code> ;</li>
+        <li><strong>Merge pull request</strong> (le choix <strong>Create a merge commit</strong>), puis <strong>Confirm merge</strong>, puis <strong>Delete branch</strong>.</li>
+      </ol>
+      <p><strong>c. Le tag, et le ménage</strong>, dans Git Bash :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · un bloc à la fois</figcaption>
+<pre><code class="language-bash">git switch main
+git pull</code></pre>
+      </figure>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git tag -a module-06 -m "Fin du module 6 : l'API complète"
+git push origin module-06</code></pre>
+      </figure>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git branch -d module-06-api-complete
+git fetch --prune</code></pre>
+      </figure>
+      <p><code>git branch -d</code> refuse de supprimer une branche qui n'est pas fusionnée : s'il passe, ton travail est bien dans <code>main</code>. <code>git fetch --prune</code> oublie la branche distante supprimée par GitHub.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="criteres">
+      <h2><span class="num">✓</span> Critères de validation</h2>
+      <div class="progress"><div data-progress-for="m06-e05"></div></div>
+      <p class="progress-label" data-progress-label-for="m06-e05"></p>
+      <ul class="checklist" data-key="m06-e05">
+        <li><input type="checkbox" id="c1" checked><label for="c1">Lombok est installé (<code>pom.xml</code>, <code>lombok.config</code>), les beans et les entités n'ont plus de constructeur ni de getter recopiés à la main, et les <strong>138</strong> tests passent sans changement</label></li>
+        <li><input type="checkbox" id="c2" checked><label for="c2">Le commit <code>refactor</code> de Lombok est seul, et poussé</label></li>
+        <li><input type="checkbox" id="c3" checked><label for="c3"><code>forge-v6-backup.sql</code> existe, complet, et Git l'ignore</label></li>
+        <li><input type="checkbox" id="c4" checked><label for="c4">La V7 est appliquée à <code>forge</code> : tes séances sont à ton compte, tes exercices forment le catalogue</label></li>
+        <li><input type="checkbox" id="c5" checked><label for="c5">Dans Postman, la séance de l'un répond <code>404</code> à l'autre, dans les deux sens ; l'ami a sa propre séance en cours, et ses propres exercices</label></li>
+        <li><input type="checkbox" id="c6" checked><label for="c6">Un nom du catalogue en exercice perso : <code>409</code> ; le catalogue par l'ami : <code>403</code> ; son volume : cinq semaines à zéro</label></li>
+        <li><input type="checkbox" id="c7" checked><label for="c7">Le compte d'essai et ses données sont supprimés, dans une transaction</label></li>
+        <li><input type="checkbox" id="c8"><label for="c8">Tu as écrit les tests du dossier <code>05</code>, et la collection est exportée, sans jeton</label></li>
+        <li><input type="checkbox" id="c9" checked><label for="c9"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 172</code></strong>, <code>BUILD SUCCESS</code></label></li>
+        <li><input type="checkbox" id="c10" checked><label for="c10">L'historique est réécrit : <code>bb9f3ed</code> renommé en <code>feat(security)</code>, le <code>fixup!</code> fondu, <code>git diff ORIG_HEAD</code> vide, et poussé avec <code>--force-with-lease</code></label></li>
+        <li><input type="checkbox" id="c11"><label for="c11">La pull request est fusionnée, et le tag <code>module-06</code> est poussé</label></li>
+        <li><input type="checkbox" id="c12"><label for="c12">(Facultatif) Les deux « casse-le » sont faits, et le code est remis en ordre</label></li>
+      </ul>
+    </section>
+
+    <section id="commits">
+      <h2><span class="num">⎇</span> Commits proposés</h2>
+      <div class="commit"><code>refactor: génère constructeurs, getters et loggers avec Lombok</code></div>
+      <div class="commit"><code>feat: rattache les séances et les exercices perso à leur compte</code></div>
+      <p>Deux commits, parce que ce sont deux changements de nature différente. Le premier ne change aucun comportement : les tests de l'étape 4, intacts, le prouvent. Le second change ce que voit chaque compte, avec ses propres tests. Si un jour un bug apparaît, <code>git bisect</code> saura dire lequel des deux l'a introduit.</p>
+      <p>Et, réécrit à la section 9 : <code>bb9f3ed</code> devient <code>feat(security): ajoute les comptes et la connexion par jeton JWT</code>.</p>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-06-api-complete/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

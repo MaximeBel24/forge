@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JDBC, se connecter et lire · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 2 › Étape 4 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#jdbc-une-prise-standard-et-un-adaptateur-par-base">1. JDBC : une prise standard, et un adaptateur par base</a></li>
+      <li><a href="#ajouter-le-driver-le-scope-runtime">2. Ajouter le driver : le scope <code>runtime</code></a></li>
+      <li><a href="#l-adresse-de-la-base-l-url-jdbc">3. L'adresse de la base : l'URL JDBC</a></li>
+      <li><a href="#les-secrets-dans-le-code-les-variables-d-environnement">4. Les secrets dans le code : les variables d'environnement</a></li>
+      <li><a href="#les-trois-objets-de-jdbc">5. Les trois objets de JDBC</a></li>
+      <li><a href="#raccrocher-le-try-with-resources">6. Raccrocher : le <code>try-with-resources</code></a></li>
+      <li><a href="#les-parametres-ne-jamais-coller-une-valeur-dans-le-texte-sql">7. Les paramètres <code>?</code> : ne jamais coller une valeur dans le texte SQL</a></li>
+      <li><a href="#lire-un-resultset">8. Lire un <code>ResultSet</code></a></li>
+      <li><a href="#sqlexception-une-exception-verifiee">9. <code>SQLException</code> : une exception vérifiée</a></li>
+      <li><a href="#l-exemple-complet-sur-la-bibliotheque">10. L'exemple complet, sur la bibliothèque</a></li>
+      <li><a href="#ce-que-ca-annonce-jpa">11. Ce que ça annonce : JPA</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 2 · PostgreSQL et JDBC · Étape 4</p>
+      <h1>JDBC, se connecter et lire</h1>
+      <p class="lead">Faire parler ton code Java à PostgreSQL : ouvrir une connexion, envoyer une requête avec des paramètres, et lire les lignes du résultat. C'est le moment où ton code et ta base se rejoignent.</p>
+    </section>
+
+<h2 id="jdbc-une-prise-standard-et-un-adaptateur-par-base"><span class="num">1</span> JDBC : une prise standard, et un adaptateur par base</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Java et PostgreSQL ne parlent pas la même langue. Java a donc défini une <strong>prise standard</strong>, la même pour toutes les bases de données : c'est <strong>JDBC</strong>. Chaque éditeur de base fournit l'<strong>adaptateur</strong> qui se branche sur cette prise : c'est le <strong>driver</strong>. Ton code ne parle qu'à la prise. Pour changer de base, on change d'adaptateur, pas de code.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Tu connais déjà ce principe : <strong>une API d'un côté, une implémentation de l'autre</strong>.</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Où tu l'as vu</th><th>L'API (ce que ton code utilise)</th><th>L'implémentation (ce qui fait le travail)</th></tr></thead>
+<tbody>
+<tr><td>Module 0</td><td><code>junit-jupiter-api</code></td><td><code>junit-jupiter-engine</code></td></tr>
+<tr><td>Module 1</td><td>l'interface <code>ExerciseRepository</code></td><td><code>InMemoryExerciseRepository</code></td></tr>
+<tr><td><strong>Maintenant</strong></td><td><strong>JDBC</strong> : <code>java.sql.Connection</code>, <code>PreparedStatement</code>, <code>ResultSet</code>…</td><td><strong>le driver PostgreSQL</strong> : <code>org.postgresql:postgresql</code></td></tr>
+<tr><td>Module 5</td><td>JPA</td><td>Hibernate</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Les classes de JDBC sont dans le package <strong><code>java.sql</code></strong>, fourni avec le JDK : rien à installer. Le driver, lui, est une dépendance Maven.</p>
+
+<p><strong>Comment Java trouve-t-il le driver ?</strong> Au moment de la connexion, <code>DriverManager</code> passe en revue les drivers présents sur le classpath, et choisit celui qui reconnaît l'adresse de la base. Dans les vieux tutos, tu verras une ligne <code>Class.forName("org.postgresql.Driver")</code> : elle est inutile depuis longtemps.</p>
+
+<h2 id="ajouter-le-driver-le-scope-runtime"><span class="num">2</span> Ajouter le driver : le scope <code>runtime</code></h2>
+
+<p>Exemple sur une autre base, MySQL :</p>
+
+<figure class="code">
+  <figcaption>XML</figcaption>
+<pre><code class="language-xml">&lt;dependency&gt;
+    &lt;groupId&gt;com.mysql&lt;/groupId&gt;
+    &lt;artifactId&gt;mysql-connector-j&lt;/artifactId&gt;
+    &lt;version&gt;9.1.0&lt;/version&gt;
+    &lt;scope&gt;runtime&lt;/scope&gt;
+&lt;/dependency&gt;</code></pre>
+</figure>
+
+<p><strong>Pourquoi <code>runtime</code> ?</strong> Ton code n'importe <strong>que</strong> des classes de <code>java.sql</code>, jamais une classe du driver. Il n'a donc <strong>pas besoin du driver pour compiler</strong>, seulement <strong>pour s'exécuter</strong>. C'est exactement l'exemple donné dans le tableau des scopes du module 0 : « <code>runtime</code> : un driver JDBC ».</p>
+
+<p>C'est aussi une protection : avec ce scope, le compilateur t'empêche d'utiliser par erreur une classe propre à PostgreSQL. Ton code reste branché sur la prise standard.</p>
+
+<h2 id="l-adresse-de-la-base-l-url-jdbc"><span class="num">3</span> L'adresse de la base : l'URL JDBC</h2>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>jdbc:postgresql://localhost:5432/forge</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Morceau</th><th>Sens</th></tr></thead>
+<tbody>
+<tr><td><code>jdbc:</code></td><td>« une adresse de base de données, pour Java »</td></tr>
+<tr><td><code>postgresql:</code></td><td>le type de base : c'est ce qui permet à <code>DriverManager</code> de choisir le driver</td></tr>
+<tr><td><code>localhost:5432</code></td><td>la machine et le port. C'est le <strong>port publié</strong> par ton <code>compose.yaml</code></td></tr>
+<tr><td><code>/forge</code></td><td>le nom de la base</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Le nom d'utilisateur et le mot de passe ne font <strong>pas</strong> partie de l'URL : on les donne à part.</p>
+
+<h2 id="les-secrets-dans-le-code-les-variables-d-environnement"><span class="num">4</span> Les secrets dans le code : les variables d'environnement</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Le mot de passe n'est pas écrit sur la fiche de mise en place (le module 2, étape 2). Il n'est pas écrit non plus dans les recettes (le code Java).</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Un programme lit une <strong>variable d'environnement</strong> avec <code>System.getenv("NOM")</code>. Si elle n'existe pas, la méthode renvoie <code>null</code>. Applique le <em>fail fast</em> du module 1 : refuse tout de suite, avec un message clair, plutôt que de laisser un <code>null</code> faire planter le programme plus loin.</p>
+</div>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">private static String requiredEnv(String name) {
+    String value = System.getenv(name);
+    if (value == null || value.isBlank()) {
+        throw new IllegalStateException("Variable d'environnement manquante : " + name);
+    }
+    return value;
+}</code></pre>
+</figure>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Le fichier <code>.env</code> est lu par Docker Compose, pas par Java.</strong> Il faut donc fournir ces variables à ton programme :</p>
+</div>
+
+<ul>
+<li><strong>depuis IntelliJ</strong> : dans la configuration de lancement (<strong>Run → Edit Configurations…</strong>), le champ <strong>Environment variables</strong>. Ce réglage est rangé dans <code>.idea/</code>, ignoré par Git : le mot de passe ne part pas sur GitHub.</li>
+<li><strong>depuis Git Bash</strong> : <code>set -a; source .env; set +a</code> charge toutes les variables du <code>.env</code> dans le terminal. Les commandes lancées ensuite (<code>mvn</code>, <code>java</code>…) en héritent.</li>
+</ul>
+
+<p><strong>Pourquoi psql ne t'a jamais demandé de mot de passe ?</strong> Parce que tu le lançais <strong>à l'intérieur</strong> du conteneur, où l'image fait confiance aux connexions locales. Depuis ton PC, à travers le port publié, le mot de passe est obligatoire.</p>
+
+<h2 id="les-trois-objets-de-jdbc"><span class="num">5</span> Les trois objets de JDBC</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Interroger la base, c'est <strong>téléphoner à l'archiviste</strong> :</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>🍳 Au téléphone</th><th>⚙️ JDBC</th><th>Comment on l'obtient</th></tr></thead>
+<tbody>
+<tr><td>Composer le numéro : la <strong>ligne ouverte</strong></td><td><code>Connection</code></td><td><code>DriverManager.getConnection(url, user, password)</code></td></tr>
+<tr><td>Le <strong>formulaire de demande</strong>, avec des cases à remplir</td><td><code>PreparedStatement</code></td><td><code>connection.prepareStatement("SELECT … WHERE id = ?")</code></td></tr>
+<tr><td>La <strong>pile de fiches</strong> qu'il te renvoie, à lire une par une</td><td><code>ResultSet</code></td><td><code>statement.executeQuery()</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Pour un <code>INSERT</code>, un <code>UPDATE</code> ou un <code>DELETE</code>, on appelle <code>executeUpdate()</code> à la place : il renvoie le <strong>nombre de lignes</strong> touchées. On l'utilisera à l'étape 5.</p>
+
+<h2 id="raccrocher-le-try-with-resources"><span class="num">6</span> Raccrocher : le <code>try-with-resources</code></h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Une ligne ouverte, ça se raccroche. Sinon, l'archiviste reste au téléphone pour rien, et il a un nombre de lignes limité.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Chaque <code>Connection</code> occupe un processus sur le serveur PostgreSQL, qui en accepte 100 par défaut. Chaque <code>ResultSet</code> garde un curseur ouvert. Il faut donc <strong>tout fermer</strong>, <strong>même si une exception survient</strong>.</p>
+</div>
+
+<p>Le <strong><code>try-with-resources</code></strong> s'en charge : tout objet déclaré entre les parenthèses du <code>try</code> est <strong>fermé automatiquement</strong> à la sortie du bloc, dans l'ordre inverse de son ouverture, qu'il y ait eu une exception ou non.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">try (Connection connection = DriverManager.getConnection(url, user, password);
+     PreparedStatement statement = connection.prepareStatement(sql)) {
+    // … utiliser connection et statement
+}   // ← ici : statement est fermé, puis connection, quoi qu'il arrive</code></pre>
+</figure>
+
+<p>Ça fonctionne avec tout objet qui implémente l'interface <code>AutoCloseable</code>, comme les trois objets de JDBC.</p>
+
+<h2 id="les-parametres-ne-jamais-coller-une-valeur-dans-le-texte-sql"><span class="num">7</span> Les paramètres <code>?</code> : ne jamais coller une valeur dans le texte SQL</h2>
+
+<p>Dans une requête, une valeur qui change (l'identifiant d'une séance, un prix minimum…) s'écrit <strong><code>?</code></strong>. On la fournit ensuite, <strong>par sa position</strong> :</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">PreparedStatement statement = connection.prepareStatement(
+        "SELECT title FROM books WHERE genre = ? AND price &lt;= ?");
+statement.setString(1, "NOVEL");                          // 1er ? (on compte à partir de 1)
+statement.setBigDecimal(2, new BigDecimal("10.00"));      // 2e ?</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Pour une valeur de type</th><th>Méthode</th></tr></thead>
+<tbody>
+<tr><td><code>String</code></td><td><code>setString(position, valeur)</code></td></tr>
+<tr><td><code>int</code></td><td><code>setInt(position, valeur)</code></td></tr>
+<tr><td><code>BigDecimal</code></td><td><code>setBigDecimal(position, valeur)</code></td></tr>
+<tr><td><code>UUID</code>, <code>LocalDate</code></td><td><code>setObject(position, valeur)</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>La règle absolue : ne jamais construire une requête en collant des valeurs dans le texte</strong>, comme <code>"… WHERE id = '" + id + "'"</code>. Avec <code>?</code>, le driver envoie la requête et les valeurs <strong>séparément</strong> : une valeur ne peut jamais changer le <strong>sens</strong> de la requête. Coller des valeurs, c'est la porte ouverte à l'<strong>injection SQL</strong>, que tu provoqueras toi-même à l'étape 7.</p>
+</div>
+
+<h2 id="lire-un-resultset"><span class="num">8</span> Lire un <code>ResultSet</code></h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>La pile de fiches se lit avec un <strong>doigt posé sur la fiche courante</strong>, le <strong>curseur</strong>. Au départ, il est <strong>avant</strong> la première fiche. <code>next()</code> l'avance d'une fiche, et renvoie <code>false</code> quand il n'y en a plus.</p>
+</div>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">while (rows.next()) {                                     // tant qu'il reste une ligne
+    UUID id = rows.getObject("id", UUID.class);
+    String title = rows.getString("title");
+}</code></pre>
+</figure>
+
+<p>On lit chaque colonne <strong>par son nom</strong>, avec la méthode qui correspond à son type :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Type SQL</th><th>Lecture en Java</th></tr></thead>
+<tbody>
+<tr><td><code>uuid</code></td><td><code>rows.getObject("id", UUID.class)</code></td></tr>
+<tr><td><code>text</code></td><td><code>rows.getString("name")</code></td></tr>
+<tr><td><code>integer</code></td><td><code>rows.getInt("reps")</code></td></tr>
+<tr><td><code>numeric</code></td><td><code>rows.getBigDecimal("price")</code> : un décimal <strong>exact</strong>, comme en base</td></tr>
+<tr><td><code>date</code></td><td><code>rows.getObject("session_date", LocalDate.class)</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Pour une requête qui renvoie <strong>au plus une ligne</strong>, on remplace le <code>while</code> par un <code>if (rows.next())</code>. C'est là qu'un <code>Optional</code> prend tout son sens : une ligne trouvée, ou une boîte vide.</p>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p>Lire une colonne <strong>avant</strong> le premier <code>next()</code> est une erreur : le curseur n'est encore sur aucune ligne.</p>
+</div>
+
+<h2 id="sqlexception-une-exception-verifiee"><span class="num">9</span> <code>SQLException</code> : une exception vérifiée</h2>
+
+<p>Presque toutes les méthodes de JDBC peuvent lever une <strong><code>SQLException</code></strong> : base injoignable, requête invalide, contrainte violée… C'est une exception <strong>vérifiée</strong> (module 1, étape 4) : il faut l'attraper ou la déclarer.</p>
+
+<ul>
+<li><strong>Dans un <code>main</code> de démonstration</strong>, on peut simplement la déclarer : <code>public static void main(String[] args) throws SQLException</code>.</li>
+<li><strong>Dans un repository</strong> (étape 5), on ne le pourra pas, puisque l'interface ne la déclare pas. On l'emballera, comme l'<code>IOException</code> de ton <code>FileRecordNotifier</code>.</li>
+</ul>
+
+<h2 id="l-exemple-complet-sur-la-bibliotheque"><span class="num">10</span> L'exemple complet, sur la bibliothèque</h2>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public class LibraryDemo {
+
+    public static void main(String[] args) throws SQLException {
+        String url = "jdbc:postgresql://localhost:5432/" + requiredEnv("LIBRARY_DB_NAME");
+        String user = requiredEnv("LIBRARY_DB_USER");
+        String password = requiredEnv("LIBRARY_DB_PASSWORD");
+
+        try (Connection connection = DriverManager.getConnection(url, user, password)) {
+            System.out.println("Connecté à PostgreSQL " + connection.getMetaData().getDatabaseProductVersion());
+
+            String sql = """
+                    SELECT id, title, price
+                    FROM books
+                    WHERE price &gt;= ?
+                    ORDER BY title
+                    """;
+
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setBigDecimal(1, new BigDecimal("5.00"));
+
+                try (ResultSet rows = statement.executeQuery()) {
+                    while (rows.next()) {
+                        UUID id = rows.getObject("id", UUID.class);
+                        String title = rows.getString("title");
+                        BigDecimal price = rows.getBigDecimal("price");
+                        System.out.println(title + " : " + price + " € (" + id + ")");
+                    }
+                }
+            }
+        }
+    }
+
+    private static String requiredEnv(String name) {
+        String value = System.getenv(name);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("Variable d'environnement manquante : " + name);
+        }
+        return value;
+    }
+}</code></pre>
+</figure>
+
+<p><strong><code>"""</code> : un bloc de texte</strong> (Java 15 et plus). Il permet d'écrire une chaîne sur plusieurs lignes, sans <code>+</code> ni <code>\n</code>. C'est idéal pour du SQL, qui reste lisible exactement comme dans psql. L'indentation commune à toutes les lignes est retirée automatiquement.</p>
+
+<h2 id="ce-que-ca-annonce-jpa"><span class="num">11</span> Ce que ça annonce : JPA</h2>
+
+<p>Compte les lignes : pour lire <strong>trois colonnes</strong>, il faut ouvrir une connexion, préparer une requête, fournir le paramètre, avancer le curseur, et recopier <strong>chaque colonne une par une</strong> dans une variable. Et tout ça pour une seule requête.</p>
+
+<p>Imagine maintenant une application avec cinquante tables. C'est exactement ce travail répétitif qu'<strong>Hibernate</strong> fera à ta place au module 4 : transformer les lignes en objets, et les objets en lignes. Le jour où tu l'utiliseras, tu sauras ce qu'il fait en coulisses, puisque tu l'auras fait toi-même.</p>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-02-postgresql-et-jdbc/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

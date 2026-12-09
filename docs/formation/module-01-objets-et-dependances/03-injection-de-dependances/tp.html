@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>L'injection de dépendances · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis tp.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 1 › Étape 3 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn " href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#travail-a-faire">Travail à faire</a></li>
+      <li><a href="#criteres-de-validation">Critères de validation</a></li>
+      <li><a href="#pour-finir">Pour finir</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 1 · objets et dépendances · Étape 3 · Travaux pratiques</p>
+      <h1>L'injection de dépendances</h1>
+      <p class="lead">Valeurs de référence (1RM, volumes) : <a href="../../../assets/md.html?f=formation/module-01-objets-et-dependances/README.md#annexe--les-valeurs-de-référence">annexe du module</a></p>
+      <div class="meta"><span class="chip accent">✅ terminé</span></div>
+    </section>
+
+<h2 id="travail-a-faire">Travail à faire</h2>
+
+<p><strong>1. Les interfaces</strong></p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Interface (le contrat)</th><th>Implémentation</th></tr></thead>
+<tbody>
+<tr><td><code>ExerciseRepository</code></td><td><code>InMemoryExerciseRepository</code></td></tr>
+<tr><td><code>SessionRepository</code></td><td><code>InMemorySessionRepository</code></td></tr>
+<tr><td><code>RecordNotifier</code></td><td><code>ConsoleRecordNotifier</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>La méthode : renommer la classe existante (<code>Shift+F6</code>), écrire l'interface avec le nom libéré, puis ajouter <code>implements</code> et <code>@Override</code>.</p>
+
+<p><strong>2. Les services reçoivent leurs dépendances</strong></p>
+
+<ul>
+<li><code>ExerciseService(ExerciseRepository exerciseRepository)</code></li>
+<li><code>WorkoutService(SessionRepository sessionRepository, ExerciseRepository exerciseRepository, RecordNotifier recordNotifier)</code></li>
+<li>Les attributs sont <code>final</code>, et typés avec les <strong>interfaces</strong>. Il n'y a plus aucun <code>new</code> de repository ou de notifier dans les services.</li>
+</ul>
+
+<p><strong>3. <code>Main</code> devient le point d'assemblage</strong></p>
+
+<p>Une seule instance de chaque dépendance, partagée par les services. Le scénario est inchangé.</p>
+
+<p><strong>4. Les tests de <code>WorkoutService</code></strong></p>
+
+<ul>
+<li>Dans <code>src/test/java</code>, crée <strong><code>FakeRecordNotifier</code></strong>. Il note chaque 1RM annoncé dans une liste, au lieu de l'afficher.</li>
+<li><p>Dans <strong><code>WorkoutServiceTest</code></strong> :</p>
+<ul>
+<li>les attributs : les repositories en mémoire, le fake (déclaré avec le type <strong><code>FakeRecordNotifier</code></strong>) et le service assemblé avec eux,</li>
+<li>un <code>@BeforeEach</code> qui range l'exercice (ou les exercices) dans le repository et démarre une séance,</li>
+<li>retire le <code>@Disabled</code>.</li>
+</ul></li>
+</ul>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Test</th><th>Scénario</th><th>Attendu</th></tr></thead>
+<tbody>
+<tr><td><code>firstSetOfAnExerciseIsARecord</code></td><td>une première série</td><td>1 notification</td></tr>
+<tr><td><code>worseThanRecordDoesNotTriggerNotification</code></td><td>85 × 6 (102 kg), puis 80 × 5 (93,3 kg)</td><td>1 seule notification au total</td></tr>
+<tr><td><code>betterSetTriggersNewRecord</code></td><td>80 × 8 (101,3 kg), puis 85 × 6 (102 kg)</td><td>2 notifications</td></tr>
+<tr><td><code>recordsAreTrackedPerExercise</code></td><td>développé couché 100 × 5 (116,7 kg), puis squat 60 × 5 (70 kg)</td><td>2 notifications : la 1re série de squat est un record</td></tr>
+<tr><td><code>refusesUnknownExercise</code></td><td>un <code>exerciseId</code> jamais rangé</td><td><code>IllegalArgumentException</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p>Pour compter les notifications, utilise <code>.size()</code>. Pour vérifier une valeur : <code>assertEquals(attendu, liste.get(i), 0.01)</code>. Ne compare jamais une <code>List&lt;Double&gt;</code> à <code>List.of(...)</code>.</p>
+</div>
+
+<h2 id="criteres-de-validation">Critères de validation</h2>
+
+<ul class="checklist" data-key="m01-e03-tp-1">
+<li><input type="checkbox" id="m01-e03-tp-1-c1" checked><label for="m01-e03-tp-1-c1">Les interfaces et leurs implémentations sont en place, avec <code>@Override</code></label></li>
+<li><input type="checkbox" id="m01-e03-tp-1-c2" checked><label for="m01-e03-tp-1-c2">Les services reçoivent leurs dépendances par le constructeur</label></li>
+<li><input type="checkbox" id="m01-e03-tp-1-c3" checked><label for="m01-e03-tp-1-c3"><code>Main</code> affiche exactement :
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Nouveau record sur Développé couché : 1RM estimé 101,3 kg
+Nouveau record sur Développé couché : 1RM estimé 102,0 kg
+La séance est terminée, impossible d'ajouter une série</code></pre>
+</figure></label></li>
+<li><input type="checkbox" id="m01-e03-tp-1-c4" checked><label for="m01-e03-tp-1-c4"><code>FakeRecordNotifier</code> note chaque annonce</label></li>
+<li><input type="checkbox" id="m01-e03-tp-1-c5" checked><label for="m01-e03-tp-1-c5">Les 5 tests de <code>WorkoutServiceTest</code> sont écrits et passent</label></li>
+<li><input type="checkbox" id="m01-e03-tp-1-c6" checked><label for="m01-e03-tp-1-c6"><code>mvn test</code> affiche <strong><code>Tests run: 19</code></strong>, <code>BUILD SUCCESS</code>, et <strong>aucun <code>Skipped</code></strong></label></li>
+<li><input type="checkbox" id="m01-e03-tp-1-c7" checked><label for="m01-e03-tp-1-c7">Aucun <code>new</code> de repository ou de notifier en dehors de <code>Main</code> et des tests</label></li>
+</ul>
+
+<h2 id="pour-finir">Pour finir</h2>
+
+<p>Compare avec la version naïve, pour voir ce que l'injection de dépendances a changé :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git diff HEAD --stat</code></pre>
+</figure>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git diff HEAD -- src/main/java/com/maxime/forge/WorkoutService.java</code></pre>
+</figure>
+
+<p>Commit proposé : <code>Injecte les dépendances par constructeur (interfaces et point d'assemblage)</code></p>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-01-objets-et-dependances/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

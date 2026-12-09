@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Travailler comme en équipe · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 2 › Étape 1 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#les-branches">1. Les branches</a></li>
+      <li><a href="#github-le-depot-distant">2. GitHub : le dépôt distant</a></li>
+      <li><a href="#les-commits-conventionnels">3. Les commits conventionnels</a></li>
+      <li><a href="#la-pull-request">4. La pull request</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 2 · PostgreSQL et JDBC · Étape 1</p>
+      <h1>Travailler comme en équipe</h1>
+      <p class="lead">Branches, GitHub, commits conventionnels et pull requests.</p>
+    </section>
+
+<h2 id="les-branches"><span class="num">1</span> Les branches</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>La branche <code>main</code>, c'est <strong>la carte officielle du restaurant</strong> : tout ce qui y figure est servi aux clients, et doit donc toujours fonctionner. On ne teste pas une nouvelle recette directement sur la carte. On l'essaie d'abord dans une <strong>cuisine d'essai</strong> : c'est la <strong>branche</strong>. Quand la recette est au point et que le chef l'a goûtée (la relecture), elle <strong>rejoint la carte</strong> (la fusion).</p>
+</div>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<ul>
+<li>Une <strong>branche</strong> est une <strong>étiquette mobile</strong> posée sur un commit. Chaque nouveau commit fait avancer l'étiquette de la branche sur laquelle tu te trouves.</li>
+<li><strong><code>HEAD</code></strong> désigne l'endroit où tu te trouves en ce moment : la branche active.</li>
+<li>Les commits faits sur une branche <strong>n'existent pas</strong> sur <code>main</code> tant qu'on ne les fusionne pas.</li>
+<li>Changer de branche <strong>change les fichiers</strong> de ton dossier, pour refléter l'état de cette branche.</li>
+</ul>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Commande</th><th>Effet</th></tr></thead>
+<tbody>
+<tr><td><code>git branch</code></td><td>liste les branches locales (<code>*</code> devant la branche active)</td></tr>
+<tr><td><code>git switch -c &lt;nom&gt;</code></td><td>crée une branche <strong>à partir de l'endroit où tu es</strong>, et s'y place</td></tr>
+<tr><td><code>git switch &lt;nom&gt;</code></td><td>se place sur une branche existante</td></tr>
+<tr><td><code>git log --oneline --graph --all</code></td><td>dessine l'historique de <strong>toutes</strong> les branches</td></tr>
+<tr><td><code>git branch -d &lt;nom&gt;</code></td><td>supprime une branche <strong>déjà fusionnée</strong> (refuse sinon, par sécurité)</td></tr>
+<tr><td><code>git branch -D &lt;nom&gt;</code></td><td>supprime une branche <strong>même non fusionnée</strong> : ses commits sont alors perdus</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p>Les modifications <strong>non commitées</strong> suivent quand tu changes de branche. Commite (ou mets de côté) avant de changer, pour ne pas mélanger les sujets.</p>
+</div>
+
+<p><strong>Dans Forge, à partir de maintenant</strong> : chaque module vit sur <strong>sa branche</strong> (<code>module-02-postgresql-jdbc</code>), et <code>main</code> ne reçoit que des modules terminés et relus.</p>
+
+<h2 id="github-le-depot-distant"><span class="num">2</span> GitHub : le dépôt distant</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Ton dépôt Git local, c'est <strong>ton carnet de recettes</strong>, chez toi. GitHub, c'est à la fois :</p>
+</div>
+
+<ul>
+<li>un <strong>coffre-fort en ligne</strong> qui en garde une copie (si ton PC tombe en panne, rien n'est perdu),</li>
+<li>une <strong>salle de réunion</strong> où l'on présente une nouvelle recette avant de l'ajouter à la carte : la pull request,</li>
+<li>une <strong>vitrine</strong> : ton portfolio, le jour où tu rends le dépôt public.</li>
+</ul>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<ul>
+<li>Un <strong>remote</strong> (dépôt distant) est un autre exemplaire du dépôt, ailleurs. Par convention, le principal s'appelle <strong><code>origin</code></strong>.</li>
+<li><strong><code>git push</code></strong> envoie tes commits vers le remote. <strong><code>git pull</code></strong> récupère ceux qui n'y sont pas encore chez toi.</li>
+<li><strong><code>git push -u origin &lt;branche&gt;</code></strong> : le <code>-u</code> lie ta branche locale à celle du remote (<em>upstream</em>). Ensuite, un simple <code>git push</code> ou <code>git pull</code> suffit.</li>
+<li><strong>L'authentification</strong> : Git pour Windows inclut le <em>Git Credential Manager</em>. Au premier <code>push</code> en HTTPS, une fenêtre de connexion à GitHub s'ouvre dans ton navigateur, puis ta session est mémorisée.</li>
+</ul>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Commande</th><th>Effet</th></tr></thead>
+<tbody>
+<tr><td><code>git remote add origin &lt;url&gt;</code></td><td>déclare le dépôt distant</td></tr>
+<tr><td><code>git remote -v</code></td><td>affiche les dépôts distants déclarés</td></tr>
+<tr><td><code>git push -u origin main</code></td><td>envoie <code>main</code> et lie les deux branches (la première fois)</td></tr>
+<tr><td><code>git push</code> / <code>git pull</code></td><td>envoie / récupère, une fois la liaison faite</td></tr>
+<tr><td><code>git branch -vv</code></td><td>montre, pour chaque branche, à quelle branche distante elle est liée</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Créer le dépôt GitHub vide.</strong> Ne coche ni README, ni <code>.gitignore</code>, ni licence à la création. Sinon, GitHub crée un premier commit que ton dépôt local ne connaît pas, et ton premier <code>push</code> sera refusé.</p>
+</div>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Jamais de secret dans un dépôt</strong>, même privé : mots de passe, clés d'API, clés AWS. Un secret commité reste dans l'historique, même après avoir été supprimé du fichier. On verra comment s'en protéger dès l'étape 2, avec le mot de passe de la base.</p>
+</div>
+
+<h2 id="les-commits-conventionnels"><span class="num">3</span> Les commits conventionnels</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Jusqu'ici, tes étiquettes de sauvegarde étaient des phrases libres. Les <strong>commits conventionnels</strong>, c'est une <strong>étiquette normalisée</strong> : un coup d'œil suffit pour savoir s'il s'agit d'une nouveauté, d'une correction ou de documentation. Et un programme sait les lire, lui aussi.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Le format : <code>type(portée): description</code></p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Type</th><th>Quand l'utiliser</th><th>Exemple dans Forge</th></tr></thead>
+<tbody>
+<tr><td><code>feat</code></td><td>une nouvelle fonctionnalité</td><td><code>feat(jdbc): ajoute JdbcExerciseRepository</code></td></tr>
+<tr><td><code>fix</code></td><td>une correction de bug</td><td><code>fix(model): accepte un RPE de 10</code></td></tr>
+<tr><td><code>test</code></td><td>ajout ou modification de tests uniquement</td><td><code>test(workout): vérifie qu'une série refusée n'annonce rien</code></td></tr>
+<tr><td><code>refactor</code></td><td>restructurer le code sans changer son comportement</td><td><code>refactor(workout): extrait findBestOneRepMax</code></td></tr>
+<tr><td><code>docs</code></td><td>documentation</td><td><code>docs(module-02): ajoute le cours de l'étape 1</code></td></tr>
+<tr><td><code>build</code></td><td>build et dépendances</td><td><code>build: ajoute le driver PostgreSQL</code></td></tr>
+<tr><td><code>chore</code></td><td>maintenance qui ne touche pas au code livré</td><td><code>chore(git): ignore records.log</code></td></tr>
+<tr><td><code>ci</code></td><td>intégration continue</td><td>(module 7)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Les règles</strong> :</p>
+
+<ul>
+<li><strong>la portée</strong> (entre parenthèses) est facultative : elle indique la partie du code concernée,</li>
+<li><strong>la description</strong> est à l'impératif (« ajoute », pas « ajouté »), commence par une minuscule, et n'a pas de point final. Le type reste en anglais, mais la description peut être en français,</li>
+<li><strong>un <code>!</code> après le type</strong> (<code>feat!:</code>) signale un changement <strong>qui casse la compatibilité</strong>.</li>
+</ul>
+
+<p><strong>Pourquoi c'est utile</strong> :</p>
+
+<ul>
+<li><strong>l'historique se lit d'un coup d'œil</strong> : <code>git log --oneline</code> devient une liste triée par nature,</li>
+<li><strong>les notes de version s'écrivent toutes seules</strong> à chaque jalon 🏁 : les <code>feat</code> dans « Nouveautés », les <code>fix</code> dans « Corrections »,</li>
+<li><strong>le numéro de version se déduit</strong> : un <code>fix</code> augmente le CORRECTIF, un <code>feat</code> le MINEUR, et un <code>!</code> le MAJEUR. C'est le versionnage sémantique vu au module 0.</li>
+</ul>
+
+<h2 id="la-pull-request"><span class="num">4</span> La pull request</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>La <strong>réunion de dégustation</strong> : tu présentes la nouvelle recette (les modifications de ta branche), le relecteur la goûte et commente, tu ajustes, et seulement ensuite, la recette rejoint la carte.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Une <strong>pull request</strong> (PR) est une <strong>demande de fusion</strong> d'une branche dans <code>main</code>, faite sur GitHub. Elle contient :</p>
+</div>
+
+<ul>
+<li><strong>une description</strong> : ce qui change et pourquoi,</li>
+<li><strong>le diff</strong> complet de la branche,</li>
+<li><strong>les commentaires de relecture</strong>, ligne par ligne,</li>
+<li>plus tard (module 7), <strong>les vérifications automatiques</strong> : les tests doivent passer avant la fusion.</li>
+</ul>
+
+<p>Dans Forge, la pull request du module 2 sera ouverte à la <strong>dernière étape</strong>, une fois tout le module terminé.</p>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-02-postgresql-et-jdbc/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

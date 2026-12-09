@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flyway et la première entité JPA · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 4 › Étape 1 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#le-probleme-que-jpa-resout">1. Le problème que JPA résout</a></li>
+      <li><a href="#flyway-versionner-le-schema">2. Flyway : versionner le schéma</a></li>
+      <li><a href="#l-entite-une-classe-liee-a-une-table">3. L'entité : une classe liée à une table</a></li>
+      <li><a href="#spring-data-le-repository-que-tu-n-ecris-pas">4. Spring Data : le repository que tu n'écris pas</a></li>
+      <li><a href="#ce-que-fait-save">5. Ce que fait <code>save</code></a></li>
+      <li><a href="#voir-le-sql-genere">6. Voir le SQL généré</a></li>
+      <li><a href="#les-erreurs-de-la-base">7. Les erreurs de la base</a></li>
+      <li><a href="#tester-un-repository-spring-data">8. Tester un repository Spring Data</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 4 · JPA, Hibernate, Spring Data et Flyway · Étape 1</p>
+      <h1>Flyway et la première entité JPA</h1>
+      <p class="lead">Versionner le schéma de la base avec Flyway, puis laisser Hibernate écrire le SQL à ta place : ce que sont JPA, Hibernate et Spring Data, comment transformer une classe en entité, et comment obtenir un repository sans écrire son implémentation.</p>
+    </section>
+
+<p>Les exemples portent sur la <strong>bibliothèque</strong>. Le code et les messages cités ont été exécutés avec Spring Boot 4.1.2, Hibernate et PostgreSQL 18.</p>
+
+<h2 id="le-probleme-que-jpa-resout"><span class="num">1</span> Le problème que JPA résout</h2>
+
+<p>Relis ton <code>JdbcExerciseRepository</code> : le SQL y est écrit à la main, et <code>toExercise</code> recopie <strong>chaque colonne dans chaque attribut</strong>. Avec une table, c'est supportable. Avec trente, c'est des centaines de lignes qui répètent la même chose.</p>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Ton code parle en <strong>objets</strong>, la base parle en <strong>tables</strong>. Jusqu'ici, tu faisais toi-même l'<strong>interprète</strong> entre les deux. Hibernate est un <strong>interprète professionnel</strong> : tu lui expliques une fois comment une classe correspond à une table, et il traduit tout seul, dans les deux sens.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Cette traduction s'appelle le <strong>mapping objet-relationnel</strong> (<em>ORM</em>). Trois noms reviennent toujours, et ils ne désignent pas la même chose :</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Nom</th><th>Ce que c'est</th><th>Son rôle</th></tr></thead>
+<tbody>
+<tr><td><strong>JPA</strong> (<em>Jakarta Persistence</em>)</td><td>une <strong>spécification</strong> : des annotations et des interfaces (<code>@Entity</code>, <code>@Id</code>…)</td><td>le contrat</td></tr>
+<tr><td><strong>Hibernate</strong></td><td>une <strong>implémentation</strong> de JPA</td><td>le moteur qui génère et exécute le SQL</td></tr>
+<tr><td><strong>Spring Data JPA</strong></td><td>une couche <strong>au-dessus</strong> de JPA</td><td>écrit les repositories à ta place</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Tu connais ce principe depuis le début de la formation : <strong>une API d'un côté, une implémentation de l'autre</strong>.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Où tu l'as vu</th><th>L'API</th><th>L'implémentation</th></tr></thead>
+<tbody>
+<tr><td>Module 0</td><td><code>junit-jupiter-api</code></td><td><code>junit-jupiter-engine</code></td></tr>
+<tr><td>Module 1</td><td><code>ExerciseRepository</code></td><td><code>InMemoryExerciseRepository</code></td></tr>
+<tr><td>Module 2</td><td>JDBC (<code>java.sql</code>)</td><td>le driver PostgreSQL</td></tr>
+<tr><td><strong>Maintenant</strong></td><td><strong>JPA</strong> (<code>jakarta.persistence</code>)</td><td><strong>Hibernate</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Ton code n'importe que <code>jakarta.persistence.*</code>, jamais une classe d'Hibernate.</p>
+
+<p><strong>Et le SQL, dans tout ça ?</strong> Il ne disparaît pas : Hibernate en génère, et il faut savoir le lire (section 6). C'est pour ça que tu as appris le SQL et JDBC d'abord.</p>
+
+<h2 id="flyway-versionner-le-schema"><span class="num">2</span> Flyway : versionner le schéma</h2>
+
+<h3 id="le-probleme">Le problème</h3>
+
+<p>Ton <code>db/schema.sql</code> commence par des <code>DROP TABLE</code> : le relancer <strong>efface toutes les données</strong>. Et comment ajouter une colonne sur ta base, celle de ton futur serveur AWS, et celle d'un collègue, sans en oublier une ?</p>
+
+<h3 id="l-idee">L'idée</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Flyway, c'est le <strong>carnet d'entretien d'une voiture</strong>. Chaque intervention y est numérotée et datée. Le garagiste regarde la dernière ligne du carnet, et ne fait <strong>que les interventions qui manquent</strong>. On n'efface jamais une ligne : une erreur se corrige par une nouvelle intervention.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Chaque changement de schéma devient une <strong>migration</strong> : un fichier SQL numéroté, versionné dans Git avec le code.</p>
+</div>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>src/main/resources/db/migration/
+├── V1__create_schema.sql
+├── V2__refuse_blank_book_titles.sql
+└── V3__add_book_isbn.sql</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Morceau du nom</th><th>Sens</th></tr></thead>
+<tbody>
+<tr><td><code>V</code></td><td>une migration versionnée</td></tr>
+<tr><td><code>1</code></td><td>le numéro de version, dans l'ordre d'exécution</td></tr>
+<tr><td><code>__</code></td><td><strong>deux</strong> tirets bas : le séparateur</td></tr>
+<tr><td><code>create_schema</code></td><td>une description, reprise dans l'historique</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="ce-qui-se-passe-au-demarrage">Ce qui se passe au démarrage</h3>
+
+<ol>
+<li>Flyway lit la table <strong><code>flyway_schema_history</code></strong>, son carnet d'entretien (il la crée si elle n'existe pas),</li>
+<li>il compare ce carnet aux fichiers de <code>db/migration</code>,</li>
+<li>il exécute <strong>uniquement les migrations manquantes</strong>, dans l'ordre,</li>
+<li>seulement ensuite, Hibernate démarre.</li>
+</ol>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Migrating schema "public" to version "1 - create schema"
+Migrating schema "public" to version "2 - refuse blank exercise names"
+Successfully applied 2 migrations to schema "public", now at version v2</code></pre>
+</figure>
+
+<p><strong>La même application met donc à jour n'importe quelle base</strong> : une base vide reçoit toutes les migrations, une base à jour n'en reçoit aucune.</p>
+
+<h3 id="une-base-qui-existe-deja-le-baseline">Une base qui existe déjà : le <em>baseline</em></h3>
+
+<p>Tes bases <code>forge</code> et <code>forge_test</code> contiennent déjà des tables, sans carnet d'entretien. Flyway refuse d'y toucher :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Found non-empty schema(s) "public" but no schema history table.
+Use baseline() or set baselineOnMigrate to true to initialize the schema history table.</code></pre>
+</figure>
+
+<figure class="code">
+  <figcaption>YAML</figcaption>
+<pre><code class="language-yaml">spring:
+  flyway:
+    baseline-on-migrate: true</code></pre>
+</figure>
+
+<p>Flyway note alors dans le carnet : « cette base est déjà au niveau de la <strong>version 1</strong> ». La V1 n'est pas exécutée, et seules les migrations suivantes le sont :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code> installed_rank | version |         description         |   type
+----------------+---------+-----------------------------+----------
+              1 | 1       | &lt;&lt; Flyway Baseline &gt;&gt;       | BASELINE
+              2 | 2       | refuse blank exercise names | SQL</code></pre>
+</figure>
+
+<p>Sur une base <strong>vide</strong>, le réglage ne change rien : la V1 s'exécute normalement.</p>
+
+<h3 id="la-regle-d-or-on-ne-modifie-jamais-une-migration-deja-appliquee">La règle d'or : on ne modifie jamais une migration déjà appliquée</h3>
+
+<p>Flyway garde une <strong>empreinte</strong> (<em>checksum</em>) de chaque migration exécutée. Si le fichier change, l'application refuse de démarrer :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Migration checksum mismatch for migration version 2
+-&gt; Applied to database : 1874610122
+-&gt; Resolved locally    : -1660492958
+Either revert the changes to the migration, or run repair to update the schema history.</code></pre>
+</figure>
+
+<p><strong>Pour corriger une erreur, on écrit une nouvelle migration</strong> (<code>V3__…</code>). Une migration appliquée sur ta machine l'est peut-être aussi en production : la réécrire donnerait deux bases différentes pour un même numéro.</p>
+
+<h3 id="les-dependances">Les dépendances</h3>
+
+<figure class="code">
+  <figcaption>XML</figcaption>
+<pre><code class="language-xml">&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-starter-flyway&lt;/artifactId&gt;
+&lt;/dependency&gt;
+&lt;dependency&gt;
+    &lt;groupId&gt;org.flywaydb&lt;/groupId&gt;
+    &lt;artifactId&gt;flyway-database-postgresql&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</figure>
+
+<p>Le second module contient le support de PostgreSQL. Sans lui : <code>Unsupported Database: PostgreSQL 18.6</code>.</p>
+
+<h3 id="qui-gere-le-schema-ddl-auto">Qui gère le schéma : <code>ddl-auto</code></h3>
+
+<p>Hibernate sait aussi créer les tables lui-même. <strong>Avec Flyway, on le lui interdit</strong> : il n'y a qu'un seul responsable du schéma.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th><code>spring.jpa.hibernate.ddl-auto</code></th><th>Effet</th><th>Usage</th></tr></thead>
+<tbody>
+<tr><td><code>validate</code> ✅</td><td><strong>vérifie</strong> que les entités correspondent aux tables, sans rien modifier</td><td>avec Flyway</td></tr>
+<tr><td><code>none</code></td><td>ne fait rien</td><td>possible, mais sans filet</td></tr>
+<tr><td><code>update</code></td><td>modifie les tables automatiquement</td><td>❌ à éviter : imprévisible, et sans historique</td></tr>
+<tr><td><code>create</code>, <code>create-drop</code></td><td><strong>supprime</strong> et recrée les tables</td><td>❌ jamais sur des données réelles</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="l-entite-une-classe-liee-a-une-table"><span class="num">3</span> L'entité : une classe liée à une table</h2>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Entity                                    // cette classe correspond à une table
+@Table(name = "books")                     // son nom, s'il diffère du nom de la classe
+public class Book {
+
+    @Id                                    // la clé primaire
+    private UUID id;
+
+    private String title;                  // la colonne « title »
+
+    @Enumerated(EnumType.STRING)           // ranger le TEXTE de l'enum
+    private Genre genre;
+
+    private LocalDate publicationDate;     // la colonne « publication_date »
+
+    protected Book() {                     // réservé à Hibernate
+    }
+
+    public Book(String title, Genre genre, LocalDate publicationDate) {
+        this(UUID.randomUUID(), title, genre, publicationDate);
+    }
+
+    public Book(UUID id, String title, Genre genre, LocalDate publicationDate) {
+        this.id = Objects.requireNonNull(id, "id est obligatoire");
+        this.title = Objects.requireNonNull(title, "title est obligatoire");
+        this.genre = Objects.requireNonNull(genre, "genre est obligatoire");
+        this.publicationDate = Objects.requireNonNull(publicationDate, "publicationDate est obligatoire");
+    }
+
+    // les getters, mais toujours pas de setters
+}</code></pre>
+</figure>
+
+<h3 id="les-regles-d-une-entite">Les règles d'une entité</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Règle</th><th>Pourquoi</th></tr></thead>
+<tbody>
+<tr><td><strong><code>@Entity</code></strong> sur la classe, <strong><code>@Id</code></strong> sur la clé primaire</td><td>c'est le minimum obligatoire</td></tr>
+<tr><td><strong>Un constructeur sans paramètre</strong>, <code>protected</code></td><td>Hibernate crée d'abord un objet vide, puis remplit ses attributs</td></tr>
+<tr><td><strong>Pas d'attribut <code>final</code></strong></td><td>Hibernate doit pouvoir les remplir après la construction</td></tr>
+<tr><td><strong>Une classe, pas un <code>record</code></strong></td><td>un <code>record</code> n'a pas de constructeur vide, et ses attributs sont <code>final</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Sans le constructeur vide, l'application démarre, puis la première lecture échoue :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>org.hibernate.InstantiationException: No default constructor for entity 'com.maxime.forge.exercise.Exercise'</code></pre>
+</figure>
+
+<p><strong><code>protected</code> plutôt que <code>public</code></strong> : Hibernate y accède quand même, mais ton code ne pourra pas créer un objet vide par erreur. Tes règles restent protégées : le seul moyen public de créer un livre passe toujours par les <code>requireNonNull</code>.</p>
+
+<p><strong>Le compromis.</strong> Perdre les <code>final</code> est le prix à payer pour JPA. L'encapsulation, elle, reste entière : les attributs sont <code>private</code>, sans setter.</p>
+
+<h3 id="les-noms-de-colonnes">Les noms de colonnes</h3>
+
+<p>Spring Boot traduit automatiquement <code>camelCase</code> en <code>snake_case</code> : <code>publicationDate</code> correspond à la colonne <code>publication_date</code>. <code>@Column(name = "…")</code> ne sert que si les noms diffèrent vraiment.</p>
+
+<h3 id="les-enums-toujours-enumtype-string">Les enums : toujours <code>EnumType.STRING</code></h3>
+
+<p><strong>Sans <code>@Enumerated(EnumType.STRING)</code>, JPA range la position de la constante</strong> (<code>ordinal()</code>, cf. module 2, étape 5). Avec <code>ddl-auto: validate</code>, ton erreur est détectée dès le démarrage :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Schema validation: wrong column type encountered in column [muscle_group] in table [exercises];
+found [text (Types#VARCHAR)], but expecting [smallint (Types#TINYINT)]</code></pre>
+</figure>
+
+<h2 id="spring-data-le-repository-que-tu-n-ecris-pas"><span class="num">4</span> Spring Data : le repository que tu n'écris pas</h2>
+
+<p>Au module 1, le cours annonçait : « tu écris le contrat, Spring fournit l'implémentation ». Nous y sommes.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">import org.springframework.data.repository.Repository;     // ⚠️ pas l'annotation @Repository
+
+public interface BookRepository extends Repository&lt;Book, UUID&gt; {   // &lt;l'entité, le type de son id&gt;
+
+    Book save(Book book);
+
+    Optional&lt;Book&gt; findById(UUID id);
+
+    Optional&lt;Book&gt; findByTitle(String title);
+
+    List&lt;Book&gt; findAllByOrderByTitleAsc();
+}</code></pre>
+</figure>
+
+<p><strong>Aucune classe à écrire.</strong> Au démarrage, Spring Data crée un bean qui implémente cette interface. Tu l'injectes comme n'importe quel bean.</p>
+
+<h3 id="les-requetes-derivees-du-nom-de-la-methode">Les requêtes dérivées du nom de la méthode</h3>
+
+<p>Spring Data <strong>lit le nom de la méthode</strong> et en déduit la requête :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Méthode</th><th>Requête générée</th></tr></thead>
+<tbody>
+<tr><td><code>findByTitle(String title)</code></td><td><code>WHERE title = ?</code></td></tr>
+<tr><td><code>findByGenre(Genre genre)</code></td><td><code>WHERE genre = ?</code></td></tr>
+<tr><td><code>findByGenreAndPublicationDateAfter(Genre g, LocalDate d)</code></td><td><code>WHERE genre = ? AND publication_date &gt; ?</code></td></tr>
+<tr><td><code>findByTitleContainingIgnoreCase(String part)</code></td><td>une recherche sans tenir compte de la casse</td></tr>
+<tr><td><code>findByGenreOrderByTitleAsc(Genre genre)</code></td><td><code>WHERE genre = ? ORDER BY title ASC</code></td></tr>
+<tr><td><code>findAllByOrderByTitleAsc()</code></td><td><code>ORDER BY title ASC</code></td></tr>
+<tr><td><code>existsByTitle(String title)</code></td><td>renvoie un <code>boolean</code></td></tr>
+<tr><td><code>countByGenre(Genre genre)</code></td><td>renvoie un <code>long</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Le nom est vérifié au démarrage.</strong> <code>findByNom</code>, sur une entité sans attribut <code>nom</code>, empêche l'application de démarrer : l'erreur ne peut pas attendre la production.</p>
+
+<h3 id="repository-ou-jparepository"><code>Repository</code> ou <code>JpaRepository</code> ?</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th><code>extends Repository&lt;…&gt;</code> ✅</th><th><code>extends JpaRepository&lt;…&gt;</code></th></tr></thead>
+<tbody>
+<tr><td>Méthodes disponibles</td><td><strong>seulement celles que tu déclares</strong></td><td>une vingtaine, dont <code>deleteAll()</code></td></tr>
+<tr><td>Écrire un fake pour les tests</td><td>quelques méthodes</td><td>il faudrait toutes les implémenter</td></tr>
+<tr><td>Ce qu'on voit dans le code</td><td>le contrat réel de l'application</td><td>tout ce que Spring Data sait faire</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Tu verras <code>JpaRepository</code> dans la plupart des projets : c'est plus rapide à écrire. Dans Forge, <code>Repository</code> garde ton interface petite, et <strong>ton <code>InMemoryExerciseRepository</code> continue de servir aux tests unitaires</strong>. C'est le bénéfice direct du module 1.</p>
+
+<h2 id="ce-que-fait-save"><span class="num">5</span> Ce que fait <code>save</code></h2>
+
+<p><code>save</code> <strong>enregistre ou remplace</strong>, comme ton <em>upsert</em> :</p>
+
+<ul>
+<li>ton identifiant est <strong>déjà rempli</strong> à la création de l'objet, donc Spring Data ne peut pas savoir si la ligne existe,</li>
+<li>il appelle <code>merge</code> : un <strong><code>SELECT</code></strong> pour vérifier, puis un <strong><code>INSERT</code></strong> ou un <strong><code>UPDATE</code></strong>.</li>
+</ul>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Utilise ce que renvoie <code>save</code>.</strong> <code>merge</code> renvoie un objet <strong>géré par Hibernate</strong>, qui peut être différent de celui que tu as passé :</p>
+</div>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public Book addBook(String title, Genre genre, LocalDate date) {
+    return bookRepository.save(new Book(title, genre, date));   // ✅ l'objet renvoyé par save
+}</code></pre>
+</figure>
+
+<h2 id="voir-le-sql-genere"><span class="num">6</span> Voir le SQL généré</h2>
+
+<p>Ne laisse jamais Hibernate travailler sans savoir ce qu'il envoie à la base :</p>
+
+<figure class="code">
+  <figcaption>YAML</figcaption>
+<pre><code class="language-yaml">logging:
+  level:
+    org.hibernate.SQL: debug</code></pre>
+</figure>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>select e1_0.id,e1_0.muscle_group,e1_0.name from exercises e1_0 order by e1_0.name
+select e1_0.id,e1_0.muscle_group,e1_0.name from exercises e1_0 where e1_0.name=?</code></pre>
+</figure>
+
+<p>Ce sont tes requêtes de l'étape 3 du module 2, écrites par Hibernate. <code>e1_0</code> est un alias qu'il génère, et <code>?</code> un paramètre : <strong>l'injection SQL reste impossible</strong>.</p>
+
+<p>Tu verras aussi <code>spring.jpa.show-sql: true</code> dans les tutos. Préfère le niveau de log : il passe par le système de logs, et se règle par profil.</p>
+
+<h2 id="les-erreurs-de-la-base"><span class="num">7</span> Les erreurs de la base</h2>
+
+<p>Comme avec <code>JdbcClient</code>, les erreurs sont traduites en exceptions Spring. Une contrainte violée donne une <strong><code>DataIntegrityViolationException</code></strong>. Mais il y a maintenant <strong>une couche de plus</strong> entre toi et PostgreSQL :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>DataIntegrityViolationException             ← Spring
+└── ConstraintViolationException            ← Hibernate
+    └── PSQLException (SQLState 23505)      ← le driver PostgreSQL</code></pre>
+</figure>
+
+<p><code>getCause()</code> ne renvoie donc plus l'erreur de PostgreSQL, mais celle d'Hibernate. <strong><code>getMostSpecificCause()</code></strong> descend jusqu'au bout de la chaîne :</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">DataIntegrityViolationException e = assertThrows(DataIntegrityViolationException.class,
+        () -&gt; repository.save(new Book("Dune", Genre.NOVEL, date)));
+
+SQLException cause = assertInstanceOf(SQLException.class, e.getMostSpecificCause());
+assertEquals("23505", cause.getSQLState());</code></pre>
+</figure>
+
+<h2 id="tester-un-repository-spring-data"><span class="num">8</span> Tester un repository Spring Data</h2>
+
+<p>Les tests d'intégration suivent le schéma de l'étape 5 du module 2 : <strong>préparer</strong>, <strong>agir</strong>, <strong>vérifier</strong>. Voici trois tests de la bibliothèque, à transposer.</p>
+
+<h3 id="une-requete-derivee-findbytitle">Une requête dérivée : <code>findByTitle</code></h3>
+
+<p><strong>Ce qu'on prouve</strong> : la requête trouve ce qui existe, <strong>et</strong> ne trouve pas ce qui n'existe pas.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Test
+void findsByTitle() {
+    repository.save(new Book("Dune", Genre.NOVEL, LocalDate.of(1965, 8, 1)));   // préparer : un seul livre
+
+    Book found = repository.findByTitle("Dune").orElseThrow();                   // agir : le chercher
+
+    assertEquals(Genre.NOVEL, found.getGenre());                                 // vérifier : c'est le bon
+    assertTrue(repository.findByTitle("Inconnu").isEmpty());                     // et un titre absent → boîte vide
+}</code></pre>
+</figure>
+
+<ul>
+<li><strong><code>orElseThrow()</code></strong> ouvre la boîte : si elle est vide, le test échoue tout de suite, avec <code>NoSuchElementException: No value present</code>.</li>
+<li><strong>La seconde vérification</strong> attrape une requête qui renverrait n'importe quel livre, au lieu de celui demandé.</li>
+</ul>
+
+<h3 id="une-contrainte-ajoutee-par-une-migration-refusesblanktitle">Une contrainte ajoutée par une migration : <code>refusesBlankTitle</code></h3>
+
+<p><strong>Ce qu'on prouve</strong> : la règle ajoutée par la V2 est bien active dans la base.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Test
+void refusesBlankTitle() {
+    DataIntegrityViolationException e = assertThrows(DataIntegrityViolationException.class,
+            () -&gt; repository.save(new Book("   ", Genre.NOVEL, LocalDate.of(1965, 8, 1))));   // un titre fait d'espaces
+
+    SQLException cause = assertInstanceOf(SQLException.class, e.getMostSpecificCause());
+    assertEquals("23514", cause.getSQLState());                  // 23514 : une contrainte CHECK refusée
+}</code></pre>
+</figure>
+
+<p>Il n'y a <strong>rien à préparer</strong> : la base est vide, et un seul enregistrement suffit à déclencher le refus. C'est la seule différence avec le test du doublon, qui doit d'abord ranger un premier livre, et qui attend <code>23505</code> (une contrainte <code>UNIQUE</code>).</p>
+
+<h3 id="les-migrations-appliquees-appliesallmigrations">Les migrations appliquées : <code>appliesAllMigrations</code></h3>
+
+<p><strong>Ce qu'on prouve</strong> : Flyway a bien appliqué la dernière migration sur la base de test.</p>
+
+<p>Flyway note chaque migration dans la table <code>flyway_schema_history</code>. Deux colonnes nous intéressent :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Colonne</th><th>Type</th><th>Contenu</th></tr></thead>
+<tbody>
+<tr><td><code>version</code></td><td><strong>texte</strong></td><td><code>'1'</code>, <code>'2'</code>… : d'où les guillemets simples dans la requête</td></tr>
+<tr><td><code>success</code></td><td>booléen</td><td><code>true</code> si la migration s'est bien passée</td></tr>
+</tbody>
+</table>
+</div>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Test
+void appliesAllMigrations() {
+    Integer applied = jdbcClient.sql("SELECT count(*) FROM flyway_schema_history WHERE version = '3' AND success")
+            .query(Integer.class)                // une seule colonne : un nombre
+            .single();                           // une seule ligne
+
+    assertEquals(1, applied);
+}</code></pre>
+</figure>
+
+<ul>
+<li><strong><code>WHERE … AND success</code></strong> : en SQL, une colonne booléenne peut s'écrire seule dans une condition. C'est l'équivalent de <code>success = true</code>.</li>
+<li><strong>On utilise <code>JdbcClient</code>, pas le repository</strong> : <code>flyway_schema_history</code> n'est pas une entité, et n'a pas à en devenir une. <code>JdbcClient</code> reste disponible avec Spring Data JPA.</li>
+<li><strong>Sur une base qui existait avant Flyway</strong>, la ligne de la version 1 est de type <code>BASELINE</code> : la V1 n'a pas été exécutée. C'est pour ça qu'on vérifie la <strong>dernière</strong> migration, pas la première.</li>
+</ul>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-04-jpa-et-flyway/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

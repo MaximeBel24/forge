@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Les bases du SQL · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis tp.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 2 › Étape 3 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn " href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#travail-a-faire">Travail à faire</a></li>
+      <li><a href="#casse-le-expres">🔨 Casse-le exprès</a></li>
+      <li><a href="#criteres-de-validation">Critères de validation</a></li>
+      <li><a href="#commits-proposes">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 2 · PostgreSQL et JDBC · Étape 3 · Travaux pratiques</p>
+      <h1>Les bases du SQL</h1>
+      <div class="meta"><span class="chip accent">✅ terminé</span></div>
+    </section>
+
+<p><strong>Objectif</strong> : créer les trois tables de Forge, y ranger la séance du module 1, puis retrouver par des requêtes ce que ton code Java calculait : le volume et le meilleur 1RM.</p>
+
+<p>Tout se passe sur la branche <code>module-02-postgresql-jdbc</code>. La base doit tourner (<code>docker compose up -d</code>).</p>
+
+<p>Les fichiers SQL vont dans un nouveau dossier <strong><code>db/</code></strong>, à la racine du projet. Pour exécuter un fichier :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">docker compose exec -T db psql -U forge -d forge &lt; db/schema.sql</code></pre>
+</figure>
+
+<h2 id="travail-a-faire">Travail à faire</h2>
+
+<h3 id="le-schema-db-schema-sql">1. Le schéma : <code>db/schema.sql</code></h3>
+
+<p>Écris les trois <code>CREATE TABLE</code>, à partir de ces spécifications.</p>
+
+<p><strong>Table <code>exercises</code></strong></p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Colonne</th><th>Type</th><th>Règles</th></tr></thead>
+<tbody>
+<tr><td><code>id</code></td><td><code>uuid</code></td><td>clé primaire</td></tr>
+<tr><td><code>name</code></td><td><code>text</code></td><td>obligatoire, unique</td></tr>
+<tr><td><code>muscle_group</code></td><td><code>text</code></td><td>obligatoire, parmi <code>CHEST</code>, <code>BACK</code>, <code>SHOULDERS</code>, <code>LEGS</code>, <code>ARMS</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Table <code>workout_sessions</code></strong></p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Colonne</th><th>Type</th><th>Règles</th></tr></thead>
+<tbody>
+<tr><td><code>id</code></td><td><code>uuid</code></td><td>clé primaire</td></tr>
+<tr><td><code>session_date</code></td><td><code>date</code></td><td>obligatoire</td></tr>
+<tr><td><code>session_type</code></td><td><code>text</code></td><td>obligatoire, parmi <code>PUSH</code>, <code>PULL</code>, <code>LEGS</code></td></tr>
+<tr><td><code>status</code></td><td><code>text</code></td><td>obligatoire, parmi <code>IN_PROGRESS</code>, <code>FINISHED</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Table <code>set_entries</code></strong></p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Colonne</th><th>Type</th><th>Règles</th></tr></thead>
+<tbody>
+<tr><td><code>session_id</code></td><td><code>uuid</code></td><td>obligatoire, référence une séance. Les séries <strong>disparaissent avec leur séance</strong>.</td></tr>
+<tr><td><code>set_number</code></td><td><code>integer</code></td><td>obligatoire, ≥ 1 : le rang de la série dans la séance (1, 2, 3…)</td></tr>
+<tr><td><code>exercise_id</code></td><td><code>uuid</code></td><td>obligatoire, référence un exercice. On <strong>ne peut pas supprimer</strong> un exercice utilisé par une série.</td></tr>
+<tr><td><code>reps</code></td><td><code>integer</code></td><td>obligatoire, ≥ 1</td></tr>
+<tr><td><code>weight_kg</code></td><td><code>numeric(6,2)</code></td><td>obligatoire, ≥ 0</td></tr>
+<tr><td><code>rpe</code></td><td><code>numeric(3,1)</code></td><td>obligatoire, entre 1 et 10</td></tr>
+<tr><td></td><td></td><td><strong>clé primaire composée</strong> : (<code>session_id</code>, <code>set_number</code>)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Une série n'a pas d'<code>id</code> : comme en Java, où <code>SetEntry</code> est un <code>record</code>, elle n'a pas d'identité propre. Elle se reconnaît à <strong>sa séance et à son rang</strong>.</p>
+
+<p><strong>Le script doit pouvoir être relancé</strong> : commence-le par trois <code>DROP TABLE IF EXISTS</code>, dans le bon ordre.</p>
+
+<p>Exécute-le <strong>deux fois de suite</strong>, puis vérifie dans psql avec <code>\dt</code> et <code>\d set_entries</code>.</p>
+
+<h3 id="les-donnees-db-seed-sql">2. Les données : <code>db/seed.sql</code></h3>
+
+<p>Insère la séance du module 1 :</p>
+
+<ul>
+<li>deux exercices : « Développé couché » (<code>CHEST</code>) et « Squat » (<code>LEGS</code>),</li>
+<li>une séance <code>PUSH</code>, à la date du jour (<code>CURRENT_DATE</code>), au statut <code>IN_PROGRESS</code>,</li>
+<li>trois séries de développé couché, numérotées 1, 2 et 3 : 80 kg × 8 @7, 85 kg × 6 @8 et 90 kg × 3 @9.</li>
+</ul>
+
+<p>💡 Pour que les séries puissent faire référence aux exercices et à la séance, donne-leur des identifiants <strong>fixes et faciles à reconnaître</strong>, par exemple <code>'11111111-1111-1111-1111-111111111111'</code>.</p>
+
+<h3 id="les-requetes-db-queries-sql">3. Les requêtes : <code>db/queries.sql</code></h3>
+
+<p>Écris une requête par question, précédée d'un commentaire <code>-- a.</code>, <code>-- b.</code>…</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>Question</th><th>Résultat attendu</th></tr></thead>
+<tbody>
+<tr><td>a</td><td>Tous les exercices, triés par nom</td><td>2 lignes</td></tr>
+<tr><td>b</td><td>Les exercices du groupe <code>CHEST</code></td><td>Développé couché</td></tr>
+<tr><td>c</td><td>Les séries de la séance, dans l'ordre, avec le <strong>nom</strong> de l'exercice (pas son <code>id</code>)</td><td>3 lignes</td></tr>
+<tr><td>d</td><td>Le volume total de la séance : la somme de <code>reps × weight_kg</code></td><td><strong>1420.00</strong></td></tr>
+<tr><td>e</td><td>Le meilleur 1RM estimé <strong>par exercice</strong>, arrondi à 2 décimales. Formule d'Epley, et pour 1 répétition, la charge telle quelle.</td><td>Développé couché : <strong>102.00</strong></td></tr>
+<tr><td>f</td><td>Les exercices qui n'ont encore <strong>aucune</strong> série</td><td>Squat</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>La requête <strong>e</strong> est ton <code>findBestOneRepMax</code>, écrit en SQL. Les requêtes <strong>d</strong> et <strong>e</strong> remplacent des boucles Java par une seule instruction.</p>
+
+<p>Ensuite, directement dans psql :</p>
+
+<ul>
+<li><strong>g.</strong> passe la séance au statut <code>FINISHED</code> avec un <code>UPDATE</code>, puis vérifie avec un <code>SELECT</code>.</li>
+</ul>
+
+<h2 id="casse-le-expres">🔨 Casse-le exprès</h2>
+
+<p>Dans psql, tente chacune de ces opérations et <strong>lis le message</strong> de PostgreSQL : il nomme la contrainte qui a refusé.</p>
+
+<ol>
+<li>Insère une 4e série avec <strong>0 répétition</strong>.</li>
+<li>Insère une 4e série avec un <code>exercise_id</code> <strong>qui n'existe pas</strong>.</li>
+<li>Insère un deuxième exercice nommé <strong>« Squat »</strong>.</li>
+<li>Supprime l'exercice <strong>« Développé couché »</strong>.</li>
+<li>Lance <code>SELECT * FROM exercises WHERE name = "Squat";</code>, avec des guillemets doubles.</li>
+<li>Dans ta requête <strong>e</strong>, remplace <code>30.0</code> par <code>30</code>. Quel résultat obtiens-tu, et pourquoi ?</li>
+<li>Supprime <strong>la séance</strong>, puis compte les lignes de <code>set_entries</code>. Où sont passées les séries ?</li>
+</ol>
+
+<p>Pour finir, relance <code>schema.sql</code> puis <code>seed.sql</code> pour retrouver une base propre.</p>
+
+<h2 id="criteres-de-validation">Critères de validation</h2>
+
+<ul class="checklist" data-key="m02-e03-tp-1">
+<li><input type="checkbox" id="m02-e03-tp-1-c1" checked><label for="m02-e03-tp-1-c1"><code>db/schema.sql</code> s'exécute deux fois de suite sans erreur, et <code>\dt</code> affiche les 3 tables</label></li>
+<li><input type="checkbox" id="m02-e03-tp-1-c2" checked><label for="m02-e03-tp-1-c2"><code>db/seed.sql</code> insère 2 exercices, 1 séance et 3 séries</label></li>
+<li><input type="checkbox" id="m02-e03-tp-1-c3" checked><label for="m02-e03-tp-1-c3">Les requêtes a à f donnent les résultats attendus : 1420.00 pour d, 102.00 pour e, Squat pour f</label></li>
+<li><input type="checkbox" id="m02-e03-tp-1-c4" checked><label for="m02-e03-tp-1-c4">Les opérations 1 à 4 du « casse-le exprès » sont <strong>refusées par la base</strong></label></li>
+<li><input type="checkbox" id="m02-e03-tp-1-c5" checked><label for="m02-e03-tp-1-c5">La base est remise au propre : <code>schema.sql</code>, puis <code>seed.sql</code></label></li>
+<li><input type="checkbox" id="m02-e03-tp-1-c6" checked><label for="m02-e03-tp-1-c6">Le commit est au format conventionnel, et poussé</label></li>
+</ul>
+
+<h2 id="commits-proposes">Commits proposés</h2>
+
+<ul>
+<li><code>feat(db): ajoute le schéma, le jeu de données et les requêtes de Forge</code> : le dossier <code>db/</code></li>
+<li><code>docs(module-02): ajoute le cours et le TP de l'étape 3</code> : les supports de cette étape</li>
+</ul>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-02-postgresql-et-jdbc/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

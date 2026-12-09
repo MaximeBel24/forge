@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,39 +20,56 @@ public class InMemoryExerciseRepository implements ExerciseRepository {
         return exercise;
     }
 
-    @Override
-    public Optional<Exercise> findById(UUID id) {
-        return Optional.ofNullable(exercises.get(id));
+    // Le catalogue (ownerId vide), ou un exercice de ce compte.
+    private boolean isVisible(Exercise exercise, UUID accountId) {
+        return exercise.getOwnerId() == null || exercise.getOwnerId().equals(accountId);
     }
 
     @Override
-    public Optional<Exercise> findByName(String name) {
+    public Optional<Exercise> findVisibleById(UUID exerciseId, UUID accountId) {
+        Exercise exercise = exercises.get(exerciseId);
+        if (exercise == null || !isVisible(exercise, accountId)) {
+            return Optional.empty();
+        }
+        return Optional.of(exercise);
+    }
+
+    @Override
+    public List<Exercise> findAllVisible(UUID accountId) {
+        List<Exercise> visible = new ArrayList<>();
         for (Exercise exercise : exercises.values()) {
-            if (exercise.getName().equals(name)) {
-                return Optional.of(exercise);
+            if (isVisible(exercise, accountId)) {
+                visible.add(exercise);
             }
         }
-        return Optional.empty();
+        visible.sort(Comparator.comparing(Exercise::getName));
+        return visible;
     }
 
     @Override
-    public List<Exercise> findAllByOrderByNameAsc() {
-        List<Exercise> exercisesSortedByName = new ArrayList<>(exercises.values());
-        exercisesSortedByName.sort(Comparator.comparing(Exercise::getName));
-        return exercisesSortedByName;
-    }
-
-    @Override
-    public List<Exercise> findByNameContainingIgnoreCaseOrderByNameAsc(String text) {
+    public List<Exercise> searchVisible(UUID accountId, String text) {
         String searched = text.toLowerCase(Locale.ROOT);
         List<Exercise> found = new ArrayList<>();
-        for (Exercise exercise : exercises.values()) {
+        for (Exercise exercise : findAllVisible(accountId)) {
             if (exercise.getName().toLowerCase(Locale.ROOT).contains(searched)) {
                 found.add(exercise);
             }
         }
-        found.sort(Comparator.comparing(Exercise::getName));
         return found;
     }
 
+    @Override
+    public boolean existsByOwnerIdIsNullAndName(String name) {
+        return existsByOwnerIdAndName(null, name);
+    }
+
+    @Override
+    public boolean existsByOwnerIdAndName(UUID ownerId, String name) {
+        for (Exercise exercise : exercises.values()) {
+            if (Objects.equals(exercise.getOwnerId(), ownerId) && exercise.getName().equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

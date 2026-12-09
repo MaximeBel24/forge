@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Le modèle · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 1 › Étape 1 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#classe-et-objet">1. Classe et objet</a></li>
+      <li><a href="#l-encapsulation">2. L'encapsulation</a></li>
+      <li><a href="#identite-ou-valeur-classe-ou-record">3. Identité ou valeur : classe ou record</a></li>
+      <li><a href="#les-enums">4. Les enums</a></li>
+      <li><a href="#exemple-complet-un-compte-bancaire">5. Exemple complet : un compte bancaire</a></li>
+      <li><a href="#tester-les-regles-d-un-objet">6. Tester les règles d'un objet</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 1 · objets et dépendances · Étape 1</p>
+      <h1>Le modèle</h1>
+      <p class="lead">Des objets qui protègent leurs propres règles : encapsulation, entités et valeurs, et comment tester ces règles.</p>
+    </section>
+
+<h2 id="classe-et-objet"><span class="num">1</span> Classe et objet</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Une <strong>classe</strong>, c'est un <strong>moule à gâteau</strong>. Un <strong>objet</strong>, c'est un gâteau sorti du moule. Un seul moule permet de faire autant de gâteaux que l'on veut : même forme, mais chacun a sa propre garniture.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>La classe décrit des <strong>attributs</strong> (ce que l'objet <em>contient</em>) et des <strong>méthodes</strong> (ce que l'objet <em>sait faire</em>). Chaque <code>new</code> fabrique un <strong>nouvel</strong> objet, avec ses propres valeurs.</p>
+</div>
+
+<h2 id="l-encapsulation"><span class="num">2</span> L'encapsulation</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Un <strong>distributeur de boissons</strong> : on appuie sur des boutons, mais on n'ouvre pas la machine. Et c'est <strong>la machine elle-même</strong> qui fait respecter ses règles : pas de boisson sans paiement. Un bon objet <strong>protège ses propres règles</strong>, ce n'est pas au reste du programme de penser à vérifier.</p>
+</div>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Règle</th><th>Pourquoi</th></tr></thead>
+<tbody>
+<tr><td>Attributs <strong><code>private</code></strong></td><td>Personne ne les modifie de l'extérieur.</td></tr>
+<tr><td><strong>Pas de setters</strong> par défaut</td><td>Un <code>setStatus(...)</code> permettrait de rouvrir une séance terminée. On expose plutôt des <strong>méthodes métier</strong> (<code>finish()</code>, <code>addSet(...)</code>) qui vérifient avant d'agir.</td></tr>
+<tr><td><strong><code>final</code></strong> sur ce qui ne change jamais</td><td>Le compilateur interdit la modification, <strong>et oblige</strong> à donner une valeur dans le constructeur. Un oubli devient une erreur de compilation.</td></tr>
+<tr><td><strong>Copie défensive</strong> des listes</td><td>Si <code>getSets()</code> renvoie la vraie liste, n'importe qui peut faire <code>.add(...)</code> et contourner <code>addSet</code>. On renvoie <code>List.copyOf(sets)</code>, une copie non modifiable.</td></tr>
+<tr><td><strong><code>final</code> sur une liste</strong></td><td>Interdit de <strong>remplacer</strong> la liste par une autre, mais pas d'en <strong>modifier le contenu</strong>.</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Quelle exception lever quand une règle est violée ?</strong></p>
+
+<ul>
+<li><code>IllegalArgumentException</code> : la <strong>valeur</strong> reçue est invalide (0 répétition).</li>
+<li><code>IllegalStateException</code> : la valeur est correcte, mais l'objet <strong>n'est pas dans le bon état</strong> (la séance est terminée).</li>
+<li><code>NullPointerException</code>, via <code>Objects.requireNonNull(x, "message")</code> : une valeur obligatoire est absente.</li>
+</ul>
+
+<p>**Le principe <em>fail fast</em><strong> : on refuse une valeur invalide </strong>au moment où elle entre**, pas plus tard. Sinon, l'erreur éclate loin de sa cause. Par exemple, <code>List.copyOf</code> refuse les <code>null</code> : une série <code>null</code> acceptée par <code>addSet</code> ferait planter <code>getSets()</code> bien plus tard.</p>
+
+<h2 id="identite-ou-valeur-classe-ou-record"><span class="num">3</span> Identité ou valeur : classe ou record</h2>
+
+<p class="callout-label analogy">🍳 L'image</p>
+
+<ul>
+<li>Un <strong>billet de 10 €</strong> n'est défini que par sa <strong>valeur</strong> : deux billets se valent, et un billet ne change jamais.</li>
+<li><strong>Toi</strong>, tu as une <strong>identité</strong> : tu restes toi, même si tu changes de coupe de cheveux.</li>
+</ul>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>Identité (une <em>entité</em>)</th><th>Valeur</th></tr></thead>
+<tbody>
+<tr><td>Dans Forge</td><td><code>Exercise</code>, <code>WorkoutSession</code></td><td><code>SetEntry</code></td></tr>
+<tr><td>En Java</td><td>une <strong>classe</strong>, avec un <code>id</code></td><td>un <strong><code>record</code></strong></td></tr>
+<tr><td>Modifiable ?</td><td>oui, mais seulement via ses méthodes métier</td><td><strong>jamais</strong> : tout est <code>final</code></td></tr>
+<tr><td><code>equals</code></td><td>vrai seulement si c'est <strong>le même objet</strong></td><td>vrai si les <strong>valeurs</strong> sont égales</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Le <code>record</code></strong> : en une ligne, Java génère :</p>
+
+<ul>
+<li>le constructeur,</li>
+<li>les accesseurs, qui s'appellent <strong><code>reps()</code></strong> et pas <code>getReps()</code>,</li>
+<li><code>equals</code>, <code>hashCode</code> et <code>toString</code>.</li>
+</ul>
+
+<p>Pour valider les valeurs, on utilise un <strong>constructeur compact</strong> : un bloc sans parenthèses, exécuté avant l'enregistrement des valeurs.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public record Transaction(double amount, String label) {
+
+    public Transaction {
+        if (amount &lt;= 0) {
+            throw new IllegalArgumentException("Le montant doit être positif : " + amount);
+        }
+        Objects.requireNonNull(label, "label est obligatoire");
+    }
+}</code></pre>
+</figure>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p>Un record compare ses éléments avec leur propre <code>equals</code>. Si un record contient une entité, deux records ne seront égaux que s'ils pointent vers <strong>le même</strong> objet entité.</p>
+</div>
+
+<h2 id="les-enums"><span class="num">4</span> Les enums</h2>
+
+<p>Une <strong>liste fermée</strong> de valeurs possibles. Le compilateur refuse toute autre valeur.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public enum AccountStatus { OPEN, CLOSED }</code></pre>
+</figure>
+
+<h2 id="exemple-complet-un-compte-bancaire"><span class="num">5</span> Exemple complet : un compte bancaire</h2>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public class BankAccount {
+
+    private final UUID id;                         // identité : ne change jamais
+    private final String owner;
+    private AccountStatus status;                  // change, mais seulement via close()
+    private final List&lt;Transaction&gt; deposits = new ArrayList&lt;&gt;();
+
+    public BankAccount(String owner) {
+        this.id = UUID.randomUUID();               // identifiant unique au monde
+        this.owner = owner;
+        this.status = AccountStatus.OPEN;
+    }
+
+    public void deposit(Transaction transaction) {
+        Objects.requireNonNull(transaction, "la transaction est obligatoire");   // fail fast
+        if (status == AccountStatus.CLOSED) {
+            throw new IllegalStateException("Compte fermé : dépôt impossible");
+        }
+        deposits.add(transaction);
+    }
+
+    public void close() {
+        if (status == AccountStatus.CLOSED) {
+            throw new IllegalStateException("Compte déjà fermé");
+        }
+        status = AccountStatus.CLOSED;
+    }
+
+    public double balance() {
+        double total = 0;
+        for (Transaction t : deposits) {
+            total += t.amount();
+        }
+        return total;
+        // Équivalent en stream : deposits.stream().mapToDouble(Transaction::amount).sum();
+    }
+
+    public UUID getId() { return id; }
+    public String getOwner() { return owner; }
+    public AccountStatus getStatus() { return status; }
+
+    public List&lt;Transaction&gt; getDeposits() {
+        return List.copyOf(deposits);              // copie non modifiable
+    }
+}</code></pre>
+</figure>
+
+<h2 id="tester-les-regles-d-un-objet"><span class="num">6</span> Tester les règles d'un objet</h2>
+
+<h3 id="tester-qu-une-exception-est-levee-assertthrows">Tester qu'une exception est levée : <code>assertThrows</code></h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Test
+void refusesDepositOnClosedAccount() {
+    BankAccount account = new BankAccount("Alice");
+    account.close();                                              // préparer : mettre dans le bon état
+
+    assertThrows(IllegalStateException.class,
+            () -&gt; account.deposit(new Transaction(50, "Salaire")));   // agir + vérifier
+    assertTrue(account.getDeposits().isEmpty());                  // le refus n'a laissé aucune trace
+}</code></pre>
+</figure>
+
+<ul>
+<li><strong><code>() -&gt; ...</code> est une lambda</strong> : du code confié à JUnit sans l'exécuter soi-même. JUnit l'exécute, attrape l'exception et vérifie son type. Si on appelait la méthode directement, l'exception ferait planter le test avant d'être attrapée.</li>
+<li><strong>Dans la lambda, uniquement l'appel qui doit échouer.</strong> La mise en place (<code>close()</code>) se fait avant. Sinon, si la mise en place plantait avec la même exception, le test passerait à tort.</li>
+<li><p><strong><code>assertThrows</code> renvoie l'exception attrapée.</strong> On peut donc vérifier son message :</p>
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        () -&gt; new Transaction(-5, "Remboursement"));
+assertTrue(e.getMessage().contains("positif"));</code></pre>
+</figure></li>
+<li><strong>La référence de méthode</strong> : <code>account::close</code> est un raccourci pour <code>() -&gt; account.close()</code>. On ne peut l'utiliser que si la lambda ne fait <strong>qu'appeler une seule méthode, sans argument</strong>.</li>
+</ul>
+
+<h3 id="tester-qu-une-valeur-est-acceptee-assertdoesnotthrow">Tester qu'une valeur est acceptée : <code>assertDoesNotThrow</code></h3>
+
+<p><code>assertDoesNotThrow</code> vérifie qu'<strong>aucune</strong> exception n'est levée. Il ne prend donc <strong>pas</strong> de type d'exception, seulement la lambda.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">Transaction t = assertDoesNotThrow(() -&gt; new Transaction(0.01, "Arrondi"));
+assertEquals(0.01, t.amount(), 0.001);</code></pre>
+</figure>
+
+<p>Si la lambda renvoie une valeur, <code>assertDoesNotThrow</code> te la rend.</p>
+
+<h3 id="regrouper-des-verifications-assertall">Regrouper des vérifications : <code>assertAll</code></h3>
+
+<p><code>assertAll</code> exécute <strong>toutes</strong> les vérifications, même si l'une échoue, et les signale toutes en même temps.</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">assertAll(
+        () -&gt; assertEquals(AccountStatus.OPEN, account.getStatus()),
+        () -&gt; assertEquals(0, account.balance(), 0.001)
+);</code></pre>
+</figure>
+
+<ul>
+<li>✅ À utiliser pour plusieurs vérifications <strong>indépendantes</strong> sur un <strong>même état</strong>.</li>
+<li>❌ À éviter pour une <strong>suite d'étapes</strong> (« tenter, puis vérifier que rien n'a changé ») : on écrit alors les lignes l'une après l'autre.</li>
+</ul>
+
+<h3 id="les-bonnes-pratiques-de-test">Les bonnes pratiques de test</h3>
+
+<ul>
+<li><strong>Une seule valeur invalide par test de refus.</strong> Toutes les autres doivent être valides, pour que l'exception ne puisse venir que de la règle testée.</li>
+<li><strong>Tester au plus près des bornes.</strong> Pour « RPE entre 1 et 10 », on teste que 10 est <strong>accepté</strong> et que 10,5 est <strong>refusé</strong>. L'erreur la plus classique en programmation est le décalage aux bornes : <code>&lt;=</code> au lieu de <code>&lt;</code>.</li>
+<li><strong>Un refus ne doit laisser aucune trace.</strong> Après un refus, on vérifie que l'état n'a pas changé.</li>
+<li><strong>JUnit crée une nouvelle instance de la classe de test pour chaque méthode <code>@Test</code>.</strong> Les attributs de la classe de test sont donc neufs pour chaque test : on peut y déclarer les objets communs sans risque qu'un test pollue le suivant.</li>
+</ul>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-01-objets-et-dependances/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

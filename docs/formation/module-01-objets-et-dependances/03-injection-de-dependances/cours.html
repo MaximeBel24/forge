@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>L'injection de dépendances · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 1 › Étape 3 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#le-couplage-trois-symptomes-une-cause">1. Le couplage : trois symptômes, une cause</a></li>
+      <li><a href="#l-idee-recevoir-au-lieu-de-fabriquer">2. L'idée : recevoir au lieu de fabriquer</a></li>
+      <li><a href="#interfaces-injection-par-constructeur-et-point-d-assemblage">3. Interfaces, injection par constructeur et point d'assemblage</a></li>
+      <li><a href="#tester-avec-un-fake">4. Tester avec un fake</a></li>
+      <li><a href="#le-lien-avec-spring">5. Le lien avec Spring</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 1 · objets et dépendances · Étape 3</p>
+      <h1>L'injection de dépendances</h1>
+      <p class="lead">Le couplage, et comment s'en débarrasser : interfaces, injection par constructeur, point d'assemblage et fakes.</p>
+    </section>
+
+<h2 id="le-couplage-trois-symptomes-une-cause"><span class="num">1</span> Le couplage : trois symptômes, une cause</h2>
+
+<p>La version naïve de l'étape 2 produit trois symptômes :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Symptôme</th><th>Cause</th></tr></thead>
+<tbody>
+<tr><td><code>Main</code> plante : « Exercice introuvable »</td><td>chaque service fabrique <strong>son propre</strong> classeur, donc rien n'est partagé</td></tr>
+<tr><td>Impossible de tester « pas de notification »</td><td>le service fabrique <strong>lui-même</strong> son notifier, donc on ne peut pas le remplacer</td></tr>
+<tr><td>Changer de stockage oblige à modifier les services</td><td>les services sont <strong>soudés</strong> à une classe précise de repository</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>La cause unique : chaque classe fabrique elle-même ce dont elle a besoin.</strong> C'est le <strong>couplage</strong>.</p>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p>La fausse bonne idée : passer la map en <code>static</code>. On obtient une seule map pour tout le programme, y compris entre les tests : un test laisse des données qui faussent le suivant, et on ne peut toujours rien remplacer.</p>
+</div>
+
+<h2 id="l-idee-recevoir-au-lieu-de-fabriquer"><span class="num">2</span> L'idée : recevoir au lieu de fabriquer</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Dans une cuisine où chaque cuisinier construit son propre frigo, ce que l'un range, l'autre ne le trouve pas. La solution tient en trois idées :</p>
+</div>
+
+<ol>
+<li><strong>On reçoit ses outils au lieu de les fabriquer.</strong> Le gérant dit au cuisinier : « voici <strong>le</strong> frigo de la cuisine ».</li>
+<li><strong>On demande « un frigo », pas une marque.</strong> Petit frigo ou chambre froide, on s'en sert pareil. On peut donc changer d'équipement sans toucher aux recettes, ou fournir un <strong>faux frigo</strong> pour une inspection.</li>
+<li><strong>Un seul responsable installe tout, le matin</strong> : le <strong>gérant</strong>.</li>
+</ol>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>🍳 Image</th><th>⚙️ Terme</th></tr></thead>
+<tbody>
+<tr><td>Recevoir ses outils</td><td>l'<strong>injection de dépendances</strong>, par le constructeur</td></tr>
+<tr><td>Demander « un frigo », pas une marque</td><td>dépendre d'une <strong>interface</strong></td></tr>
+<tr><td>Le faux frigo pour l'inspection</td><td>un <strong>fake</strong></td></tr>
+<tr><td>Le gérant qui installe tout</td><td>le <strong>point d'assemblage</strong> (<em>composition root</em>) : <code>Main</code></td></tr>
+<tr><td>Les cuisiniers ne fabriquent plus rien, c'est le gérant qui décide</td><td>l'<strong>inversion de contrôle</strong> (<em>IoC</em>)</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="interfaces-injection-par-constructeur-et-point-d-assemblage"><span class="num">3</span> Interfaces, injection par constructeur et point d'assemblage</h2>
+
+<h3 id="l-interface-un-contrat">L'interface : un contrat</h3>
+
+<p>Une <strong>interface</strong> liste des méthodes sans les coder : c'est le « quoi », sans le « comment ». Une classe qui la <strong>réalise</strong> (<code>implements</code>) fournit le code de chaque méthode.</p>
+
+<ul>
+<li><strong>Le nommage</strong> : l'interface prend le nom métier (<code>BookRepository</code>), et l'implémentation dit <strong>comment</strong> elle fonctionne (<code>InMemoryBookRepository</code>).</li>
+<li><strong><code>@Override</code></strong> sur chaque méthode réalisée : si on se trompe de nom ou de paramètres, le compilateur le signale.</li>
+</ul>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public interface BookRepository {
+    void save(Book book);
+    Optional&lt;Book&gt; findById(UUID id);
+    List&lt;Book&gt; findAll();
+}</code></pre>
+</figure>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public class InMemoryBookRepository implements BookRepository {
+
+    private final Map&lt;UUID, Book&gt; books = new HashMap&lt;&gt;();
+
+    @Override
+    public void save(Book book) { books.put(book.getId(), book); }
+
+    @Override
+    public Optional&lt;Book&gt; findById(UUID id) { return Optional.ofNullable(books.get(id)); }
+
+    @Override
+    public List&lt;Book&gt; findAll() { return new ArrayList&lt;&gt;(books.values()); }
+}</code></pre>
+</figure>
+
+<h3 id="l-injection-par-constructeur">L'injection par constructeur</h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public class LoanService {
+
+    private final BookRepository bookRepository;   // un contrat, pas une classe précise
+    private final EmailSender emailSender;
+
+    public LoanService(BookRepository bookRepository, EmailSender emailSender) {   // reçoit, ne fabrique pas
+        this.bookRepository = bookRepository;
+        this.emailSender = emailSender;
+    }
+
+    public void borrow(UUID bookId, String memberEmail) {
+        // … strictement identique à la version naïve
+    }
+}</code></pre>
+</figure>
+
+<h3 id="le-point-d-assemblage">Le point d'assemblage</h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">public static void main(String[] args) {
+    BookRepository bookRepository = new InMemoryBookRepository();   // UN SEUL classeur…
+    EmailSender emailSender = new SmtpEmailSender();
+
+    CatalogService catalogService = new CatalogService(bookRepository);        // …partagé
+    LoanService loanService = new LoanService(bookRepository, emailSender);   // par tous
+}</code></pre>
+</figure>
+
+<ul>
+<li>Les variables sont déclarées avec le type de l'<strong>interface</strong> : <strong>seul le <code>new</code> nomme l'implémentation</strong>.</li>
+<li>Pour changer de stockage, on ne modifie <strong>qu'une ligne</strong>, dans <code>Main</code>. Les services ne changent pas.</li>
+</ul>
+
+<h2 id="tester-avec-un-fake"><span class="num">4</span> Tester avec un fake</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Le vrai notifier est un <strong>haut-parleur</strong>. Le fake est un <strong>greffier</strong> : il <strong>note</strong> chaque annonce dans un carnet, et le test <strong>lit le carnet</strong>.</p>
+</div>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">// Dans src/test/java : jamais livré avec l'application
+class FakeEmailSender implements EmailSender {
+
+    final List&lt;String&gt; sentTo = new ArrayList&lt;&gt;();      // le carnet
+
+    @Override
+    public void send(String to, String content) {
+        sentTo.add(to);                                 // on note au lieu d'envoyer
+    }
+}</code></pre>
+</figure>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">class LoanServiceTest {
+
+    private final BookRepository bookRepository = new InMemoryBookRepository();
+    private final FakeEmailSender emailSender = new FakeEmailSender();   // type du FAKE, pour lire le carnet
+    private final LoanService loanService = new LoanService(bookRepository, emailSender);
+    private final Book book = new Book("Dune");
+
+    @BeforeEach
+    void setUp() {
+        bookRepository.save(book);       // exécuté avant CHAQUE test
+    }
+
+    @Test
+    void sendsConfirmationEmailWhenBookIsBorrowed() {
+        loanService.borrow(book.getId(), "alice@exemple.com");
+
+        assertEquals(List.of("alice@exemple.com"), emailSender.sentTo);
+    }
+}</code></pre>
+</figure>
+
+<h3 id="la-structure-d-une-classe-de-test">La structure d'une classe de test</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Chaque test est une <strong>scène de théâtre</strong>. Avant chaque scène, l'équipe technique <strong>repart d'un plateau vide</strong>, sort les accessoires (les attributs), puis fait la <strong>mise en place</strong> (<code>@BeforeEach</code>). Ensuite seulement, la scène est jouée (<code>@Test</code>).</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Voici ce que fait JUnit, <strong>pour chaque test</strong> :</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Ordre</th><th>Ce qui se passe</th><th>Dans le code</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>JUnit crée une <strong>nouvelle instance</strong> de la classe de test</td><td>tous les attributs sont initialisés : repositories vides, fake vide…</td></tr>
+<tr><td>2</td><td>JUnit exécute la méthode <strong><code>@BeforeEach</code></strong></td><td>la mise en place commune : créer les données, démarrer ce qu'il faut</td></tr>
+<tr><td>3</td><td>JUnit exécute <strong>la</strong> méthode <code>@Test</code></td><td>le scénario propre à ce test</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>On sépare donc la classe en deux zones :</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">class LoanServiceTest {
+
+    // 1. Les outils : créés à la déclaration, donc final
+    private final BookRepository bookRepository = new InMemoryBookRepository();
+    private final FakeEmailSender emailSender = new FakeEmailSender();
+    private final CatalogService catalogService = new CatalogService(bookRepository);
+    private final LoanService loanService = new LoanService(bookRepository, emailSender);
+
+    // 2. Ce que produit la mise en place : rempli dans setUp(), donc PAS final
+    private Book dune;
+    private Book foundation;
+
+    @BeforeEach
+    void setUp() {
+        dune = catalogService.addBook("Dune");
+        foundation = catalogService.addBook("Fondation");
+    }
+
+    @Test
+    void sendsConfirmationEmailWhenBookIsBorrowed() {
+        loanService.borrow(dune.getId(), "alice@exemple.com");
+
+        assertEquals(1, emailSender.sentTo.size());
+    }
+}</code></pre>
+</figure>
+
+<ul>
+<li>Un attribut <code>final</code> doit recevoir sa valeur <strong>à sa déclaration</strong> (ou dans le constructeur). Les attributs remplis dans <code>setUp()</code> ne peuvent donc pas être <code>final</code> : c'est l'exception à la règle.</li>
+<li>Techniquement, un attribut peut aussi appeler une méthode qui <strong>renvoie</strong> une valeur. Mais on réserve les attributs aux <strong>outils</strong>, et on regroupe la <strong>mise en scène</strong> dans <code>@BeforeEach</code>. C'est la partie « préparer » commune à tous les tests, et elle se lit d'un seul coup d'œil.</li>
+</ul>
+
+<p><strong>À retenir</strong> :</p>
+
+<ul>
+<li><strong>On ne remplace que ce qui sort du programme</strong> (email, console, réseau) ou qu'on ne peut pas observer. Le repository en mémoire est rapide et sans effet extérieur : on l'utilise tel quel.</li>
+<li><strong><code>@BeforeEach</code></strong> : la mise en place exécutée avant <strong>chaque</strong> test, après la création des attributs.</li>
+<li><strong><code>@Disabled("raison")</code></strong> : désactive un test en le signalant comme <code>Skipped</code>. C'est plus honnête qu'un test vide, qui passerait.</li>
+<li><strong>L'autoboxing</strong> : une <code>List&lt;Double&gt;</code> ne contient que des objets. Java emballe automatiquement chaque <code>double</code> dans un <code>Double</code>.</li>
+<li><div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Les <code>double</code> dans une liste</strong> : <code>assertEquals(List.of(101.33), liste)</code> compare sans marge. On compte avec <code>.size()</code>, et on compare une valeur avec <code>assertEquals(101.33, liste.get(0), 0.01)</code>.</p>
+</div></li>
+<li>💡 <strong>Ce fake écrit à la main, c'est ce que Mockito génère automatiquement.</strong></li>
+</ul>
+
+<h2 id="le-lien-avec-spring"><span class="num">5</span> Le lien avec Spring</h2>
+
+<p>Le <strong>conteneur IoC</strong> de Spring, c'est <strong>un <code>Main</code> automatique</strong>. Tu annotes tes classes (<code>@Service</code>, <code>@Repository</code>…), et au démarrage, Spring les fabrique <strong>une seule fois</strong>, dans le bon ordre, puis donne à chaque constructeur ce qu'il demande.</p>
+
+<ul>
+<li>C'est pour ça qu'on n'écrit jamais de <code>new</code> pour un service Spring.</li>
+<li>C'est pour ça que les repositories Spring Data sont des <strong>interfaces</strong> : tu écris le contrat, Spring fournit l'implémentation.</li>
+</ul>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-01-objets-et-dependances/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

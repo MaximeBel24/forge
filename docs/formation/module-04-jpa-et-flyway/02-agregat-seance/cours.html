@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>L'agrégat séance et les transactions · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 4 › Étape 2 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#le-probleme-une-seance-deux-tables">1. Le problème : une séance, deux tables</a></li>
+      <li><a href="#l-agregat-un-tout-qu-on-range-d-un-bloc">2. L'agrégat : un tout qu'on range d'un bloc</a></li>
+      <li><a href="#entite-ou-valeur">3. Entité ou valeur ?</a></li>
+      <li><a href="#mapper-la-liste-elementcollection">4. Mapper la liste : <code>@ElementCollection</code></a></li>
+      <li><a href="#le-chargement-paresseux-lazy-loading">5. Le chargement paresseux (<em>lazy loading</em>)</a></li>
+      <li><a href="#le-contexte-de-persistance">6. Le contexte de persistance</a></li>
+      <li><a href="#les-transactions-et-transactional">7. Les transactions et <code>@Transactional</code></a></li>
+      <li><a href="#ce-qu-hibernate-envoie-maintenant">8. Ce qu'Hibernate envoie maintenant</a></li>
+      <li><a href="#lire-les-tests-de-cette-etape">9. Lire les tests de cette étape</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 4 · JPA, Hibernate, Spring Data et Flyway · Étape 2</p>
+      <h1>L'agrégat séance et les transactions</h1>
+      <p class="lead">Ranger une séance <strong>avec ses séries</strong> en base. Au programme : la différence entre une entité et une valeur, le mapping d'une liste ordonnée, ce qu'Hibernate charge (ou pas), quand il écrit, et pourquoi tout ça se passe dans une transaction.</p>
+    </section>
+
+<p>Les exemples portent sur la <strong>boutique</strong> : une commande (<code>Order</code>), ses lignes (<code>OrderLine</code>) et les produits qu'elles désignent (<code>Product</code>). Le code et les messages cités ont été exécutés avec Spring Boot 4.1.2, Hibernate 7.4.13 et PostgreSQL 18.</p>
+
+<h2 id="le-probleme-une-seance-deux-tables"><span class="num">1</span> Le problème : une séance, deux tables</h2>
+
+<p>En mémoire, une séance est <strong>un objet qui contient une liste</strong> :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>WorkoutSession (id = aaaa…, 2026-11-23, PUSH, IN_PROGRESS)
+└── sets = [ SetEntry(Développé couché, 8 reps, 80.0 kg, RPE 7.0),
+             SetEntry(Développé couché, 6 reps, 85.0 kg, RPE 8.0) ]</code></pre>
+</figure>
+
+<p>En base, c'est <strong>une ligne dans une table, et N lignes dans une autre</strong> :</p>
+
+<p><code>workout_sessions</code></p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>id</th><th>session_date</th><th>session_type</th><th>status</th></tr></thead>
+<tbody>
+<tr><td>aaaa…</td><td>2026-11-23</td><td>PUSH</td><td>IN_PROGRESS</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><code>set_entries</code></p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>session_id</th><th>set_number</th><th>exercise_id</th><th>reps</th><th>weight_kg</th><th>rpe</th></tr></thead>
+<tbody>
+<tr><td>aaaa…</td><td>1</td><td>1111…</td><td>8</td><td>80.00</td><td>7.0</td></tr>
+<tr><td>aaaa…</td><td>2</td><td>1111…</td><td>6</td><td>85.00</td><td>8.0</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Avec JDBC, il faudrait écrire les deux <code>INSERT</code>, numéroter les séries (<code>set_number</code> = position + 1), tout faire dans une transaction, puis tout reconstruire à la lecture. Avec JPA, <strong>tu décris la correspondance une fois</strong>, et Hibernate écrit ce code à ta place.</p>
+
+<h2 id="l-agregat-un-tout-qu-on-range-d-un-bloc"><span class="num">2</span> L'agrégat : un tout qu'on range d'un bloc</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Une <strong>ligne de commande</strong> n'a pas de sens toute seule : « 2 claviers », oui, mais pour quelle commande ? On ne la range jamais à part. Et quand le client ajoute une ligne, c'est <strong>la commande</strong> qui vérifie les règles : on n'ajoute rien à une commande déjà payée.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Un groupe d'objets qu'on traite comme un seul s'appelle un <strong>agrégat</strong>. L'objet par lequel on passe toujours s'appelle sa <strong>racine</strong>.</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Règle</th><th>Dans la boutique</th><th>Dans Forge</th></tr></thead>
+<tbody>
+<tr><td>On ne touche aux objets internes <strong>qu'à travers la racine</strong></td><td><code>order.addLine(…)</code></td><td><code>session.addSet(…)</code>, <code>session.finish()</code></td></tr>
+<tr><td><strong>Un repository par agrégat</strong>, pour la racine seulement</td><td><code>OrderRepository</code>, pas d'<code>OrderLineRepository</code></td><td><code>SessionRepository</code>, pas de <code>SetEntryRepository</code></td></tr>
+<tr><td>L'agrégat est <strong>chargé et enregistré en entier</strong></td><td><code>save(order)</code> range la commande et ses lignes</td><td><code>save(session)</code> range la séance et ses séries</td></tr>
+<tr><td>Entre deux agrégats, on se <strong>référence</strong></td><td>une ligne pointe vers un <code>Product</code></td><td>une série pointe vers un <code>Exercise</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Pourquoi <code>Exercise</code> est un agrégat à part</strong> : un exercice existe sans aucune séance, il a son propre repository, et le renommer ne touche à aucune séance.</p>
+
+<p>C'est ce que ton code faisait déjà depuis le module 1 : <code>addSet</code> refuse une série sur une séance terminée, et <code>getSets()</code> renvoie une copie. Cette étape <strong>range cet agrégat tel quel</strong>, sans le casser.</p>
+
+<h2 id="entite-ou-valeur"><span class="num">3</span> Entité ou valeur ?</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Deux <strong>billets de 20 €</strong> sont interchangeables : seule leur valeur compte. Ta <strong>carte d'identité</strong>, elle, a un numéro : même si ton adresse change, c'est toujours la même carte.</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>Entité</th><th>Valeur</th></tr></thead>
+<tbody>
+<tr><td>Identité</td><td>un identifiant, qui ne change jamais</td><td>aucune : elle est définie par ses valeurs</td></tr>
+<tr><td>Durée de vie</td><td>la sienne</td><td>celle de son propriétaire</td></tr>
+<tr><td>Égalité</td><td>même identifiant</td><td>mêmes valeurs (exactement ce que fait un <code>record</code>)</td></tr>
+<tr><td>Annotation JPA</td><td><code>@Entity</code></td><td><strong><code>@Embeddable</code></strong></td></tr>
+<tr><td>Boutique</td><td><code>Product</code>, <code>Order</code></td><td><code>OrderLine</code></td></tr>
+<tr><td>Forge</td><td><code>Exercise</code>, <code>WorkoutSession</code></td><td><code>SetEntry</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Le schéma le dit déjà</strong> : la clé primaire de <code>set_entries</code> est <code>(session_id, set_number)</code>. Une série n'a pas d'identifiant à elle : on la désigne par sa séance et sa position. C'est une valeur.</p>
+
+<p><strong>Un <code>record</code> peut être <code>@Embeddable</code>.</strong> Une entité ne peut pas être un <code>record</code> (étape 1, section 3), mais une valeur, oui : Hibernate appelle le constructeur canonique à la lecture. Conséquence directe : <strong>les validations de ton constructeur compact s'exécutent aussi quand Hibernate relit une série</strong>.</p>
+
+<h2 id="mapper-la-liste-elementcollection"><span class="num">4</span> Mapper la liste : <code>@ElementCollection</code></h2>
+
+<p>Le schéma de la boutique :</p>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">CREATE TABLE orders (
+    id         uuid PRIMARY KEY,
+    order_date date NOT NULL,
+    status     text NOT NULL CHECK (status IN ('OPEN', 'PAID'))
+);
+
+CREATE TABLE order_lines (
+    order_id         uuid    NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+    line_number      integer NOT NULL CHECK (line_number &gt;= 1),
+    product_id       uuid    NOT NULL REFERENCES products (id),
+    quantity         integer NOT NULL CHECK (quantity &gt;= 1),
+    discount_percent numeric(5,2) NOT NULL,
+    PRIMARY KEY (order_id, line_number)
+);</code></pre>
+</figure>
+
+<h3 id="la-valeur-orderline">La valeur : <code>OrderLine</code></h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Embeddable                                         // une valeur, rangée dans la table de son propriétaire
+public record OrderLine(
+        @ManyToOne                                  // plusieurs lignes → un même produit
+        @JoinColumn(name = "product_id")            // la colonne de clé étrangère
+        Product product,
+        int quantity,
+        @Column(columnDefinition = "numeric(5,2)")  // le vrai type de la colonne (voir plus bas)
+        double discountPercent
+) {
+
+    public OrderLine {                              // les validations ne changent pas
+        if (product == null) {
+            throw new IllegalArgumentException("le produit est obligatoire");
+        }
+        if (quantity &lt; 1) {
+            throw new IllegalArgumentException("la quantité doit être supérieure ou égale à 1 : " + quantity);
+        }
+    }
+}</code></pre>
+</figure>
+
+<h3 id="la-racine-order">La racine : <code>Order</code></h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Entity
+@Table(name = "orders")                             // ORDER est un mot réservé du SQL : la table s'appelle orders
+public class Order {
+
+    @Id
+    private UUID id;
+
+    @Column(name = "order_date")                    // le nom de la colonne diffère : @Column est obligatoire
+    private LocalDate date;
+
+    @Enumerated(EnumType.STRING)
+    private OrderStatus status;
+
+    @ElementCollection                              // une collection de VALEURS
+    @CollectionTable(name = "order_lines",          // leur table…
+            joinColumns = @JoinColumn(name = "order_id"))   // … et la colonne qui pointe vers la commande
+    @OrderColumn(name = "line_number")              // la position dans la liste est rangée dans cette colonne
+    @ListIndexBase(1)                               // … en commençant à 1, pas à 0
+    private List&lt;OrderLine&gt; lines = new ArrayList&lt;&gt;();
+
+    protected Order() {                             // réservé à Hibernate (étape 1)
+    }
+
+    public Order(LocalDate date) {
+        this.id = UUID.randomUUID();
+        this.date = date;
+        this.status = OrderStatus.OPEN;
+    }
+
+    public void addLine(OrderLine line) {
+        if (status == OrderStatus.PAID) {
+            throw new IllegalStateException("La commande est payée, impossible d'ajouter une ligne");
+        }
+        lines.add(line);
+    }
+
+    public List&lt;OrderLine&gt; getLines() {
+        return List.copyOf(lines);                  // l'extérieur ne peut pas contourner addLine
+    }
+}</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Annotation</th><th>Ce qu'elle dit à Hibernate</th></tr></thead>
+<tbody>
+<tr><td><code>@ElementCollection</code></td><td>cet attribut est une collection de valeurs (<code>@Embeddable</code>), pas d'entités</td></tr>
+<tr><td><code>@CollectionTable(name, joinColumns)</code></td><td>la table des valeurs, et la colonne qui pointe vers le propriétaire</td></tr>
+<tr><td><code>@OrderColumn(name)</code></td><td>une <code>List</code> garde son ordre : la position de chaque élément est rangée dans cette colonne</td></tr>
+<tr><td><code>@ListIndexBase(1)</code></td><td>la première position vaut 1 en base. C'est une annotation <strong>d'Hibernate</strong> (<code>org.hibernate.annotations</code>), le seul import hors de JPA</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="de-la-liste-aux-lignes">De la liste aux lignes</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>En Java : <code>lines.get(i)</code></th><th><code>i</code></th><th>En base : <code>line_number</code></th></tr></thead>
+<tbody>
+<tr><td>2 × Clavier</td><td>0</td><td>1</td></tr>
+<tr><td>1 × Souris</td><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Sans <code>@ListIndexBase(1)</code></strong>, Hibernate range la position Java telle quelle, à partir de 0. Ton <code>CHECK (set_number &gt;= 1)</code> refuse la première série :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>ERROR: new row for relation "set_entries" violates check constraint "set_entries_set_number_check"
+Détail : Failing row contains (3bcd63e4-…, 0, d8746462-…, 8, 90.00, 6.0).</code></pre>
+</figure>
+
+<p>Le <code>0</code>, en deuxième position, est le <code>set_number</code>. Ton schéma t'a protégé.</p>
+
+<p><strong>Sans <code>@OrderColumn</code></strong>, mais avec <code>@ListIndexBase</code>, Hibernate invente une colonne de position, et <code>validate</code> la cherche en vain :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Schema validation: missing column [sets_order] in table [set_entries]</code></pre>
+</figure>
+
+<h3 id="l-attribut-de-la-liste">L'attribut de la liste</h3>
+
+<ul>
+<li><strong>Initialisé avec <code>new ArrayList&lt;&gt;()</code></strong> : pour les objets créés par ton code.</li>
+<li><p><strong>Pas <code>final</code></strong> : à la lecture, Hibernate y place <strong>sa propre liste</strong> (une <code>PersistentList</code>, section 5).</p>
+<ul>
+<li><div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Avec <code>final</code>, ça marche quand même sur Java 25</strong>, et c'est un piège : Hibernate force l'attribut par réflexion, en ignorant le <code>final</code>.</p>
+</div></li>
+<li>La spécification JPA l'interdit pourtant : aucun attribut persistant d'une entité ne doit être <code>final</code>.</li>
+<li>Et Java est en train de fermer cette porte. Depuis Java 26 (<a href="https://openjdk.org/jeps/500">JEP 500</a>), modifier un <code>final</code> par réflexion affiche un avertissement, et une version future lèvera une exception.</li>
+</ul></li>
+<li><strong>Déclaré <code>List</code>, jamais <code>ArrayList</code></strong> : sinon, Hibernate ne pourrait pas y mettre la sienne.</li>
+<li><strong><code>getLines()</code> renvoie une copie</strong> : l'encapsulation reste entière.</li>
+</ul>
+
+<h3 id="les-noms-de-colonnes">Les noms de colonnes</h3>
+
+<p>Spring traduit <code>date</code> en <code>date</code>, pas en <code>session_date</code>. Sans <code>@Column</code>, <code>validate</code> bloque le démarrage :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Schema validation: missing column [date] in table [workout_sessions]</code></pre>
+</figure>
+
+<h3 id="les-types-de-colonnes-double-et-numeric">Les types de colonnes : <code>double</code> et <code>numeric</code></h3>
+
+<p>Pour un <code>double</code>, Hibernate attend une colonne <code>float(53)</code>, un nombre à virgule <strong>approché</strong>. Ta colonne <code>numeric(6,2)</code> est un décimal <strong>exact</strong>. Sans précision, <code>validate</code> refuse :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>Schema validation: wrong column type encountered in column [weight_kg] in table [set_entries];
+found [numeric (Types#NUMERIC)], but expecting [float(53) (Types#FLOAT)]</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Solution</th><th>Quand l'utiliser</th></tr></thead>
+<tbody>
+<tr><td><code>@Column(columnDefinition = "numeric(5,2)")</code> sur un <code>double</code> : tu donnes à Hibernate le vrai type de la colonne</td><td>des mesures arrondies à quelques décimales : une remise, une charge, un RPE</td></tr>
+<tr><td><code>BigDecimal</code>, avec <code>@Column(precision = 8, scale = 2)</code></td><td><strong>l'argent</strong> : jamais de <code>double</code> pour des euros, car <code>0.1 + 0.2</code> y vaut <code>0.30000000000000004</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="manytoone-dans-une-valeur"><code>@ManyToOne</code> dans une valeur</h3>
+
+<ul>
+<li>La ligne pointe vers une <strong>entité qui existe déjà</strong> : le produit a son propre repository, comme <code>Exercise</code>.</li>
+<li><strong>Pas de cascade</strong> : enregistrer une commande ne crée jamais de produit.</li>
+<li>Par défaut, la colonne s'appellerait déjà <code>product_id</code> (le nom de l'attribut, <code>_</code>, puis la clé primaire de <code>Product</code>). <code>@JoinColumn</code> le rend explicite.</li>
+<li>Un <code>@ManyToOne</code> est chargé <strong>tout de suite</strong> (section 5). Dans le SQL, tu verras donc un <code>left join exercises</code> à chaque lecture des séries.</li>
+</ul>
+
+<p><strong>Sans <code>@Embeddable</code></strong>, Hibernate ne sait pas ranger un <code>SetEntry</code> dans une colonne, et l'application ne démarre pas :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>org.hibernate.type.descriptor.java.spi.JdbcTypeRecommendationException:
+Could not determine recommended JdbcType for Java type 'com.maxime.forge.workout.SetEntry'</code></pre>
+</figure>
+
+<h3 id="elementcollection-ou-onetomany"><code>@ElementCollection</code> ou <code>@OneToMany</code> ?</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th><code>@ElementCollection</code></th><th><code>@OneToMany</code></th></tr></thead>
+<tbody>
+<tr><td>Les enfants sont</td><td>des <strong>valeurs</strong> (<code>@Embeddable</code>)</td><td>des <strong>entités</strong> (<code>@Entity</code>, avec leur <code>@Id</code>)</td></tr>
+<tr><td>Leur clé primaire</td><td>(id du parent, position)</td><td>leur propre identifiant</td></tr>
+<tr><td>On peut les désigner d'ailleurs</td><td>non</td><td>oui</td></tr>
+<tr><td>Exemple</td><td>les lignes d'une commande, les séries d'une séance</td><td>les avis d'un produit : chacun a un auteur, une date, et peut être modéré à part</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Pour une liste qu'on remplit par la fin, comme les séries d'une séance, <code>@ElementCollection</code> est idéal : ajouter une série coûte <strong>un seul <code>INSERT</code></strong>. Retirer un élément au milieu oblige en revanche Hibernate à renuméroter tous les suivants.</p>
+
+<h2 id="le-chargement-paresseux-lazy-loading"><span class="num">5</span> Le chargement paresseux (<em>lazy loading</em>)</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Hibernate te livre la séance, mais <strong>les séries arrivent dans un carton fermé</strong>. Il ne l'ouvre que si tu y touches, et <strong>seulement tant que le livreur est là</strong>. Si tu ouvres le carton après son départ, c'est l'exception.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Le livreur, c'est la <strong>session Hibernate</strong>. Le carton, c'est la <code>PersistentList</code> : une liste qui fait un <code>SELECT</code> au premier accès.</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Relation</th><th>Par défaut</th></tr></thead>
+<tbody>
+<tr><td><code>@ManyToOne</code>, <code>@OneToOne</code></td><td><strong>chargée tout de suite</strong> (<em>EAGER</em>)</td></tr>
+<tr><td><code>@OneToMany</code>, <code>@ManyToMany</code>, <code>@ElementCollection</code></td><td><strong>chargée au premier accès</strong> (<em>LAZY</em>)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Dans le SQL, <code>findById</code> ne lit que <code>workout_sessions</code>. Les séries viennent plus tard, par une seconde requête, au premier appel de <code>getSets()</code>.</p>
+
+<p><strong>Sans transaction autour</strong>, chaque appel au repository ouvre une session, puis la referme aussitôt. <code>findById</code> renvoie donc une séance <strong>détachée</strong>, et le premier <code>getSets()</code> échoue :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>org.hibernate.LazyInitializationException: Cannot lazily initialize collection of role
+'com.maxime.forge.workout.WorkoutSession.sets' with key '683b2ff9-…' (no session)
+    at org.hibernate.collection.spi.PersistentList.isEmpty(PersistentList.java:155)
+    at java.base/java.util.List.copyOf(List.java:1191)
+    at com.maxime.forge.workout.WorkoutSession.getSets(WorkoutSession.java:81)
+    at com.maxime.forge.workout.WorkoutService.findBestOneRepMax(WorkoutService.java:77)
+    at com.maxime.forge.workout.WorkoutService.logSet(WorkoutService.java:46)</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Morceau du message</th><th>Sens</th></tr></thead>
+<tbody>
+<tr><td><code>collection of role '…WorkoutSession.sets'</code></td><td>quel carton : l'attribut <code>sets</code> de <code>WorkoutSession</code></td></tr>
+<tr><td><code>with key '683b2ff9-…'</code></td><td>de quelle séance</td></tr>
+<tr><td><code>(no session)</code></td><td>le livreur est parti</td></tr>
+<tr><td><code>List.copyOf</code> ← <code>getSets</code></td><td>la ligne de ton code qui a ouvert le carton</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Les fausses solutions, à ne pas utiliser :</strong></p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Fausse solution</th><th>Le problème</th></tr></thead>
+<tbody>
+<tr><td><code>@ElementCollection(fetch = FetchType.EAGER)</code></td><td>charge toutes les séries à chaque lecture d'une séance, même quand tu n'en as pas besoin</td></tr>
+<tr><td><code>hibernate.enable_lazy_load_no_trans=true</code></td><td>ouvre une nouvelle connexion à chaque carton : lent, et hors de toute transaction</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>La vraie solution</strong> : faire tout le travail dans une transaction (section 7). Pour charger à l'avance ce dont on a besoin, il existe des requêtes dédiées : ce sera l'étape 3.</p>
+
+<h2 id="le-contexte-de-persistance"><span class="num">6</span> Le contexte de persistance</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Quand Hibernate te confie un objet, <strong>il le prend en photo</strong>. À la fin du travail, il compare chaque objet à sa photo, et <strong>n'écrit en base que ce qui a changé</strong>. Tu n'as rien à lui signaler.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Le <strong>contexte de persistance</strong> est l'ensemble des entités suivies par la session Hibernate en cours. Avec Spring, il y en a <strong>un par transaction</strong>. Il joue trois rôles :</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Rôle</th><th>Ce qu'il fait</th><th>Où tu le vois dans Forge</th></tr></thead>
+<tbody>
+<tr><td><strong>Cache de premier niveau</strong></td><td>un même identifiant donne le même objet, avec un seul <code>SELECT</code> par transaction</td><td>relire une séance déjà chargée ne coûte rien</td></tr>
+<tr><td><strong>Détection des modifications</strong> (<em>dirty checking</em>)</td><td>compare chaque entité à sa photo, et génère les <code>UPDATE</code> et <code>INSERT</code> nécessaires</td><td><code>finishSession</code> : <code>session.finish()</code> suffit à produire l'<code>UPDATE</code></td></tr>
+<tr><td><strong>Écriture différée</strong> (<em>flush</em>)</td><td>le SQL ne part qu'au <em>flush</em> : avant le <code>COMMIT</code>, avant une requête qui en dépend, ou sur <code>entityManager.flush()</code></td><td>dans le test de rollback, l'<code>INSERT</code> n'a même jamais été envoyé</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="les-trois-etats-d-une-entite">Les trois états d'une entité</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>État</th><th>Sens</th><th>Exemple</th></tr></thead>
+<tbody>
+<tr><td><strong>Nouvelle</strong> (<em>transient</em>)</td><td>créée avec <code>new</code>, inconnue d'Hibernate</td><td><code>new WorkoutSession(date, type)</code></td></tr>
+<tr><td><strong>Gérée</strong> (<em>managed</em>)</td><td>suivie par le contexte : chaque modification sera écrite</td><td>ce que renvoient <code>findById</code> et <code>save</code>, <strong>dans une transaction</strong></td></tr>
+<tr><td><strong>Détachée</strong> (<em>detached</em>)</td><td>le contexte est fermé, plus rien n'est suivi</td><td>la séance une fois la transaction terminée</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="et-save-alors">Et <code>save</code>, alors ?</h3>
+
+<p>Sur une entité <strong>déjà gérée</strong>, <code>save</code> (donc <code>merge</code>) ne fait rien : l'objet est déjà suivi, et ses modifications partiront au <code>COMMIT</code>. Dans <code>logSet</code>, <code>sessionRepository.save(session)</code> ne génère <strong>aucun SQL</strong>.</p>
+
+<p><strong>On le garde quand même</strong> :</p>
+
+<ul>
+<li><strong>le contrat de <code>SessionRepository</code> ne promet pas le dirty checking.</strong> Un repository JDBC, comme celui du parcours approfondi, a besoin de cet appel,</li>
+<li><strong>ton service ne dépend pas d'un détail d'Hibernate</strong>, et il se lit sans connaître JPA : « j'ajoute une série, j'enregistre la séance ».</li>
+</ul>
+
+<p>Note aussi qu'Hibernate met à jour <strong>toutes les colonnes</strong>, pas seulement celle qui a changé :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>update workout_sessions set session_date=?,status=?,session_type=? where id=?</code></pre>
+</figure>
+
+<h2 id="les-transactions-et-transactional"><span class="num">7</span> Les transactions et <code>@Transactional</code></h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Un <strong>virement bancaire</strong> : débiter le compte A, puis créditer le compte B. Si une panne survient entre les deux, l'argent ne doit pas disparaître. <strong>Soit les deux, soit aucun.</strong></p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>En SQL, une transaction s'écrit ainsi :</p>
+</div>
+
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">BEGIN;
+INSERT INTO orders (id, order_date, status) VALUES ('7a1c…', '2026-11-23', 'OPEN');
+INSERT INTO order_lines (order_id, line_number, product_id, quantity, discount_percent)
+VALUES ('7a1c…', 1, '3f9e…', 2, 0);
+COMMIT;          -- tout est validé d'un coup
+-- ou ROLLBACK;  -- tout est annulé</code></pre>
+</figure>
+
+<p>Sans transaction explicite, PostgreSQL valide <strong>chaque requête seule</strong> (<em>autocommit</em>).</p>
+
+<h3 id="transactional"><code>@Transactional</code></h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">import org.springframework.transaction.annotation.Transactional;   // ⚠️ celui de Spring
+
+@Service
+@Transactional                                      // chaque méthode publique devient une transaction
+public class OrderService {
+
+    public void addLine(UUID orderId, UUID productId, int quantity) {
+        Order order = orderRepository.findById(orderId)                // BEGIN, puis SELECT
+                .orElseThrow(() -&gt; new IllegalArgumentException("Commande introuvable : " + orderId));
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -&gt; new IllegalArgumentException("Produit introuvable : " + productId));
+
+        order.addLine(new OrderLine(product, quantity, 0));            // en mémoire seulement
+        orderRepository.save(order);
+
+        confirmationMailer.lineAdded(order);        // une RuntimeException ici → ROLLBACK : la ligne n'existe pas
+    }                                               // sinon : flush (INSERT), puis COMMIT
+}</code></pre>
+</figure>
+
+<h3 id="comment-ca-marche-le-proxy">Comment ça marche : le proxy</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Tu appelles le service, mais c'est un <strong>standardiste</strong> qui décroche. Il ouvre la transaction, te passe le vrai service, puis, quand tu raccroches, il valide ou il annule.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Au démarrage, Spring enveloppe le bean dans un <strong>proxy</strong> : un objet qui a les mêmes méthodes, et qui ajoute la transaction autour de chaque appel. C'est le proxy qui est injecté partout.</p>
+</div>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>DemoScenario ──► [ proxy de WorkoutService ] ──► WorkoutService.logSet(…)
+                   BEGIN                            findById, addSet, save…
+                   COMMIT ou ROLLBACK  ◄─────────── retour normal, ou exception</code></pre>
+</figure>
+
+<h3 id="les-regles-du-commit-et-du-rollback">Les règles du COMMIT et du ROLLBACK</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Ce qui se passe</th><th>Résultat</th></tr></thead>
+<tbody>
+<tr><td>La méthode se termine normalement</td><td><strong>COMMIT</strong></td></tr>
+<tr><td>Elle lève une <code>RuntimeException</code> (<code>IllegalArgumentException</code>, <code>IllegalStateException</code>…)</td><td><strong>ROLLBACK</strong></td></tr>
+<tr><td>Elle lève une exception vérifiée (<code>IOException</code>…)</td><td>⚠️ <strong>COMMIT</strong>, sauf avec <code>@Transactional(rollbackFor = Exception.class)</code></td></tr>
+<tr><td>L'exception est attrapée <strong>dans</strong> la méthode</td><td><strong>COMMIT</strong> : le proxy ne l'a jamais vue</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="les-pieges">Les pièges</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Piège</th><th>Ce qui se passe</th></tr></thead>
+<tbody>
+<tr><td><strong>L'appel interne</strong> : une méthode appelle <code>this.autreMethode()</code></td><td>l'appel ne passe pas par le proxy, et le <code>@Transactional</code> de <code>autreMethode</code> est ignoré</td></tr>
+<tr><td>Une méthode <strong><code>private</code></strong></td><td>le proxy ne peut pas l'intercepter</td></tr>
+<tr><td><strong>Le mauvais import</strong> : <code>jakarta.transaction.Transactional</code></td><td>Spring l'accepte, mais sans options comme <code>readOnly</code>. IntelliJ propose les deux : prends <code>org.springframework.transaction.annotation</code></td></tr>
+<tr><td><strong>Un test <code>@Transactional</code></strong></td><td>la session reste ouverte pendant tout le test, et cache l'oubli dans le service (section 9)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong><code>@Transactional(readOnly = true)</code></strong>, sur une méthode de lecture : Hibernate ne prend pas de photos, donc ne cherche pas de modifications. C'est plus rapide, et l'intention est claire. L'annotation d'une méthode remplace celle de la classe.</p>
+
+<h3 id="ou-la-placer">Où la placer</h3>
+
+<p><strong>Sur le service</strong> : une méthode du service, c'est un cas d'utilisation, donc une unité de travail. « Noter une série » doit réussir ou échouer en entier.</p>
+
+<ul>
+<li><strong>Pas sur le repository</strong> : les méthodes de Spring Data sont <strong>déjà</strong> transactionnelles, chacune dans sa propre transaction. C'est pour ça que l'étape 1 fonctionnait sans <code>@Transactional</code>. Mais <code>logSet</code> appelle le repository quatre fois : sans transaction autour, cela ferait quatre transactions séparées, et un carton ouvert trop tard.</li>
+<li><strong><code>ExerciseService</code> peut s'en passer pour l'instant</strong> : chacune de ses méthodes ne fait qu'un seul appel au repository.</li>
+<li><strong>Au module 5</strong>, avec une API web, Spring Boot garde la session ouverte pendant toute la requête HTTP (<code>spring.jpa.open-in-view</code>, activé par défaut, avec un avertissement au démarrage). Comme un test <code>@Transactional</code>, cela cache les erreurs de chargement : on le désactivera.</li>
+</ul>
+
+<h2 id="ce-qu-hibernate-envoie-maintenant"><span class="num">8</span> Ce qu'Hibernate envoie maintenant</h2>
+
+<p>Un appel à <code>logSet</code>, avec deux séances en base (sortie réelle de la démo, avec le profil <code>demo</code>) :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>select … from workout_sessions ws1_0 where ws1_0.id=?                ← findById(sessionId)
+select … from exercises e1_0 where e1_0.id=?                          ← findById(exerciseId)
+select … from workout_sessions ws1_0                                  ← findAll() : toutes les séances
+select s1_0.session_id,s1_0.set_number,e1_0.id,e1_0.muscle_group,e1_0.name,s1_0.reps,s1_0.weight_kg,s1_0.rpe
+  from set_entries s1_0 left join exercises e1_0 on e1_0.id=s1_0.exercise_id
+  where s1_0.session_id=?                                             ← les séries de la séance 1 (carton ouvert)
+select … (la même) where s1_0.session_id=?                            ← les séries de la séance 2
+insert into set_entries (session_id,set_number,exercise_id,reps,weight_kg,rpe) values (?,?,?,?,?,?)   ← au COMMIT</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Méthode</th><th>Le SQL envoyé</th></tr></thead>
+<tbody>
+<tr><td><code>startSession</code></td><td>un <code>select</code> (le <code>merge</code> vérifie que la séance n'existe pas), puis <code>insert into workout_sessions</code></td></tr>
+<tr><td><code>logSet</code></td><td>les lectures ci-dessus, puis <strong>un seul</strong> <code>insert into set_entries</code></td></tr>
+<tr><td><code>finishSession</code></td><td>un <code>select</code>, puis <code>update workout_sessions …</code>, produit par le dirty checking</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Le problème N+1.</strong> Pour trouver le meilleur 1RM, <code>findBestOneRepMax</code> lit <strong>une</strong> fois les séances, puis fait <strong>une requête par séance</strong> pour leurs séries : 1 + N requêtes. Au deuxième lancement de la démo, avec trois séances, cela fait déjà 12 lectures de séries pour 4 appels. Après un an d'entraînement, chaque série notée relirait plus de 150 séances. L'étape 3 calcule ce record directement en SQL.</p>
+
+<h2 id="lire-les-tests-de-cette-etape"><span class="num">9</span> Lire les tests de cette étape</h2>
+
+<p>Les tests sont écrits pour toi. Voici les techniques qu'ils utilisent, pour que tu puisses les lire.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Classe</th><th><code>@Transactional</code> ?</th><th>Pourquoi</th></tr></thead>
+<tbody>
+<tr><td><code>SessionRepositoryTest</code></td><td><strong>oui</strong></td><td>chaque test s'exécute dans une transaction <strong>annulée à la fin</strong> : la base reste propre</td></tr>
+<tr><td><code>WorkoutServiceIntegrationTest</code></td><td><strong>non</strong></td><td>chaque appel au service doit ouvrir <strong>et valider</strong> sa propre transaction, comme dans l'application</td></tr>
+<tr><td><code>WorkoutServiceRollbackTest</code></td><td><strong>non</strong></td><td>idem, pour prouver que le service annule bien son travail</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="flushandclear"><code>flushAndClear()</code></h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">private void flushAndClear() {
+    entityManager.flush();     // envoie maintenant le SQL en attente
+    entityManager.clear();     // vide le contexte de persistance
+}</code></pre>
+</figure>
+
+<p><strong>Sans <code>clear()</code>, le test ne prouverait rien</strong> : <code>findById</code> renverrait le même objet, sorti du cache de premier niveau, sans aucun <code>SELECT</code>. Le test passerait même avec un mapping faux.</p>
+
+<h3 id="pourquoi-les-tests-du-service-ne-sont-pas-transactional">Pourquoi les tests du service ne sont pas <code>@Transactional</code></h3>
+
+<p>Expérience faite : sans <code>@Transactional</code> sur <code>WorkoutService</code>, mais avec <code>@Transactional</code> sur le test, <strong>aucune <code>LazyInitializationException</code></strong> n'apparaît, puisque la transaction du test garde la session ouverte. L'oubli passe inaperçu. Les tests échouent pour une autre raison, bien plus déroutante :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>expected: &lt;[8, 6]&gt; but was: &lt;[8]&gt;</code></pre>
+</figure>
+
+<p>Le dernier <code>INSERT</code> attendait toujours son <em>flush</em>, et <code>JdbcClient</code> lit la base, pas la mémoire d'Hibernate.</p>
+
+<h3 id="testbean"><code>@TestBean</code></h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@TestBean
+private RecordNotifier recordNotifier;            // remplace le bean de l'application…
+
+static RecordNotifier recordNotifier() {          // … par celui que renvoie la méthode statique du même nom
+    return (exercise, estimatedOneRepMax) -&gt; {
+        throw new IllegalStateException("panne de notification");
+    };
+}</code></pre>
+</figure>
+
+<p><code>RecordNotifier</code> n'a qu'une méthode, donc une lambda suffit à l'implémenter. Le test note une série, la notification du record échoue <strong>après</strong> l'ajout, et la base ne contient aucune série : <code>@Transactional</code> a tout annulé.</p>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-04-jpa-et-flyway/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

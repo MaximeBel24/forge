@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Le modèle · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis tp.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 1 › Étape 1 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn " href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#travail-a-faire">Travail à faire</a></li>
+      <li><a href="#les-tests">Les tests</a></li>
+      <li><a href="#criteres-de-validation">Critères de validation</a></li>
+      <li><a href="#casse-le-expres">🔨 Casse-le exprès</a></li>
+      <li><a href="#commits">Commits</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 1 · objets et dépendances · Étape 1 · Travaux pratiques</p>
+      <h1>Le modèle</h1>
+      <div class="meta"><span class="chip accent">✅ terminé</span></div>
+    </section>
+
+<p>Tout le code va dans le package <code>com.maxime.forge</code>.</p>
+
+<h2 id="travail-a-faire">Travail à faire</h2>
+
+<p><strong>Les enums</strong></p>
+
+<ul>
+<li><code>MuscleGroup</code> : <code>CHEST</code>, <code>BACK</code>, <code>SHOULDERS</code>, <code>LEGS</code>, <code>ARMS</code></li>
+<li><code>SessionType</code> : <code>PUSH</code>, <code>PULL</code>, <code>LEGS</code></li>
+<li><code>SessionStatus</code> : <code>IN_PROGRESS</code>, <code>FINISHED</code></li>
+</ul>
+
+<p><strong><code>Exercise</code></strong> (une entité, donc une classe)</p>
+
+<ul>
+<li>Attributs <code>final</code> : <code>id</code> (un <code>UUID</code> généré dans le constructeur), <code>name</code>, <code>muscleGroup</code></li>
+<li>Constructeur <code>(String name, MuscleGroup muscleGroup)</code>, et les getters</li>
+</ul>
+
+<p><strong><code>SetEntry</code></strong> (une valeur, donc un <code>record</code>) : <code>exercise</code>, <code>reps</code> (<code>int</code>), <code>weightKg</code> (<code>double</code>), <code>rpe</code> (<code>double</code>)</p>
+
+<ul>
+<li><p>Dans le constructeur compact, lever une <code>IllegalArgumentException</code> si :</p>
+<ul>
+<li>l'exercice est <code>null</code>,</li>
+<li><code>reps &lt; 1</code>,</li>
+<li><code>weightKg &lt; 0</code> (une charge de 0 correspond au poids du corps),</li>
+<li>le RPE est en dehors de <strong>[1 ; 10], bornes comprises</strong>.</li>
+</ul></li>
+<li>Méthode <code>estimatedOneRepMax()</code> : réutilise <code>OneRepMax.estimate</code>.</li>
+</ul>
+
+<p><strong><code>WorkoutSession</code></strong> (une entité)</p>
+
+<ul>
+<li>Attributs : <code>id</code> (<code>UUID</code>), <code>date</code> (<code>LocalDate</code>), <code>type</code>, <code>status</code>, <code>sets</code> (la liste des séries). Tout est <code>final</code>, sauf <code>status</code>.</li>
+<li>Constructeur <code>(LocalDate date, SessionType type)</code> : la séance démarre en <code>IN_PROGRESS</code>, sans série.</li>
+<li><p><code>addSet(SetEntry set)</code> :</p>
+<ul>
+<li><code>Objects.requireNonNull</code> si la série est <code>null</code>,</li>
+<li><code>IllegalStateException</code> si la séance est terminée.</li>
+</ul></li>
+<li><code>finish()</code> : <code>IllegalStateException</code> si la séance est déjà terminée.</li>
+<li><code>totalVolume()</code> : la somme de <code>reps × weightKg</code>.</li>
+<li>Les getters. <code>getSets()</code> renvoie <code>List.copyOf(sets)</code>.</li>
+</ul>
+
+<h2 id="les-tests">Les tests</h2>
+
+<p><strong><code>SetEntryTest</code></strong></p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Test</th><th>Ce qu'on vérifie</th><th>Outil</th></tr></thead>
+<tbody>
+<tr><td><code>refusesZeroReps</code></td><td>0 répétition est refusé (toutes les autres valeurs sont valides)</td><td><code>assertThrows</code> + message</td></tr>
+<tr><td><code>refusesRpeAboveTen</code></td><td>un RPE de <strong>10,5</strong> est refusé</td><td><code>assertThrows</code> + message</td></tr>
+<tr><td><code>acceptsRpeOfTen</code></td><td>un RPE de 10 est accepté</td><td><code>assertDoesNotThrow</code></td></tr>
+<tr><td><code>computesEstimatedOneRepMax</code></td><td>80 kg × 8 donne 101,33</td><td><code>assertEquals</code> avec une marge</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong><code>WorkoutSessionTest</code></strong> (la séance, l'exercice et une série en attributs <code>final</code>)</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Test</th><th>Ce qu'on vérifie</th><th>Outil</th></tr></thead>
+<tbody>
+<tr><td><code>startsInProgressAndEmpty</code></td><td>le statut initial est <code>IN_PROGRESS</code>, et la liste est vide</td><td><code>assertAll</code></td></tr>
+<tr><td><code>addsSet</code></td><td>la série est ajoutée</td><td><code>assertEquals(List.of(set), …)</code></td></tr>
+<tr><td><code>refusesSetOnceFinished</code></td><td>une série est refusée après <code>finish()</code>, et la liste reste vide</td><td><code>assertThrows</code> + <code>assertTrue</code></td></tr>
+<tr><td><code>refusesToFinishTwice</code></td><td><code>finish()</code> est refusé une 2e fois</td><td><code>assertThrows</code></td></tr>
+<tr><td><code>computesTotalVolume</code></td><td>80 × 8 + 85 × 6 + 90 × 3 = <strong>1420</strong></td><td><code>assertEquals</code> avec une marge</td></tr>
+<tr><td><code>returnedSetsCannotBeModified</code></td><td><code>getSets().add(...)</code> est refusé</td><td><code>assertThrows(UnsupportedOperationException…)</code></td></tr>
+<tr><td><code>refusesNullSet</code></td><td><code>addSet(null)</code> est refusé, et la liste reste vide</td><td><code>assertThrows(NullPointerException…)</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="criteres-de-validation">Critères de validation</h2>
+
+<ul class="checklist" data-key="m01-e01-tp-1">
+<li><input type="checkbox" id="m01-e01-tp-1-c1" checked><label for="m01-e01-tp-1-c1"><code>mvn test</code> affiche <code>Tests run: 14</code>, <code>BUILD SUCCESS</code></label></li>
+<li><input type="checkbox" id="m01-e01-tp-1-c2" checked><label for="m01-e01-tp-1-c2">Aucun setter, et tous les attributs qui ne changent jamais sont <code>final</code></label></li>
+</ul>
+
+<h2 id="casse-le-expres">🔨 Casse-le exprès</h2>
+
+<ol>
+<li>Dans <code>getSets()</code>, renvoie la liste interne. Quel test échoue ?</li>
+<li>Ajoute un <code>setStatus(...)</code>, puis rouvre une séance terminée dans un test. Supprime-le ensuite.</li>
+<li>Écris <code>set.reps = 10;</code> et lis l'erreur du compilateur.</li>
+<li>Compare avec <code>equals</code> deux <code>SetEntry</code> identiques (avec le même <code>Exercise</code>), puis deux <code>Exercise</code> de même nom. Bonus : deux <code>SetEntry</code> identiques, mais avec deux <code>Exercise</code> différents de même nom.</li>
+</ol>
+
+<h2 id="commits">Commits</h2>
+
+<ul>
+<li><code>Corrige le motif *.iml du .gitignore</code></li>
+<li><code>Ajoute le modèle : exercices, séries et séances</code></li>
+</ul>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-01-objets-et-dependances/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

@@ -1,0 +1,1216 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chacun ses données : isoler les comptes, et Lombok · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 6 › Étape 5 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#lombok">1. Lombok : moins de code, rien de caché</a></li>
+      <li><a href="#fuite">2. À qui est cette ligne ?</a></li>
+      <li><a href="#migration">3. Une colonne obligatoire, sur une table pleine</a></li>
+      <li><a href="#catalogue">4. Un catalogue commun, des rayons perso</a></li>
+      <li><a href="#repository">5. Les entités et les repositories</a></li>
+      <li><a href="#service">6. Le service : la donnée d'un autre n'existe pas</a></li>
+      <li><a href="#current">7. Qui est connecté ? <code>@CurrentMemberId</code></a></li>
+      <li><a href="#stats">8. Les statistiques : ON ou WHERE ?</a></li>
+      <li><a href="#tests">9. Tester l'isolation</a></li>
+      <li><a href="#rebase">10. Réécrire l'historique avant la PR</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 6 · L'API complète · Étape 5</p>
+      <h1>Chacun ses données : isoler les comptes, et Lombok</h1>
+      <p class="lead">Depuis l'étape 4, il faut un jeton pour entrer. Mais une fois entré, chacun voit tout : les séances de l'admin, celles des amis, et leurs exercices. Cette étape rattache chaque séance et chaque exercice perso à un compte, et l'API ne montre plus à chacun que les siens. Avant cela, Lombok écrit à ta place les constructeurs, les getters et les loggers.</p>
+      <div class="meta">
+        <span class="chip accent">Exemples : la bibliothèque (Reading, Shelf)</span>
+        <span class="chip">Lombok 1.18</span>
+        <span class="chip">PostgreSQL 18</span>
+        <span class="chip">git rebase -i</span>
+      </div>
+    </section>
+
+    <p>Les messages, les réponses JSON et les mesures de ce cours ont été obtenus sur Forge, ou sur une base de bibliothèque montée pour l'occasion. Les exemples de code portent sur la <strong>bibliothèque de quartier</strong> de l'étape 4. Chaque lecteur y suit ses <strong>lectures</strong> : un livre à la fois en cours, des notes, des pages comptées quand il le termine. Les livres se rangent dans des <strong>rayons</strong> : les rayons communs, tenus par les bibliothécaires, et les rayons perso de chaque lecteur.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>La bibliothèque</th><th>Forge</th></tr></thead>
+        <tbody>
+          <tr><td>table <code>readings</code>, entité <code>Reading</code> (une lecture)</td><td>table <code>workouts</code>, entité <code>Workout</code></td></tr>
+          <tr><td><code>readings.member_id</code>, le lecteur</td><td><code>workouts.account_id</code>, le compte</td></tr>
+          <tr><td>une seule lecture <code>READING</code> par lecteur</td><td>une seule séance <code>IN_PROGRESS</code> par compte</td></tr>
+          <tr><td>table <code>shelves</code> : rayons communs et rayons perso, <code>owner_id</code></td><td>table <code>exercises</code> : catalogue et exercices perso, <code>owner_id</code></td></tr>
+          <tr><td>les rayons communs : <code>POST /api/librarian/shelves</code></td><td>le catalogue : <code>POST /api/admin/exercises</code></td></tr>
+          <tr><td><code>@CurrentMemberId</code></td><td><code>@CurrentAccountId</code></td></tr>
+          <tr><td>les pages lues par semaine</td><td>le volume soulevé par semaine</td></tr>
+          <tr><td><code>V9__link_data_to_members.sql</code></td><td><code>V7__link_data_to_accounts.sql</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ============================================================ -->
+    <section id="lombok">
+      <h2><span class="num">1</span> Lombok : moins de code, rien de caché</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Un tampon encreur à ton adresse. L'enveloppe porte la même adresse que si tu l'avais écrite à la main, et tu gagnes du temps à chaque lettre. Mais tu ne tamponnes pas la lettre elle-même : ce qu'elle dit, c'est toi qui l'écris.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : un processeur d'annotations</div>
+        <p>Lombok est un <strong>processeur d'annotations</strong> : un programme que <code>javac</code> lance pendant la compilation. Il lit ta classe, voit <code>@Getter</code>, et y ajoute les getters avant que <code>javac</code> n'écrive le <code>.class</code>. Le <code>.class</code> contient donc ces méthodes, exactement comme si tu les avais tapées. À l'exécution, Lombok n'existe plus : il n'est même pas dans le jar.</p>
+        <p>Lombok écrit le code qui ne décide de rien : un constructeur qui recopie ses paramètres dans les champs, un getter qui renvoie un champ. Le code qui porte une règle reste écrit à la main.</p>
+      </div>
+
+      <h3>L'installer : deux morceaux dans <code>pom.xml</code></h3>
+      <figure class="code">
+        <figcaption>XML · pom.xml, dans &lt;dependencies&gt;</figcaption>
+<pre><code class="language-xml">&lt;dependency&gt;
+    &lt;groupId&gt;org.projectlombok&lt;/groupId&gt;
+    &lt;artifactId&gt;lombok&lt;/artifactId&gt;
+    &lt;optional&gt;true&lt;/optional&gt;
+&lt;/dependency&gt;</code></pre>
+      </figure>
+      <figure class="code">
+        <figcaption>XML · pom.xml, dans &lt;build&gt;&lt;plugins&gt;, avant spring-boot-maven-plugin</figcaption>
+<pre><code class="language-xml">&lt;plugin&gt;
+    &lt;groupId&gt;org.apache.maven.plugins&lt;/groupId&gt;
+    &lt;artifactId&gt;maven-compiler-plugin&lt;/artifactId&gt;
+    &lt;configuration&gt;
+        &lt;annotationProcessorPaths&gt;
+            &lt;path&gt;
+                &lt;groupId&gt;org.projectlombok&lt;/groupId&gt;
+                &lt;artifactId&gt;lombok&lt;/artifactId&gt;
+            &lt;/path&gt;
+        &lt;/annotationProcessorPaths&gt;
+    &lt;/configuration&gt;
+&lt;/plugin&gt;</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Morceau</th><th>Pourquoi</th></tr></thead>
+          <tbody>
+            <tr><td>pas de <code>&lt;version&gt;</code></td><td>le parent Spring Boot 4.1.2 la choisit : Lombok 1.18.48, qui connaît Java 25</td></tr>
+            <tr><td><code>&lt;optional&gt;true&lt;/optional&gt;</code></td><td>Lombok ne sert qu'à la compilation. Le plugin Spring Boot ne met pas les dépendances optionnelles dans le jar (son réglage <code>includeOptional</code> vaut <code>false</code> par défaut) : vérifié, le jar de Forge ne contient aucun fichier Lombok</td></tr>
+            <tr><td><code>annotationProcessorPaths</code></td><td>la liste des processeurs que <code>javac</code> doit lancer. Depuis le JDK 23, <code>javac</code> ne lance plus un processeur simplement trouvé parmi les dépendances : il faut le lui désigner</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Avec la dépendance seule, sur Forge déjà converti, la compilation échoue : 31 erreurs, dont 29 « cannot find symbol ». Les annotations sont là, mais personne ne les lit.</p>
+      <figure class="code error">
+        <figcaption>Erreurs réelles · ./mvnw compile, avec la dépendance mais sans annotationProcessorPaths</figcaption>
+<pre><code>[ERROR] …/account/AccountResponse.java:[13,24] cannot find symbol
+  symbol:   method getId()
+  location: variable account of type com.maxime.forge.account.Account
+[ERROR] …/account/AdminAccountInitializer.java:[26,13] cannot find symbol
+  symbol:   variable log
+  location: class com.maxime.forge.account.AdminAccountInitializer
+[ERROR] …/notification/NotificationConfig.java:[29,16] constructor FileRecordNotifier in class com.maxime.forge.notification.FileRecordNotifier cannot be applied to given types;
+  required: no arguments
+  found:    java.nio.file.Path
+  reason: actual and formal argument lists differ in length</code></pre>
+      </figure>
+      <p>La dernière erreur est instructive : sans Lombok, une classe sans constructeur écrit reçoit le constructeur par défaut de Java, sans argument.</p>
+      <p>Le réglage du parent Spring Boot qui garde le nom des paramètres dans le <code>.class</code> (<code>-parameters</code>) reste actif : Maven fusionne ta <code>&lt;configuration&gt;</code> avec celle du parent. Sans lui, <code>@PathVariable UUID workoutId</code> ne retrouverait plus son nom.</p>
+
+      <h3>Dans IntelliJ</h3>
+      <p>IntelliJ embarque le plugin Lombok : sans lui, l'éditeur soulignerait en rouge chaque <code>getId()</code> que la classe n'écrit pas. Après avoir rechargé Maven, IntelliJ lit <code>annotationProcessorPaths</code> et règle tout seul le traitement des annotations. Si une bulle <strong>Lombok requires enabled annotation processing</strong> apparaît malgré tout, clique sur son lien <strong>Enable annotation processing</strong>.</p>
+
+      <h3>Les quatre annotations dont Forge a besoin</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Annotation</th><th>Ce que Lombok écrit</th><th>Où, dans Forge</th></tr></thead>
+          <tbody>
+            <tr><td><code>@RequiredArgsConstructor</code></td><td>un constructeur avec un paramètre par champ <code>final</code>, <strong>dans l'ordre des champs</strong>, qui les recopie</td><td>les services, les controllers, <code>StatsRepository</code>, l'initialiseur, <code>FileRecordNotifier</code></td></tr>
+            <tr><td><code>@Getter</code>, sur la classe</td><td>un getter par champ, sauf ceux que la classe écrit déjà</td><td>les trois entités</td></tr>
+            <tr><td><code>@NoArgsConstructor(access = AccessLevel.PROTECTED)</code></td><td>le constructeur vide et <code>protected</code> qu'exige JPA</td><td>les trois entités</td></tr>
+            <tr><td><code>@Slf4j</code></td><td><code>private static final Logger log = LoggerFactory.getLogger(LaClasse.class);</code></td><td><code>AdminAccountInitializer</code>, <code>ForgeExceptionHandler</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Les imports : <code>lombok.RequiredArgsConstructor</code>, <code>lombok.Getter</code>, <code>lombok.NoArgsConstructor</code>, <code>lombok.AccessLevel</code>, et <code>lombok.extern.slf4j.Slf4j</code>.</p>
+
+      <h3>Un service, avant et après</h3>
+      <figure class="code">
+        <figcaption>Java · MemberService, avant</figcaption>
+<pre><code class="language-java">@Service
+public class MemberService {
+
+    private final MemberRepository memberRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public MemberService(MemberRepository memberRepository, PasswordEncoder passwordEncoder) {
+        this.memberRepository = Objects.requireNonNull(memberRepository, "memberRepository est obligatoire");
+        this.passwordEncoder = Objects.requireNonNull(passwordEncoder, "passwordEncoder est obligatoire");
+    }
+
+    // … les méthodes
+}</code></pre>
+      </figure>
+      <figure class="code">
+        <figcaption>Java · MemberService, après</figcaption>
+<pre><code class="language-java">@Service
+@RequiredArgsConstructor
+public class MemberService {
+
+    private final MemberRepository memberRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    // … les méthodes, inchangées
+}</code></pre>
+      </figure>
+      <p>Spring trouve un seul constructeur, celui que Lombok a écrit, et s'en sert pour injecter les deux beans, comme avant.</p>
+      <ul>
+        <li><strong>Les <code>requireNonNull</code> disparaissent.</strong> Spring n'injecte jamais <code>null</code> : s'il manque un bean, l'application refuse de démarrer. Ces vérifications ne protégeaient que d'un <code>new MemberService(null, …)</code> écrit à la main.</li>
+        <li><strong>L'ordre des paramètres est celui des champs.</strong> Les tests qui construisent un service à la main en dépendent : <code>new WorkoutService(workoutRepository, exerciseRepository, recordNotifier)</code>. Déplacer un champ change le constructeur. Si deux champs ont le même type, le code compile encore, et les deux valeurs sont échangées sans bruit.</li>
+        <li><strong>Seuls les champs <code>final</code> entrent dans le constructeur.</strong> Un champ oublié sans <code>final</code> reste à <code>null</code>.</li>
+      </ul>
+
+      <h3>Un logger</h3>
+      <figure class="code">
+        <figcaption>Java · FirstLibrarianInitializer, avec @Slf4j et @RequiredArgsConstructor</figcaption>
+<pre><code class="language-java">@Slf4j
+@Component
+@RequiredArgsConstructor
+@EnableConfigurationProperties(LibrarianProperties.class)
+public class FirstLibrarianInitializer implements ApplicationRunner {
+
+    private final MemberRepository memberRepository;
+    private final MemberService memberService;
+    private final LibrarianProperties librarianProperties;
+
+    @Override
+    public void run(ApplicationArguments args) {
+        // … inchangé : log.warn(…), log.info(…)
+    }
+}</code></pre>
+      </figure>
+      <p><code>@Slf4j</code> crée un champ nommé <code>log</code> : le code qui appelle <code>log.info(…)</code> ne change pas. Les deux imports <code>org.slf4j.Logger</code> et <code>org.slf4j.LoggerFactory</code> s'en vont.</p>
+
+      <h3>Une entité, avant et après</h3>
+      <figure class="code">
+        <figcaption>Java · Member, après</figcaption>
+<pre><code class="language-java">@Entity
+@Table(name = "members")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Member {
+
+    @Id
+    private UUID id;
+
+    private String username;
+
+    private String passwordHash;
+
+    @Enumerated(EnumType.STRING)
+    private Role role;
+
+    public Member(String username, String passwordHash, Role role) {
+        this.id = UUID.randomUUID();
+        this.username = Objects.requireNonNull(username, "username est obligatoire");
+        this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash est obligatoire");
+        this.role = Objects.requireNonNull(role, "role est obligatoire");
+    }
+}</code></pre>
+      </figure>
+      <p>Ce qui a disparu : le <code>protected Member() {}</code>, remplacé par <code>@NoArgsConstructor</code>, et les quatre getters. Ce qui reste : le constructeur public. Lui décide : il tire l'identifiant au hasard, et refuse un nom absent. Lombok n'a pas à le remplacer.</p>
+      <p>Garde le constructeur vide écrit à la main en plus de <code>@NoArgsConstructor</code>, et Lombok le génère une seconde fois :</p>
+      <figure class="code error">
+        <figcaption>Erreur réelle · ./mvnw compile, Exercise avec son constructeur vide et @NoArgsConstructor</figcaption>
+<pre><code>[ERROR] …/exercise/Exercise.java:[18,1] constructor Exercise() is already defined in class com.maxime.forge.exercise.Exercise</code></pre>
+      </figure>
+      <p>Un getter qui fait autre chose que renvoyer un champ reste aussi écrit à la main. <code>Workout.getSets()</code> renvoie une <strong>copie</strong> de la liste, pour que personne ne la modifie sans passer par <code>addSet</code>. <code>@Getter</code> posé sur la classe voit que <code>getSets()</code> existe déjà, et ne génère pas le sien. Le <code>.class</code> de <code>Workout</code>, lu par <code>javap</code>, le montre : un seul <code>getSets()</code>, le tien, et les quatre getters de Lombok à la suite.</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Sortie réelle · javap -p target/classes/com/maxime/forge/workout/Workout.class</figcaption>
+<pre><code>public class com.maxime.forge.workout.Workout {
+  private java.util.UUID id;
+  private java.time.LocalDate date;
+  private com.maxime.forge.workout.WorkoutType type;
+  private com.maxime.forge.workout.WorkoutStatus status;
+  private java.util.List&lt;com.maxime.forge.workout.SetEntry&gt; sets;
+  public com.maxime.forge.workout.Workout(java.time.LocalDate, com.maxime.forge.workout.WorkoutType);
+  public void addSet(com.maxime.forge.workout.SetEntry);
+  public void finish();
+  public double totalVolume();
+  public void replaceSet(int, com.maxime.forge.workout.SetEntry);
+  public void removeSet(int);
+  public java.util.List&lt;com.maxime.forge.workout.SetEntry&gt; getSets();
+  private int modifiableIndex(int);
+  public java.util.UUID getId();
+  public java.time.LocalDate getDate();
+  public com.maxime.forge.workout.WorkoutType getType();
+  public com.maxime.forge.workout.WorkoutStatus getStatus();
+  protected com.maxime.forge.workout.Workout();
+}</code></pre>
+      </figure>
+      <p><code>javap</code> est livré avec le JDK. Dans IntelliJ, la vue <strong>Structure</strong> (<code>Alt+7</code>) liste aussi les méthodes générées.</p>
+
+      <h3>Et les setters ?</h3>
+      <p>Forge n'en a aucun, et c'est voulu. Une séance change par ses méthodes : <code>finish()</code> refuse une séance sans série, <code>addSet()</code> refuse une séance terminée. Un <code>setStatus(FINISHED)</code> ferait passer n'importe qui à côté de ces règles. Les DTO, eux, sont des <code>record</code> : rien à modifier après leur création.</p>
+      <p>Hibernate n'a pas besoin de setters non plus. L'annotation <code>@Id</code> est posée sur un champ : Hibernate lit et écrit donc directement les champs, même <code>private</code>.</p>
+
+      <h3>Les pièges : <code>@Data</code>, <code>@ToString</code>, <code>@EqualsAndHashCode</code> sur une entité</h3>
+      <p><code>@Data</code> est l'annotation la plus connue de Lombok. Elle regroupe <code>@Getter</code>, <code>@Setter</code>, <code>@ToString</code>, <code>@EqualsAndHashCode</code> et <code>@RequiredArgsConstructor</code>. Sur une entité, trois d'entre elles posent problème.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Annotation</th><th>Ce qui se passe sur une entité</th></tr></thead>
+          <tbody>
+            <tr><td><code>@Setter</code></td><td>un setter par champ : les règles des méthodes métier deviennent contournables</td></tr>
+            <tr><td><code>@ToString</code></td><td>le <code>toString()</code> lit tous les champs, y compris les listes chargées à la demande : un simple <code>log.info("{}", workout)</code> déclenche une requête, ou une exception</td></tr>
+            <tr><td><code>@EqualsAndHashCode</code></td><td>compare tous les champs, listes comprises : même problème, et deux objets de la même ligne de base deviennent « différents » dès qu'un champ change</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Mesuré sur Forge, en ajoutant <code>@ToString</code> à <code>Workout</code>. Un test relit une séance par <code>findById</code>, hors de toute transaction, puis l'affiche :</p>
+      <figure class="code error">
+        <figcaption>Erreur réelle · System.out.println(workout), avec @ToString sur Workout</figcaption>
+<pre><code>org.hibernate.LazyInitializationException: Cannot lazily initialize collection of role 'com.maxime.forge.workout.Workout.sets' with key '20544958-baf6-4862-90dd-0c16c09975bb' (no session)
+	at org.hibernate.collection.spi.AbstractPersistentCollection.throwLazyInitializationException(AbstractPersistentCollection.java:664)
+	…
+	at com.maxime.forge.workout.Workout.getSets(Workout.java:96)
+	at com.maxime.forge.workout.Workout.toString(Workout.java:28)
+	at java.base/java.lang.String.valueOf(String.java:4530)</code></pre>
+      </figure>
+      <p>Sans <code>@ToString</code>, la même ligne affiche <code>com.maxime.forge.workout.Workout@34042639</code>. Le <code>toString()</code> de Lombok passe par <code>getSets()</code>, qui copie la liste, donc la charge. La session est fermée : exception.</p>
+
+      <h3><code>lombok.config</code> : les règles de Forge, vérifiées par le compilateur</h3>
+      <p>Un fichier <code>lombok.config</code>, à la racine du projet, règle Lombok pour tous les fichiers en dessous. Celui de Forge interdit les quatre annotations dangereuses, et en fait des erreurs de compilation :</p>
+      <figure class="code">
+        <figcaption>lombok.config · à la racine du projet, à côté de pom.xml</figcaption>
+<pre><code># Lombok s'arrête ici : il ne lit pas d'autre lombok.config dans les dossiers au-dessus du projet.
+config.stopBubbling = true
+
+# Interdits dans Forge. Une entité change par ses méthodes (finish, addSet…), jamais par un setter ;
+# et un toString, un equals ou un hashCode générés lisent tous les champs, listes paresseuses comprises.
+lombok.data.flagUsage = error
+lombok.setter.flagUsage = error
+lombok.toString.flagUsage = error
+lombok.equalsAndHashCode.flagUsage = error
+
+# Un @Qualifier ou un @Value posé sur un champ suit le champ jusqu'au constructeur de @RequiredArgsConstructor.
+lombok.copyableAnnotations += org.springframework.beans.factory.annotation.Qualifier
+lombok.copyableAnnotations += org.springframework.beans.factory.annotation.Value</code></pre>
+      </figure>
+      <figure class="code error">
+        <figcaption>Erreurs réelles · @Setter sur Workout, @Data sur Account, puis @ToString et @EqualsAndHashCode sur Workout</figcaption>
+<pre><code>[ERROR] …/workout/Workout.java:[28,1] Use of @Setter is flagged according to lombok configuration.
+[ERROR] …/account/Account.java:[17,1] Use of @Data is flagged according to lombok configuration.
+[ERROR] …/workout/Workout.java:[28,1] Use of @ToString is flagged according to lombok configuration.
+[ERROR] …/workout/Workout.java:[29,1] Use of @EqualsAndHashCode is flagged according to lombok configuration.</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Ligne</th><th>Pourquoi</th></tr></thead>
+          <tbody>
+            <tr><td><code>config.stopBubbling = true</code></td><td>Lombok cherche des <code>lombok.config</code> dans chaque dossier parent. Celui-ci est le dernier : la configuration de Forge ne dépend pas de ce qui traîne dans <code>C:\Dev</code></td></tr>
+            <tr><td><code>…flagUsage = error</code></td><td>la règle « pas de setter, pas de <code>toString</code> généré » n'est plus une convention à retenir : le build la vérifie</td></tr>
+            <tr><td><code>lombok.copyableAnnotations</code></td><td>par défaut, un <code>@Qualifier</code> ou un <code>@Value</code> posé sur un champ reste sur le champ, et Spring ne le voit pas dans le constructeur : vérifié par <code>javap -v</code>, le paramètre généré n'en porte aucun. Avec ces deux lignes, il les porte. Forge n'en a pas encore : c'est une précaution pour le jour où tu en poseras un</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Les autres annotations, et pourquoi Forge s'en passe</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Annotation</th><th>Ce qu'elle fait</th><th>Dans Forge</th></tr></thead>
+          <tbody>
+            <tr><td><code>@AllArgsConstructor</code></td><td>un constructeur avec tous les champs</td><td>une entité a son constructeur métier, un bean a <code>@RequiredArgsConstructor</code></td></tr>
+            <tr><td><code>@Builder</code></td><td>un « constructeur par étapes » : <code>Reading.builder().pages(600).build()</code></td><td>utile avec beaucoup de paramètres facultatifs ; les <code>record</code> de Forge en ont quatre au plus</td></tr>
+            <tr><td><code>@Value</code> (de Lombok)</td><td>une classe immuable</td><td>un <code>record</code> Java fait la même chose, sans outil</td></tr>
+            <tr><td><code>@NonNull</code> (de Lombok)</td><td>un test de <code>null</code>, avec un message en anglais : <code>… is marked non-null but is null</code></td><td>les messages de Forge sont en français, et vérifiés par les tests : <code>requireNonNull</code> reste</td></tr>
+            <tr><td><code>@SneakyThrows</code></td><td>lève une exception vérifiée sans la déclarer</td><td>cache une décision : à éviter</td></tr>
+            <tr><td><code>@UtilityClass</code>, <code>@With</code>…</td><td>classe utilitaire, copie modifiée…</td><td>expérimentales ou sans usage ici</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout rule">
+        <div class="callout-title">La règle de Forge</div>
+        <p>Lombok écrit ce qui ne décide de rien : <code>@RequiredArgsConstructor</code> sur les beans, <code>@Getter</code> et <code>@NoArgsConstructor(access = AccessLevel.PROTECTED)</code> sur les entités, <code>@Slf4j</code> pour les loggers. Tout ce qui porte une règle (un constructeur métier, une méthode d'entité, un getter qui protège une liste) reste écrit, sous tes yeux.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="fuite">
+      <h2><span class="num">2</span> À qui est cette ligne ?</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Un vestiaire avec un gardien à l'entrée : il vérifie ta carte de membre. Mais les casiers n'ont pas de serrure. Une fois dans le vestiaire, il suffit de connaître le numéro du casier du voisin pour l'ouvrir.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : l'autorisation, ligne par ligne</div>
+        <p>L'étape 4 a posé le gardien : l'<strong>authentification</strong> (qui es-tu ?) et une règle par route (<code>/api/admin/**</code>). Il manque la serrure de chaque casier : vérifier, pour <strong>chaque ligne</strong> lue ou modifiée, qu'elle appartient au compte qui la demande.</p>
+        <p>Cet oubli a un nom : l'<strong>IDOR</strong> (<em>Insecure Direct Object Reference</em>). L'API donne accès à un objet par son identifiant, sans vérifier à qui il est.</p>
+      </div>
+
+      <p>Mesuré sur Forge à la fin de l'étape 4. Clara a un compte <code>USER</code>. Elle connaît l'identifiant d'une séance de l'admin :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Réponses réelles · le jeton de Clara, sur l'API de l'étape 4</figcaption>
+<pre><code>GET /api/workouts/989aa99f-…        · 200
+{"id":"989aa99f-…","date":"2026-11-05","type":"PUSH","status":"FINISHED","totalVolume":400.0,…}
+
+GET /api/workouts                   · 200   les 6 séances de l'admin
+
+POST /api/workouts                  · 409
+{"detail":"Une séance est déjà en cours : termine-la avant d'en démarrer une autre.",…}</code></pre>
+      </figure>
+      <p>Clara lit la séance de l'admin, voit toute sa liste, et ne peut pas démarrer sa propre séance : l'index « une séance en cours » vaut pour toute la base, et l'admin en a une.</p>
+
+      <h3>Ce qui change</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Où</th><th>Quoi</th><th>Section</th></tr></thead>
+          <tbody>
+            <tr><td>la base</td><td>une colonne propriétaire sur chaque table qui en a besoin, remplie pour les lignes existantes</td><td>3 et 4</td></tr>
+            <tr><td>les repositories</td><td>chaque lecture prend l'identifiant du compte, et filtre dessus</td><td>5</td></tr>
+            <tr><td>les services</td><td>chaque méthode reçoit le compte en premier paramètre ; la ligne d'un autre répond <code>404</code></td><td>6</td></tr>
+            <tr><td>les controllers</td><td>le compte vient du jeton, jamais du corps de la requête ni de l'URL</td><td>7</td></tr>
+            <tr><td>les statistiques</td><td>le même filtre, au bon endroit de la requête SQL</td><td>8</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Pourquoi <code>404</code>, et pas <code>403</code></h3>
+      <p>Un <code>403</code> dirait « cette séance existe, mais elle n'est pas à toi ». C'est déjà une information : qu'un identifiant est valide, qu'un compte a des données. Un <code>404</code> répond la même chose pour la séance d'un autre et pour un identifiant inventé. Pour toi, la séance d'un autre n'existe pas. GitHub fait la même chose avec un dépôt privé : sans accès, c'est une page <code>404</code>.</p>
+      <p>Le <code>403</code> garde son sens à l'étape 4 : une route entière interdite à ton rôle, comme <code>/api/admin/**</code> pour un <code>USER</code>.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="migration">
+      <h2><span class="num">3</span> Une colonne obligatoire, sur une table pleine</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Le club décide que chaque casier portera le nom de son occupant. On ne peut pas exiger une plaque remplie du jour au lendemain : on visse d'abord des plaques vides, on y inscrit les noms, et seulement ensuite, la règle devient « pas de casier sans nom ».</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : ajouter, remplir, puis exiger</div>
+        <p>Une colonne <code>NOT NULL</code> ne peut pas naître dans une table qui a des lignes : elles seraient vides. La migration avance donc en trois temps : la colonne naît facultative, un <code>UPDATE</code> la remplit, puis <code>SET NOT NULL</code> l'exige. C'est la démarche de l'étape 2, qui nettoyait les séances en cours avant de poser l'index.</p>
+      </div>
+
+      <p>Sur la table <code>readings</code> de la bibliothèque, qui contient trois lectures, la colonne obligatoire d'un coup :</p>
+      <figure class="code error">
+        <figcaption>psql · résultat réel</figcaption>
+<pre><code>ALTER TABLE readings ADD COLUMN member_id uuid NOT NULL REFERENCES members (id);
+ERROR:  column "member_id" of relation "readings" contains null values</code></pre>
+      </figure>
+
+      <h3>À qui donner les lignes d'avant ?</h3>
+      <p>Avant cette migration, la bibliothèque n'avait qu'un seul utilisateur réel : le bibliothécaire. Les lectures existantes sont les siennes. S'il y en a plusieurs, on prend le premier par ordre alphabétique : le choix est arbitraire, mais toujours le même.</p>
+      <p>Et s'il n'y a aucun bibliothécaire ? La sous-requête ne renvoie rien, l'<code>UPDATE</code> laisse la colonne vide, et c'est le <code>SET NOT NULL</code> qui échoue, avec un message qui ne dit pas pourquoi. Sur Forge, sans compte <code>ADMIN</code> :</p>
+      <figure class="code error">
+        <figcaption>Log réel de Flyway · la V7 sans garde-fou, des séances et aucun admin</figcaption>
+<pre><code>SQL State  : 23502
+Message    : ERROR: column "account_id" of relation "workouts" contains null values
+…
+Changes successfully rolled back.</code></pre>
+      </figure>
+
+      <h3>Un garde-fou : <code>DO</code> et <code>RAISE EXCEPTION</code></h3>
+      <p>Un bloc <code>DO</code> exécute un petit programme en PL/pgSQL, le langage de PostgreSQL, sans créer de fonction. Les <code>$$</code> encadrent ce programme, comme des guillemets qui n'ont pas besoin d'échapper les apostrophes. <code>RAISE EXCEPTION</code> arrête tout avec ton message :</p>
+      <figure class="code">
+        <figcaption>SQL · le garde-fou de la bibliothèque</figcaption>
+<pre><code class="language-sql">DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM readings) AND NOT EXISTS (SELECT 1 FROM members WHERE role = 'LIBRARIAN') THEN
+        RAISE EXCEPTION 'V9 : la base contient des lectures, mais aucun compte LIBRARIAN pour les recevoir.';
+    END IF;
+END $$;</code></pre>
+      </figure>
+      <figure class="code error">
+        <figcaption>psql · résultat réel, sans bibliothécaire</figcaption>
+<pre><code>ERROR:  V9 : la base contient des lectures, mais aucun compte LIBRARIAN pour les recevoir.
+CONTEXT:  PL/pgSQL function inline_code_block line 4 at RAISE</code></pre>
+      </figure>
+      <p>Sur Forge, Flyway affiche alors <code>SQL State : P0001</code> (le code d'un <code>RAISE</code>), ton message, et annule toute la migration : PostgreSQL sait annuler un <code>ALTER TABLE</code>, la base reste en V6. Une base <strong>vide</strong>, elle, passe : c'est une installation neuve, où Flyway tourne avant que l'initialiseur ne crée le premier compte.</p>
+
+      <h3>L'index « une lecture en cours » devient « une par lecteur »</h3>
+      <p>L'index unique partiel de l'étape 2 portait sur la colonne <code>status</code> : une seule ligne <code>READING</code> dans toute la table. Il doit maintenant porter sur le lecteur. Un index ne se modifie pas : on le supprime, et on le recrée.</p>
+      <p>À côté, un index ordinaire sur <code>member_id</code> : comme à l'étape 3 pour <code>exercise_id</code>, PostgreSQL n'indexe pas une clé étrangère tout seul, et chaque requête filtrera sur cette colonne.</p>
+
+      <h3>La migration complète</h3>
+      <figure class="code">
+        <figcaption>SQL · V9__link_data_to_members.sql, la bibliothèque</figcaption>
+<pre><code class="language-sql">-- Chaque lecture appartient à un lecteur. Un rayon est commun (owner_id vide) ou à un lecteur.
+
+-- 1. Les lectures. La colonne naît facultative, le temps de remplir les lectures existantes.
+ALTER TABLE readings ADD COLUMN member_id uuid REFERENCES members (id);
+
+-- Des lectures, mais aucun bibliothécaire pour les recevoir : on s'arrête, avec un message qui dit pourquoi.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM readings) AND NOT EXISTS (SELECT 1 FROM members WHERE role = 'LIBRARIAN') THEN
+        RAISE EXCEPTION 'V9 : la base contient des lectures, mais aucun compte LIBRARIAN pour les recevoir.';
+    END IF;
+END $$;
+
+-- Les lectures d'avant les comptes sont celles du bibliothécaire.
+UPDATE readings
+SET member_id = (SELECT id FROM members WHERE role = 'LIBRARIAN' ORDER BY username LIMIT 1);
+
+ALTER TABLE readings ALTER COLUMN member_id SET NOT NULL;
+
+-- 2. Une lecture en cours par lecteur, et non plus une pour toute la base.
+DROP INDEX one_reading_in_progress;
+CREATE UNIQUE INDEX one_reading_in_progress
+    ON readings (member_id)
+    WHERE status = 'READING';
+
+CREATE INDEX readings_member_id_idx ON readings (member_id);
+
+-- 3. Les rayons : voir la section 4.
+ALTER TABLE shelves ADD COLUMN owner_id uuid REFERENCES members (id);
+ALTER TABLE shelves DROP CONSTRAINT shelves_name_key;
+ALTER TABLE shelves ADD CONSTRAINT shelves_owner_id_name_key UNIQUE NULLS NOT DISTINCT (owner_id, name);</code></pre>
+      </figure>
+      <p>Avant de la lancer sur une vraie base, une sauvegarde : <code>pg_dump</code>, comme à l'étape 2. Le TP donne les commandes, et celles pour revenir en arrière.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="catalogue">
+      <h2><span class="num">4</span> Un catalogue commun, des rayons perso</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>La bibliothèque a ses rayons communs, « Policier », « Jeunesse », les mêmes pour tous. Alice se crée en plus un rayon « À lire cet été », que personne d'autre ne voit. Deux rayons communs ne peuvent pas porter le même nom, ni deux rayons d'Alice.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : un propriétaire facultatif</div>
+        <p>La table <code>shelves</code> reçoit une colonne <code>owner_id</code>. Vide (<code>NULL</code>) : le rayon est commun. Remplie : il appartient à ce lecteur. L'unicité du nom porte sur le couple <code>(owner_id, name)</code>.</p>
+      </div>
+
+      <h3>Le piège : <code>NULL</code> n'est égal à rien</h3>
+      <p>En SQL, <code>NULL</code> veut dire « inconnu ». Comparer un inconnu à quoi que ce soit donne… inconnu :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>psql · résultat réel</figcaption>
+<pre><code>SELECT NULL::uuid = '00000000-0000-0000-0000-00000000000a' AS resultat;
+ resultat
+----------
+
+(1 row)</code></pre>
+      </figure>
+      <p>La case est vide : ni vrai, ni faux. Pour une contrainte <code>UNIQUE</code> ordinaire, deux <code>NULL</code> ne sont donc pas égaux. Avec <code>UNIQUE (owner_id, name)</code>, la bibliothèque accepte un second rayon commun « Policier » :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>psql · résultat réel, avec UNIQUE (owner_id, name)</figcaption>
+<pre><code>INSERT INTO shelves (id, name, owner_id) VALUES (gen_random_uuid(), 'Policier', NULL);
+INSERT 0 1
+
+SELECT name, owner_id FROM shelves WHERE name = 'Policier' ORDER BY owner_id NULLS FIRST;
+   name   |               owner_id
+----------+--------------------------------------
+ Policier |
+ Policier |
+ Policier | 00000000-0000-0000-0000-00000000000a
+(3 rows)</code></pre>
+      </figure>
+
+      <h3><code>NULLS NOT DISTINCT</code></h3>
+      <p>Depuis PostgreSQL 15, <code>UNIQUE NULLS NOT DISTINCT</code> compte deux <code>NULL</code> comme égaux, pour cette contrainte seulement :</p>
+      <figure class="code">
+        <figcaption>SQL</figcaption>
+<pre><code class="language-sql">ALTER TABLE shelves ADD CONSTRAINT shelves_owner_id_name_key UNIQUE NULLS NOT DISTINCT (owner_id, name);</code></pre>
+      </figure>
+      <figure class="code error">
+        <figcaption>psql · résultats réels, avec NULLS NOT DISTINCT</figcaption>
+<pre><code>un second rayon commun « Policier »
+ERROR:  duplicate key value violates unique constraint "shelves_owner_id_name_key"
+DETAIL:  Key (owner_id, name)=(null, Policier) already exists.
+
+un second rayon « Policier » pour Alice
+ERROR:  duplicate key value violates unique constraint "shelves_owner_id_name_key"
+DETAIL:  Key (owner_id, name)=(00000000-0000-0000-0000-00000000000a, Policier) already exists.</code></pre>
+      </figure>
+      <p>L'ancienne contrainte, sur <code>name</code> seul, doit partir : elle refuserait qu'Alice et Bob aient chacun leur rayon « À lire ». PostgreSQL l'avait nommée <code>shelves_name_key</code>, selon sa règle <code>&lt;table&gt;_&lt;colonne&gt;_key</code>. En cas de doute, <code>\d shelves</code> dans psql affiche les noms.</p>
+
+      <h3>Ce que la base ne refuse pas</h3>
+      <p>Alice peut-elle créer un rayon perso « Policier », alors qu'un rayon commun porte ce nom ? Pour la base, oui : <code>(alice, Policier)</code> et <code>(NULL, Policier)</code> sont deux couples différents. C'est le service qui le refusera (section 6) : deux rayons « Policier » dans la même liste, l'un commun et l'autre perso, prêteraient à confusion.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="repository">
+      <h2><span class="num">5</span> Les entités et les repositories</h2>
+
+      <h3>Le propriétaire, dans l'entité</h3>
+      <figure class="code">
+        <figcaption>Java · Reading</figcaption>
+<pre><code class="language-java">@Entity
+@Table(name = "readings")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Reading {
+
+    @Id
+    private UUID id;
+
+    // Le lecteur à qui appartient la lecture. Juste son identifiant : Member est un autre agrégat.
+    private UUID memberId;
+
+    private String bookTitle;
+
+    @Enumerated(EnumType.STRING)
+    private ReadingStatus status;
+
+    @ElementCollection
+    @CollectionTable(name = "reading_notes", joinColumns = @JoinColumn(name = "reading_id"))
+    @OrderColumn(name = "note_number")
+    @ListIndexBase(1)
+    private List&lt;ReadingNote&gt; notes = new ArrayList&lt;&gt;();
+
+    public Reading(UUID memberId, String bookTitle) {
+        this.id = UUID.randomUUID();
+        this.memberId = Objects.requireNonNull(memberId, "memberId est obligatoire");
+        this.bookTitle = Objects.requireNonNull(bookTitle, "bookTitle est obligatoire");
+        this.status = ReadingStatus.READING;
+    }
+
+    // … addNote(), finish(), getNotes() qui renvoie une copie
+}</code></pre>
+      </figure>
+      <ul>
+        <li><strong>Un <code>UUID</code>, pas un <code>@ManyToOne Member</code>.</strong> Une lecture n'a besoin que de savoir à qui elle est. Avec un <code>@ManyToOne</code>, chaque lecture chargerait son lecteur, et <code>reading.getMember().getPasswordHash()</code> deviendrait possible partout. Le lecteur est un autre agrégat : on le désigne par son identifiant.</li>
+        <li><strong>Le nom de la colonne.</strong> Spring Boot traduit <code>memberId</code> en <code>member_id</code>, comme il traduit déjà <code>passwordHash</code> en <code>password_hash</code>.</li>
+        <li><strong>Le constructeur exige le lecteur.</strong> Une lecture sans propriétaire ne doit pas pouvoir naître, pas plus dans le code que dans la base.</li>
+      </ul>
+
+      <h3>Un rayon commun ou perso : deux méthodes de fabrique</h3>
+      <figure class="code">
+        <figcaption>Java · Shelf</figcaption>
+<pre><code class="language-java">@Entity
+@Table(name = "shelves")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Shelf {
+
+    @Id
+    private UUID id;
+
+    private String name;
+
+    // Vide : le rayon est commun, visible de tous. Rempli : c'est le rayon perso de ce lecteur.
+    private UUID ownerId;
+
+    private Shelf(UUID ownerId, String name) {
+        this.id = UUID.randomUUID();
+        this.ownerId = ownerId;
+        this.name = Objects.requireNonNull(name, "name est obligatoire");
+    }
+
+    public static Shelf common(String name) {
+        return new Shelf(null, name);
+    }
+
+    public static Shelf personal(UUID ownerId, String name) {
+        return new Shelf(Objects.requireNonNull(ownerId, "ownerId est obligatoire"), name);
+    }
+
+    public boolean isPersonal() {
+        return ownerId != null;
+    }
+}</code></pre>
+      </figure>
+      <p>Le constructeur est <code>private</code>. On crée un rayon par <code>Shelf.common("Policier")</code> ou <code>Shelf.personal(aliceId, "À lire")</code> : le nom de la méthode dit l'intention. Un constructeur public <code>new Shelf(null, "Policier")</code> laisserait deviner ce que veut dire ce <code>null</code>, et un oubli créerait un rayon commun sans le vouloir.</p>
+
+      <h3>Chaque lecture du repository prend le propriétaire</h3>
+      <p>Si une méthode du repository peut renvoyer la ligne d'un autre, un service finira par l'appeler. Chaque méthode reçoit donc le lecteur, et filtre dessus. Les quatre formes de requête dont tu as besoin :</p>
+      <figure class="code">
+        <figcaption>Java · ReadingRepository</figcaption>
+<pre><code class="language-java">// Chaque lecture prend le lecteur : aucune méthode ne peut renvoyer la lecture d'un autre.
+public interface ReadingRepository extends Repository&lt;Reading, UUID&gt; {
+
+    Reading save(Reading reading);
+
+    // 1. Une @Query avec JOIN FETCH : le filtre s'ajoute au WHERE.
+    @Query("SELECT r FROM Reading r LEFT JOIN FETCH r.notes WHERE r.id = :readingId AND r.memberId = :memberId")
+    Optional&lt;Reading&gt; findWithNotesByIdAndMemberId(UUID readingId, UUID memberId);
+
+    // 2. Une requête dérivée : Spring Data lit le nom de la méthode.
+    boolean existsByMemberIdAndStatus(UUID memberId, ReadingStatus status);
+
+    // 3. Une @Query sur les éléments de la collection.
+    @Query("SELECT n FROM Reading r JOIN r.notes n WHERE r.bookTitle = :bookTitle AND r.memberId = :memberId")
+    List&lt;ReadingNote&gt; findNotesByBookTitleAndMemberId(String bookTitle, UUID memberId);
+
+    // 4. Un SELECT new, avec une page : le WHERE va avant le GROUP BY.
+    @Query("""
+            SELECT new com.library.reading.ReadingSummary(r.id, r.bookTitle, r.status, COUNT(n.page))
+            FROM Reading r LEFT JOIN r.notes n
+            WHERE r.memberId = :memberId
+            GROUP BY r.id, r.bookTitle, r.status
+            ORDER BY r.bookTitle, r.id
+            """)
+    Slice&lt;ReadingSummary&gt; findSummaries(UUID memberId, Pageable pageable);
+}</code></pre>
+      </figure>
+      <p>Le nom de <code>existsByMemberIdAndStatus</code> se lit comme sa requête : <code>WHERE member_id = ? AND status = ?</code>. Celui de <code>findWithNotesByIdAndMemberId</code> n'est lu par personne, puisque la <code>@Query</code> le remplace ; il décrit juste ce qu'elle fait.</p>
+
+      <h3>Visible : commun, ou à moi</h3>
+      <figure class="code">
+        <figcaption>Java · ShelfRepository</figcaption>
+<pre><code class="language-java">// Ce qu'un lecteur voit : les rayons communs (ownerId vide), plus les siens. Jamais ceux des autres.
+public interface ShelfRepository extends Repository&lt;Shelf, UUID&gt; {
+
+    Shelf save(Shelf shelf);
+
+    @Query("SELECT s FROM Shelf s WHERE s.id = :shelfId AND (s.ownerId IS NULL OR s.ownerId = :memberId)")
+    Optional&lt;Shelf&gt; findVisibleById(UUID shelfId, UUID memberId);
+
+    @Query("SELECT s FROM Shelf s WHERE s.ownerId IS NULL OR s.ownerId = :memberId ORDER BY s.name")
+    List&lt;Shelf&gt; findAllVisible(UUID memberId);
+
+    // LOCATE cherche du texte brut : contrairement à LIKE, il ne connaît pas les jokers % et _.
+    @Query("""
+            SELECT s FROM Shelf s
+            WHERE (s.ownerId IS NULL OR s.ownerId = :memberId)
+              AND LOCATE(LOWER(:text), LOWER(s.name)) &gt; 0
+            ORDER BY s.name
+            """)
+    List&lt;Shelf&gt; searchVisible(UUID memberId, String text);
+
+    boolean existsByOwnerIdIsNullAndName(String name);
+
+    boolean existsByOwnerIdAndName(UUID ownerId, String name);
+}</code></pre>
+      </figure>
+      <ul>
+        <li><strong>Les parenthèses comptent.</strong> <code>AND</code> passe avant <code>OR</code>. Sans parenthèses, <code>s.id = :shelfId AND s.ownerId IS NULL OR s.ownerId = :memberId</code> se lit <code>(s.id = :shelfId AND s.ownerId IS NULL) OR s.ownerId = :memberId</code> : tous les rayons d'Alice, quel que soit l'identifiant demandé.</li>
+        <li><strong><code>IS NULL</code>, jamais <code>= NULL</code>.</strong> Section 4 : <code>ownerId = NULL</code> n'est jamais vrai.</li>
+        <li><strong>Deux requêtes dérivées pour les doublons.</strong> <code>existsByOwnerIdIsNullAndName</code> : <code>WHERE owner_id IS NULL AND name = ?</code>. <code>existsByOwnerIdAndName</code> : <code>WHERE owner_id = ? AND name = ?</code>.</li>
+      </ul>
+
+      <h3>Chercher : pourquoi <code>LOCATE</code> et pas <code>LIKE</code></h3>
+      <p>Jusqu'ici, la recherche par nom était une requête dérivée, <code>findByNameContainingIgnoreCase</code>. Elle ne sait pas dire « commun, ou à moi » : il faut une <code>@Query</code>. Le réflexe serait un <code>LIKE</code>. Mesuré sur Forge, en cherchant <code>%</code> puis <code>_</code> :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Écrit</th><th>SQL envoyé par Hibernate</th><th>Recherche de <code>%</code> ou <code>_</code></th></tr></thead>
+          <tbody>
+            <tr><td>dérivée <code>…ContainingIgnoreCase</code></td><td><code>upper(e1_0.name) like upper(?) escape '\'</code></td><td class="good">aucun résultat : Spring Data échappe les jokers</td></tr>
+            <tr><td><code>LOWER(e.name) LIKE LOWER(CONCAT('%', :text, '%'))</code></td><td><code>lower(e1_0.name) like lower(('%'||?||'%')) escape ''</code></td><td class="bad">tous les exercices : <code>%</code> veut dire « n'importe quoi »</td></tr>
+            <tr class="highlight"><td><code>LOCATE(LOWER(:text), LOWER(e.name)) &gt; 0</code></td><td><code>position(lower(?) in lower(e1_0.name))&gt;0</code></td><td class="good">aucun résultat : <code>%</code> n'est qu'un caractère</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><code>LOCATE(a, b)</code> donne la position de <code>a</code> dans <code>b</code>, à partir de 1, ou <code>0</code> s'il n'y est pas. Hibernate la traduit en <code>position(… in …)</code> pour PostgreSQL. Avec <code>LOWER</code> des deux côtés, la recherche ignore la casse, sans aucun joker.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="service">
+      <h2><span class="num">6</span> Le service : la donnée d'un autre n'existe pas</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Au guichet, tu demandes le dossier n° 42. L'employé cherche dans <strong>tes</strong> dossiers seulement. S'il n'est pas parmi eux, il te répond « je n'ai pas de dossier 42 », qu'il appartienne à un autre ou qu'il n'existe pas.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : le compte en premier paramètre</div>
+        <p>Chaque méthode du service reçoit l'identifiant du lecteur en <strong>premier</strong> paramètre, et ne passe que par les méthodes filtrées du repository. Impossible d'oublier : le compilateur refuse un appel sans lui.</p>
+      </div>
+
+      <figure class="code">
+        <figcaption>Java · ReadingService</figcaption>
+<pre><code class="language-java">// Chaque méthode reçoit le lecteur connecté en premier : on ne touche qu'à ses lectures.
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class ReadingService {
+
+    private final ReadingRepository readingRepository;
+
+    public Reading startReading(UUID memberId, String bookTitle) {
+        if (readingRepository.existsByMemberIdAndStatus(memberId, ReadingStatus.READING)) {
+            throw new IllegalStateException("Une lecture est déjà en cours : termine-la avant d'en commencer une autre.");
+        }
+        return readingRepository.save(new Reading(memberId, bookTitle));
+    }
+
+    // La lecture d'un autre répond comme une lecture inconnue : 404, sans dire qu'elle existe.
+    @Transactional(readOnly = true)
+    public Reading getReading(UUID memberId, UUID readingId) {
+        return readingRepository.findWithNotesByIdAndMemberId(readingId, memberId)
+                .orElseThrow(() -&gt; new NotFoundException("Lecture introuvable : " + readingId));
+    }
+
+    public Reading addNote(UUID memberId, UUID readingId, int page, String text) {
+        Reading reading = getReading(memberId, readingId);      // déjà filtrée : pas de seconde vérification
+        reading.addNote(new ReadingNote(page, text));
+        return readingRepository.save(reading);
+    }
+
+    @Transactional(readOnly = true)
+    public Slice&lt;ReadingSummary&gt; listReadings(UUID memberId, int page, int size) {
+        return readingRepository.findSummaries(memberId, PageRequest.of(page, size));
+    }
+}</code></pre>
+      </figure>
+      <p>Toute méthode qui modifie une lecture commence par <code>getReading(memberId, readingId)</code> : la vérification est écrite une fois, et le <code>404</code> sort du <code>ForgeExceptionHandler</code> que tu as déjà.</p>
+      <p><code>existsByMemberIdAndStatus</code> remplace l'ancien <code>existsByStatus</code> : la vérification « une lecture en cours » devient « une lecture en cours <strong>pour ce lecteur</strong> », comme l'index de la section 3.</p>
+
+      <figure class="code">
+        <figcaption>Java · ShelfService</figcaption>
+<pre><code class="language-java">@Service
+@RequiredArgsConstructor
+public class ShelfService {
+
+    private final ShelfRepository shelfRepository;
+
+    // Réservé aux bibliothécaires (la route est sous /api/librarian) : un rayon que tout le monde verra.
+    public Shelf createCommonShelf(String name) {
+        if (shelfRepository.existsByOwnerIdIsNullAndName(name)) {
+            throw new IllegalStateException("Un rayon nommé « " + name + " » existe déjà");
+        }
+        return shelfRepository.save(Shelf.common(name));
+    }
+
+    // Un rayon que seul son propriétaire verra. Son nom ne doit exister ni parmi les communs, ni chez lui.
+    public Shelf createPersonalShelf(UUID memberId, String name) {
+        if (shelfRepository.existsByOwnerIdIsNullAndName(name)
+                || shelfRepository.existsByOwnerIdAndName(memberId, name)) {
+            throw new IllegalStateException("Un rayon nommé « " + name + " » existe déjà");
+        }
+        return shelfRepository.save(Shelf.personal(memberId, name));
+    }
+
+    public List&lt;Shelf&gt; listShelves(UUID memberId) {
+        return shelfRepository.findAllVisible(memberId);
+    }
+
+    public List&lt;Shelf&gt; searchShelves(UUID memberId, String text) {
+        return shelfRepository.searchVisible(memberId, text);
+    }
+
+    // Le rayon perso d'un autre lecteur n'existe pas pour toi : 404, comme un identifiant inconnu.
+    public Shelf getShelf(UUID memberId, UUID shelfId) {
+        return shelfRepository.findVisibleById(shelfId, memberId)
+                .orElseThrow(() -&gt; new NotFoundException("Rayon introuvable : " + shelfId));
+    }
+}</code></pre>
+      </figure>
+      <p>Les deux vérifications de doublon donnent un <code>409</code> lisible. La contrainte de la base reste là, en filet : deux requêtes simultanées pourraient passer la vérification ensemble, et la seconde recevrait alors le <code>409</code> générique de <code>DataIntegrityViolationException</code>, comme à l'étape 2.</p>
+      <p>Une autre classe qui a besoin d'un rayon passe par <code>getShelf(memberId, shelfId)</code> : un lecteur ne peut pas ranger un livre dans le rayon perso d'Alice en devinant son identifiant.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="current">
+      <h2><span class="num">7</span> Qui est connecté ? <code>@CurrentMemberId</code></h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Au guichet, on ne te demande pas ton nom : on le lit sur ta carte. Si tu pouvais l'écrire sur un papier, tu écrirais celui d'un autre.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : une méta-annotation</div>
+        <p>L'identifiant du lecteur vient du jeton, et seulement du jeton : son <code>sub</code>, signé par le serveur. Jamais d'un champ du corps de la requête, ni d'un morceau de l'URL, que le client choisit librement.</p>
+        <p>À l'étape 4, <code>/me</code> recevait le jeton entier (<code>@AuthenticationPrincipal Jwt jwt</code>) et en tirait l'identifiant. Pour ne pas répéter ces lignes dans chaque méthode, une annotation à toi fait la conversion.</p>
+      </div>
+
+      <figure class="code">
+        <figcaption>Java · CurrentMemberId</figcaption>
+<pre><code class="language-java">// L'identifiant du lecteur connecté, lu dans le « sub » du jeton : @CurrentMemberId UUID memberId.
+@Target(ElementType.PARAMETER)
+@Retention(RetentionPolicy.RUNTIME)
+@AuthenticationPrincipal(expression = "T(java.util.UUID).fromString(subject)")
+public @interface CurrentMemberId {
+}</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Morceau</th><th>Sens</th></tr></thead>
+          <tbody>
+            <tr><td><code>@Target(ElementType.PARAMETER)</code></td><td>l'annotation se pose sur un paramètre de méthode, nulle part ailleurs</td></tr>
+            <tr><td><code>@Retention(RetentionPolicy.RUNTIME)</code></td><td>elle reste dans le <code>.class</code>, et Spring la lit pendant l'exécution</td></tr>
+            <tr><td><code>@AuthenticationPrincipal(…)</code> posée sur l'annotation</td><td>une <strong>méta-annotation</strong> : Spring traite <code>@CurrentMemberId</code> comme si <code>@AuthenticationPrincipal</code> était écrite sur le paramètre</td></tr>
+            <tr><td><code>expression = "…"</code></td><td>une expression SpEL, évaluée sur le <em>principal</em>, ici le <code>Jwt</code></td></tr>
+            <tr><td><code>subject</code></td><td>SpEL lit <code>getSubject()</code> du <code>Jwt</code> : le <code>sub</code>, en texte</td></tr>
+            <tr><td><code>T(java.util.UUID).fromString(…)</code></td><td><code>T(…)</code> désigne une classe en SpEL ; on appelle sa méthode statique, qui convertit le texte en <code>UUID</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="code">
+        <figcaption>Java · les controllers de la bibliothèque</figcaption>
+<pre><code class="language-java">@RestController
+@RequestMapping("/api/readings")
+@RequiredArgsConstructor
+public class ReadingController {
+
+    private final ReadingService readingService;
+
+    @GetMapping("/{readingId}")
+    public ReadingResponse getReading(@CurrentMemberId UUID memberId, @PathVariable UUID readingId) {
+        return ReadingResponse.from(readingService.getReading(memberId, readingId));
+    }
+
+    @PostMapping
+    public ResponseEntity&lt;ReadingResponse&gt; startReading(@CurrentMemberId UUID memberId,
+                                                        @Valid @RequestBody StartReadingRequest request) {
+        Reading reading = readingService.startReading(memberId, request.bookTitle());
+        return ResponseEntity.created(URI.create("/api/readings/" + reading.getId()))
+                .body(ReadingResponse.from(reading));
+    }
+
+    @GetMapping
+    public ReadingListResponse listReadings(@CurrentMemberId UUID memberId,
+                                            @RequestParam(defaultValue = "0") @Min(0) int page,
+                                            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return ReadingListResponse.from(readingService.listReadings(memberId, page, size));
+    }
+}
+
+@RestController
+@RequestMapping("/api/shelves")
+@RequiredArgsConstructor
+public class ShelfController {
+
+    private final ShelfService shelfService;
+
+    @GetMapping
+    public List&lt;ShelfResponse&gt; listShelves(@CurrentMemberId UUID memberId,
+                                           @RequestParam(required = false) String search) {
+        List&lt;Shelf&gt; shelves = (search == null)
+                ? shelfService.listShelves(memberId)
+                : shelfService.searchShelves(memberId, search);
+        return shelves.stream().map(ShelfResponse::from).toList();
+    }
+
+    @GetMapping("/{shelfId}")
+    public ShelfResponse getShelf(@CurrentMemberId UUID memberId, @PathVariable UUID shelfId) {
+        return ShelfResponse.from(shelfService.getShelf(memberId, shelfId));
+    }
+
+    // Un rayon perso : les rayons communs, eux, se créent par /api/librarian/shelves.
+    @PostMapping
+    public ResponseEntity&lt;ShelfResponse&gt; createShelf(@CurrentMemberId UUID memberId,
+                                                     @Valid @RequestBody CreateShelfRequest request) {
+        Shelf shelf = shelfService.createPersonalShelf(memberId, request.name());
+        return ResponseEntity.created(URI.create("/api/shelves/" + shelf.getId()))
+                .body(ShelfResponse.from(shelf));
+    }
+}
+
+// Les rayons communs : réservés aux bibliothécaires, par la règle /api/librarian/** de SecurityConfig.
+@RestController
+@RequestMapping("/api/librarian/shelves")
+@RequiredArgsConstructor
+public class LibrarianShelfController {
+
+    private final ShelfService shelfService;
+
+    @PostMapping
+    public ResponseEntity&lt;ShelfResponse&gt; createCommonShelf(@Valid @RequestBody CreateShelfRequest request) {
+        Shelf shelf = shelfService.createCommonShelf(request.name());
+        return ResponseEntity.created(URI.create("/api/shelves/" + shelf.getId()))
+                .body(ShelfResponse.from(shelf));
+    }
+}</code></pre>
+      </figure>
+      <ul>
+        <li>Le rayon commun, créé sous <code>/api/librarian</code>, se lit sous <code>/api/shelves</code> : d'où l'en-tête <code>Location</code> vers <code>/api/shelves/…</code>.</li>
+        <li>Le bibliothécaire, lui aussi, ne voit que ses propres lectures et ses propres rayons perso. Son rôle lui donne des routes en plus, pas les données des autres.</li>
+      </ul>
+      <figure class="code">
+        <figcaption>Java · ShelfResponse, et /me avec la nouvelle annotation</figcaption>
+<pre><code class="language-java">// personal : true pour un rayon perso, false pour un rayon commun.
+public record ShelfResponse(UUID id, String name, boolean personal) {
+
+    public static ShelfResponse from(Shelf shelf) {
+        return new ShelfResponse(shelf.getId(), shelf.getName(), shelf.isPersonal());
+    }
+}
+
+// Dans AuthController : le jeton entier n'est plus utile.
+@GetMapping("/me")
+public MemberResponse me(@CurrentMemberId UUID memberId) {
+    return MemberResponse.from(memberService.getMember(memberId));
+}</code></pre>
+      </figure>
+      <p>Dans le JSON, le champ s'appelle <code>personal</code> : Jackson nomme une composante de <code>record</code> d'après son nom, sans le préfixe <code>is</code> d'un getter.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="stats">
+      <h2><span class="num">8</span> Les statistiques : ON ou WHERE ?</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Tu remplis un calendrier de lecture : une case par semaine, et dans chaque case, tes pages. Pour une semaine sans lecture, tu écris 0. Tu ne déchires pas la page.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : où filtrer dans un <code>LEFT JOIN</code></div>
+        <p>Un <code>LEFT JOIN</code> garde toutes les lignes de gauche (les semaines), même sans partenaire à droite. La condition du <code>ON</code> décide quelles lignes de droite s'attachent. Le <code>WHERE</code> filtre <strong>après</strong> la jointure : il voit les semaines vides, avec des <code>NULL</code> à droite, et les jette, puisque <code>NULL = :memberId</code> n'est jamais vrai.</p>
+      </div>
+
+      <p>Les pages d'Alice par semaine, de novembre 2026. Alice a lu <em>Dune</em> (600 pages, semaine du 2) et <em>Hypérion</em> (480, semaine du 23). Bob a lu <em>Fondation</em> (250, semaine du 9).</p>
+      <figure class="code">
+        <figcaption>SQL · les pages par semaine, filtre dans le ON</figcaption>
+<pre><code class="language-sql">SELECT weeks.week_start::date AS week_start, coalesce(sum(r.pages), 0) AS pages
+FROM generate_series(date '2026-11-02', date '2026-11-23', interval '1 week') AS weeks(week_start)
+LEFT JOIN readings r ON r.member_id = :memberId
+                    AND r.status = 'FINISHED'
+                    AND r.finished_on &gt;= weeks.week_start
+                    AND r.finished_on &lt; weeks.week_start + interval '7 days'
+GROUP BY weeks.week_start
+ORDER BY weeks.week_start;</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Résultat réel</th><th>Filtre dans le <code>ON</code></th><th>Filtre dans le <code>WHERE</code></th></tr></thead>
+          <tbody>
+            <tr><td>2026-11-02 (Dune, Alice)</td><td>600</td><td>600</td></tr>
+            <tr><td>2026-11-09 (Fondation, Bob)</td><td class="good">0</td><td class="bad">ligne disparue</td></tr>
+            <tr><td>2026-11-16 (rien)</td><td class="good">0</td><td class="bad">ligne disparue</td></tr>
+            <tr><td>2026-11-23 (Hypérion, Alice)</td><td>480</td><td>480</td></tr>
+            <tr><td><strong>Lignes</strong></td><td>4 rows</td><td>2 rows</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Avec le filtre dans le <code>WHERE</code>, la semaine du 9 disparaît aussi : la lecture de Bob s'y attache dans la jointure, puis le <code>WHERE</code> jette la ligne, puisqu'elle n'est pas d'Alice. Le graphique de l'application aurait deux points au lieu de quatre, et la moyenne mobile serait calculée sur de fausses semaines.</p>
+
+      <h3>Avec une jointure interne, c'est égal</h3>
+      <p>Un <code>JOIN</code> simple ne garde que les lignes qui ont un partenaire. Une condition dans le <code>ON</code> ou dans le <code>WHERE</code> donne alors le même résultat. On la met dans le <code>WHERE</code>, avec les autres filtres :</p>
+      <figure class="code">
+        <figcaption>SQL · les notes d'un livre, pour un lecteur</figcaption>
+<pre><code class="language-sql">SELECT n.page, n.text
+FROM reading_notes n
+JOIN readings r ON r.id = n.reading_id
+WHERE r.member_id = :memberId
+  AND r.book_title = :bookTitle
+ORDER BY n.page;</code></pre>
+      </figure>
+      <p>Avec <code>JdbcClient</code>, le paramètre s'ajoute comme les autres : <code>.param("memberId", memberId)</code>. Et le service, avant de calculer la progression d'un exercice, vérifie qu'il est visible : un exercice perso d'un autre répond <code>404</code>, comme ailleurs.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="tests">
+      <h2><span class="num">9</span> Tester l'isolation</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Pour tester une serrure, ouvrir avec la bonne clé ne suffit pas. Il faut aussi essayer la clé du voisin, et vérifier que la porte reste fermée.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : deux comptes dans chaque test</div>
+        <p>Chaque test d'isolation crée deux comptes, range une donnée au nom du premier, et la demande avec le jeton du second. Les tests de l'étape 4 n'en avaient qu'un : ils ne pouvaient pas voir la fuite.</p>
+      </div>
+
+      <figure class="code">
+        <figcaption>Java · un test d'isolation, avec MockMvc</figcaption>
+<pre><code class="language-java">@Test
+void readerCannotSeeAnotherReadersReading() throws Exception {
+    Member alice = members.create("alice", Role.READER);
+    Member bob = members.create("bob", Role.READER);
+    Reading dune = readingRepository.save(new Reading(alice.getId(), "Dune"));
+
+    mockMvc.perform(get("/api/readings/{readingId}", dune.getId()).with(members.as(bob)))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.detail").value("Lecture introuvable : " + dune.getId()));
+}</code></pre>
+      </figure>
+
+      <h3>Vider des tables liées : un seul <code>TRUNCATE</code></h3>
+      <p>Les tests vident les tables avant chacun d'eux. Maintenant que <code>workouts</code> et <code>exercises</code> pointent vers <code>accounts</code>, vider <code>accounts</code> seule échoue :</p>
+      <figure class="code error">
+        <figcaption>Erreur réelle · TRUNCATE accounts, sur Forge après la V7</figcaption>
+<pre><code>ERROR: cannot truncate a table referenced in a foreign key constraint
+  Détail : Table "exercises" references "accounts".
+  Indice : Truncate table "exercises" at the same time, or use TRUNCATE ... CASCADE.</code></pre>
+      </figure>
+      <p>Les tests de Forge vident donc les quatre tables d'un coup : <code>TRUNCATE set_entries, workouts, exercises, accounts</code>. <code>CASCADE</code> marcherait aussi, mais viderait en silence toute table qu'on ajoutera plus tard en la reliant à <code>accounts</code>.</p>
+
+      <h3>Tester la migration elle-même</h3>
+      <p>Les autres tests partent d'une base vide, migrée jusqu'à la dernière version. Ils ne voient jamais la V9 tomber sur des lectures existantes. Un test dédié crée une base à part, la migre jusqu'à la V8 avec l'API de Flyway, y range des données « d'avant », puis lance la V9 :</p>
+      <figure class="code">
+        <figcaption>Java · la V9 sur une base qui a déjà des lectures</figcaption>
+<pre><code class="language-java">private void migrateTo(String version) {
+    Flyway.configure()
+            .dataSource(dataSource())          // la base à part : library_v8, sur le même conteneur
+            .target(version)                   // s'arrête à cette version
+            .load()
+            .migrate();
+}
+
+@Test
+void givesOldReadingsToTheLibrarian() {
+    migrateTo("8");
+    insertAReadingFromBeforeMembers();
+    insertMember(LIBRARIAN_ID, "claire", "LIBRARIAN");
+
+    migrateTo("9");
+
+    assertEquals(LIBRARIAN_ID, oldDatabase.sql("SELECT member_id::text FROM readings WHERE id = :id::uuid")
+            .param("id", READING_ID).query(String.class).single());
+}
+
+@Test
+void stopsWhenNoLibrarianCanReceiveTheReadings() {
+    migrateTo("8");
+    insertAReadingFromBeforeMembers();
+
+    FlywayException e = assertThrows(FlywayException.class, () -&gt; migrateTo("9"));
+
+    assertTrue(e.getMessage().contains("aucun compte LIBRARIAN pour les recevoir"), e.getMessage());
+    // PostgreSQL a tout annulé : la V9 n'est pas dans l'historique.
+    assertEquals(List.of("1", "2", "3", "4", "5", "6", "7", "8"), appliedVersions());
+}</code></pre>
+      </figure>
+
+      <h3>Supprimer un compte qui a des données</h3>
+      <p>Les clés étrangères protègent aussi dans l'autre sens. Mesuré sur Forge : un compte d'essai qui a démarré une séance ne se supprime plus d'un simple <code>DELETE</code>.</p>
+      <figure class="code error">
+        <figcaption>psql · résultat réel</figcaption>
+<pre><code>DELETE FROM accounts WHERE username = 'ami-de-test';
+ERROR:  update or delete on table "accounts" violates foreign key constraint "workouts_account_id_fkey" on table "workouts"
+DETAIL:  Key (id)=(34fda94b-091f-426b-9007-0a9e8a1da3b6) is still referenced from table "workouts".</code></pre>
+      </figure>
+      <p>Il faut supprimer d'abord ses séances et ses exercices perso, puis le compte. Dans une <strong>transaction</strong> : si une des trois commandes échoue, aucune ne compte.</p>
+      <figure class="code">
+        <figcaption>SQL · supprimer un compte et ses données</figcaption>
+<pre><code class="language-sql">BEGIN;
+DELETE FROM workouts WHERE account_id = (SELECT id FROM accounts WHERE username = 'ami-de-test');
+DELETE FROM exercises WHERE owner_id = (SELECT id FROM accounts WHERE username = 'ami-de-test');
+DELETE FROM accounts WHERE username = 'ami-de-test';
+COMMIT;</code></pre>
+      </figure>
+      <p>Les séries suivent les séances toutes seules : <code>set_entries</code> a été créée avec <code>ON DELETE CASCADE</code> vers <code>workouts</code>. Mais une série de quelqu'un d'autre qui utiliserait un exercice perso de ce compte bloquerait la deuxième commande : la clé de <code>set_entries</code> vers <code>exercises</code> n'a pas de cascade. Pour un compte d'essai, ce n'est pas le cas.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="rebase">
+      <h2><span class="num">10</span> Réécrire l'historique avant la PR</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Avant de rendre ta copie, tu relis ton brouillon : tu corriges un titre, tu recolles une page à sa place. Une fois la copie ramassée, on n'y touche plus.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : <code>git rebase -i</code></div>
+        <p><code>git rebase -i main</code> reprend un par un les commits de ta branche qui ne sont pas dans <code>main</code>, et les rejoue au-dessus de <code>main</code>. Avant de commencer, il t'ouvre la liste dans un éditeur : pour chaque commit, tu choisis ce qu'il en fait. Les commits rejoués sont de <strong>nouveaux</strong> commits, avec de nouveaux hashs.</p>
+      </div>
+
+      <h3>Le problème à réparer sur Forge</h3>
+      <p>À la fin de l'étape 4, un commit a reçu le mauvais message. <code>bb9f3ed</code> s'appelle <code>docs(module-06): refait l'essai final…</code> mais contient les 37 fichiers du code de la sécurité. Juste après, <code>5b414ac</code>, un commit <code>fixup!</code>, renomme la collection Postman en <code>.json</code>. Personne ne doit lire cet historique tel quel dans <code>main</code>.</p>
+
+      <h3>La liste à éditer</h3>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Liste réelle · git rebase -i --autosquash main, sur la branche du module 6 (les trois derniers hashs seront les tiens)</figcaption>
+<pre><code>pick 0044383 # test: lance les tests d'intégration avec Testcontainers
+pick 843e1fb # docs(module-06): ajoute l'ADR 0004, le cours et le TP de l'étape 1
+…
+pick 3c1e9db # docs(module-06): ajoute le cours et le TP de l'étape 4, et l'ADR 0005
+pick bb9f3ed # docs(module-06): refait l'essai final de l'étape 4 dans Postman
+fixup 5b414ac # fixup! docs(module-06): refait l'essai final de l'étape 4 dans Postman
+pick 4fc9728 # docs(module-06): refait l'essai final de l'étape 4 dans Postman
+pick 0c46014 # docs(module-06): ajoute le cours et le TP de l'étape 5
+pick 134915a # refactor: génère constructeurs, getters et loggers avec Lombok
+pick 38e6803 # feat: rattache les séances et les exercices perso à leur compte
+
+# Rebase 352dff4..38e6803 onto 352dff4 (19 commands)</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Commande</th><th>Effet</th></tr></thead>
+          <tbody>
+            <tr><td><code>pick</code> (<code>p</code>)</td><td>garde le commit tel quel</td></tr>
+            <tr><td><code>reword</code> (<code>r</code>)</td><td>garde le contenu, et ouvre l'éditeur pour changer le message</td></tr>
+            <tr><td><code>edit</code> (<code>e</code>)</td><td>s'arrête après ce commit, pour le modifier ; <code>git rebase --continue</code> reprend</td></tr>
+            <tr><td><code>squash</code> (<code>s</code>)</td><td>fond le commit dans le précédent, et propose de fusionner les deux messages</td></tr>
+            <tr><td><code>fixup</code> (<code>f</code>)</td><td>fond le commit dans le précédent, et jette son message</td></tr>
+            <tr><td><code>drop</code> (<code>d</code>)</td><td>supprime le commit ; effacer sa ligne fait la même chose</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Les lignes s'exécutent de haut en bas. Tu peux aussi les déplacer pour changer l'ordre des commits.</p>
+
+      <h3><code>--autosquash</code> et les commits <code>fixup!</code></h3>
+      <p><code>git commit --fixup=bb9f3ed</code> avait créé un commit nommé <code>fixup! &lt;message de bb9f3ed&gt;</code>. Avec <code>--autosquash</code>, git le reconnaît, le place juste sous <code>bb9f3ed</code>, et écrit <code>fixup</code> devant à ta place. Dans la liste réelle ci-dessus, c'est fait : il ne reste qu'à changer le <code>pick</code> de <code>bb9f3ed</code> en <code>reword</code>.</p>
+      <p>Les commits au-dessus de <code>bb9f3ed</code> sont rejoués sans changement : git les garde tels quels, ils gardent leur hash. À partir de <code>bb9f3ed</code>, tout change de hash.</p>
+
+      <h3>Vérifier que rien n'a bougé dans le code</h3>
+      <p>Avant de commencer, git note l'ancien sommet de la branche dans <code>ORIG_HEAD</code>. Un rebase qui ne fait que renommer et fusionner des commits ne change aucun fichier :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git diff ORIG_HEAD</code></pre>
+      </figure>
+      <p>Aucune sortie : le code final est identique, à l'octet près. Seuls les commits qui y mènent ont changé. Et si le rebase a mal tourné, <code>git reset --hard ORIG_HEAD</code> remet la branche comme avant.</p>
+
+      <h3>Pousser une histoire réécrite</h3>
+      <p>Le dépôt GitHub a toujours les anciens commits. Ta branche locale et la sienne ont <strong>divergé</strong> :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Sortie réelle · git status, après le rebase</figcaption>
+<pre><code>Your branch and 'origin/module-06-api-complete' have diverged,
+and have 5 and 6 different commits each, respectively.
+  (use "git pull" if you want to integrate the remote branch with yours)</code></pre>
+      </figure>
+      <figure class="code error">
+        <figcaption>Sortie réelle · git push</figcaption>
+<pre><code> ! [rejected]        module-06-api-complete -&gt; module-06-api-complete (non-fast-forward)
+error: failed to push some refs to '…'
+hint: Updates were rejected because the tip of your current branch is behind
+hint: its remote counterpart. If you want to integrate the remote changes,
+hint: use 'git pull' before pushing again.</code></pre>
+      </figure>
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Surtout pas <code>git pull</code></div>
+        <p>git propose <code>git pull</code> deux fois. Ici, ce serait l'erreur : il fusionnerait les anciens commits avec les nouveaux, et tu aurais les deux histoires mêlées, avec chaque modification en double. Les anciens commits sont justement ceux que tu veux remplacer.</p>
+      </div>
+      <p>Il faut forcer GitHub à prendre ta version. <code>git push --force</code> le fait sans condition, et écraserait aussi un commit qu'un autre aurait poussé entre-temps. <code>--force-with-lease</code> force seulement si la branche distante est encore celle que tu connais :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Sortie réelle · git push --force-with-lease</figcaption>
+<pre><code> + 38e6803...855a57c module-06-api-complete -&gt; module-06-api-complete (forced update)</code></pre>
+      </figure>
+      <p>Le <code>+</code> et <code>(forced update)</code> disent que l'histoire distante a été remplacée. Si quelqu'un avait poussé entre-temps, depuis un autre PC par exemple :</p>
+      <figure class="code error">
+        <figcaption>Sortie réelle · git push --force-with-lease, la branche distante a bougé</figcaption>
+<pre><code> ! [rejected]        module-06-api-complete -&gt; module-06-api-complete (stale info)</code></pre>
+      </figure>
+      <p><code>stale info</code> : ce que tu sais de la branche distante est périmé. Rien n'est écrasé. Tu récupères alors le travail de l'autre avec <code>git fetch</code>, tu le regardes, et tu le rejoues sur ta branche avant de pousser.</p>
+
+      <div class="callout rule">
+        <div class="callout-title">La règle d'or</div>
+        <p>On ne réécrit que des commits qui ne sont pas encore dans <code>main</code>, et sur sa propre branche. Une fois la PR fusionnée, l'histoire de <code>main</code> ne bouge plus : on corrige avec un nouveau commit, ou un <code>git revert</code>.</p>
+      </div>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn primary" href="tp.html">Aller au TP →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-06-api-complete/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

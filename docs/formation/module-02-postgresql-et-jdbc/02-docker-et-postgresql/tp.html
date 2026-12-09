@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PostgreSQL avec Docker Compose, et ton premier ADR · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis tp.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 2 › Étape 2 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn " href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#travail-a-faire">Travail à faire</a></li>
+      <li><a href="#casse-le-expres">🔨 Casse-le exprès</a></li>
+      <li><a href="#criteres-de-validation">Critères de validation</a></li>
+      <li><a href="#commits-proposes">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 2 · PostgreSQL et JDBC · Étape 2 · Travaux pratiques</p>
+      <h1>PostgreSQL avec Docker Compose, et ton premier ADR</h1>
+      <div class="meta"><span class="chip accent">✅ terminé</span></div>
+    </section>
+
+<p>Tout se fait sur la branche <code>module-02-postgresql-jdbc</code>, à la racine du projet (à côté du <code>pom.xml</code>).</p>
+
+<h2 id="travail-a-faire">Travail à faire</h2>
+
+<h3 id="docker-desktop">1. Docker Desktop</h3>
+
+<p>Lance <strong>Docker Desktop</strong> et attends qu'il indique <em>Engine running</em>. Ensuite, vérifie :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">docker version</code></pre>
+</figure>
+
+<p>La réponse doit contenir une section <strong>Server</strong>. Sinon, Docker Desktop n'est pas encore prêt.</p>
+
+<h3 id="les-secrets-env-et-env-example">2. Les secrets : <code>.env</code> et <code>.env.example</code></h3>
+
+<ol>
+<li><strong>D'abord</strong>, ajoute <code>.env</code> au <code>.gitignore</code>.</li>
+<li><p><strong>Ensuite</strong>, crée <code>.env</code> avec trois variables :</p>
+<ul>
+<li><code>POSTGRES_USER=forge</code></li>
+<li><code>POSTGRES_PASSWORD=</code> un mot de passe de ton choix</li>
+<li><code>POSTGRES_DB=forge</code></li>
+</ul></li>
+<li>Crée <code>.env.example</code> avec les <strong>mêmes clés</strong>, et <code>change-me</code> comme mot de passe.</li>
+<li>Vérifie avec <code>git status</code> : <code>.env.example</code> apparaît, <code>.env</code> non.</li>
+</ol>
+
+<h3 id="le-fichier-compose-yaml">3. Le fichier <code>compose.yaml</code></h3>
+
+<p>Crée <code>compose.yaml</code> avec un seul service, nommé <strong><code>db</code></strong> :</p>
+
+<ul>
+<li><strong>image</strong> : <code>postgres:18</code></li>
+<li><strong>variables d'environnement</strong> : <code>POSTGRES_USER</code>, <code>POSTGRES_PASSWORD</code> et <code>POSTGRES_DB</code>, lues dans le <code>.env</code> avec <code>${…}</code></li>
+<li><strong>port</strong> : <code>5432:5432</code> (j'ai vérifié, le port 5432 est libre sur ta machine)</li>
+<li><strong>volume nommé</strong> : <code>forge-db-data</code>, monté sur <strong><code>/var/lib/postgresql</code></strong> (⚠️ pas <code>/var/lib/postgresql/data</code>, cf. le cours)</li>
+<li><strong>healthcheck</strong> : <code>pg_isready -U … -d …</code> avec l'utilisateur et la base lus <strong>par le conteneur</strong> (<code>$${…}</code>), en <code>CMD-SHELL</code>, avec <code>interval: 5s</code>, <code>timeout: 3s</code> et <code>retries: 10</code></li>
+</ul>
+
+<p>Aucun mot de passe ne doit apparaître en clair dans <code>compose.yaml</code>.</p>
+
+<h3 id="demarrer-et-verifier">4. Démarrer et vérifier</h3>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">docker compose up -d</code></pre>
+</figure>
+
+<p>Le premier lancement télécharge l'image (quelques centaines de Mo). Les suivants seront instantanés.</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">docker compose ps</code></pre>
+</figure>
+
+<p>Attends que le service <code>db</code> affiche <strong><code>healthy</code></strong>.</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">docker compose logs db</code></pre>
+</figure>
+
+<p>Repère la ligne <code>database system is ready to accept connections</code>.</p>
+
+<h3 id="se-connecter-avec-psql">5. Se connecter avec psql</h3>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">docker compose exec db psql -U forge -d forge</code></pre>
+</figure>
+
+<p>Dans psql, lance <code>SELECT version();</code>, <code>\conninfo</code> et <code>\l</code>, puis quitte avec <code>\q</code>.</p>
+
+<p>Si Git Bash répond <code>the input device is not a TTY</code>, préfixe la commande par <code>winpty</code>.</p>
+
+<h3 id="ton-premier-adr">6. Ton premier ADR</h3>
+
+<p>Crée <strong><code>docs/decisions/0001-postgresql-avec-docker-compose.md</code></strong>, au format du cours (section 6).</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Partie</th><th>Ce qu'elle doit contenir</th></tr></thead>
+<tbody>
+<tr><td><strong>Contexte</strong></td><td>Forge perd ses données à l'arrêt. Le module 2 veut du JDBC sur une vraie base. La production sera sur AWS (module 7). Il n'y a qu'un seul utilisateur.</td></tr>
+<tr><td><strong>Options</strong></td><td>Au moins quatre options, avec un avantage et un inconvénient chacune : PostgreSQL installé sur Windows, H2 (une base Java embarquée dans l'application), SQLite (une base dans un simple fichier), PostgreSQL avec Docker Compose.</td></tr>
+<tr><td><strong>Décision</strong></td><td>L'option retenue, et <strong>pourquoi</strong>, en une ou deux phrases.</td></tr>
+<tr><td><strong>Conséquences</strong></td><td>Au moins un point positif et un point négatif. Par exemple, ce qu'il faut maintenant pour lancer Forge sur une nouvelle machine.</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Des puces suffisent. Si tu préfères, demande-moi un premier jet, et tu l'ajusteras.</p>
+
+<h2 id="casse-le-expres">🔨 Casse-le exprès</h2>
+
+<p><strong>1. Les données survivent-elles ?</strong></p>
+
+<ol>
+<li><p>Dans psql :</p>
+<figure class="code">
+  <figcaption>SQL</figcaption>
+<pre><code class="language-sql">CREATE TABLE ping (message text);
+INSERT INTO ping VALUES ('coucou');
+SELECT * FROM ping;</code></pre>
+</figure></li>
+<li>Quitte psql, puis lance <code>docker compose down</code> et <code>docker compose up -d</code>.</li>
+<li>Reconnecte-toi et relance le <code>SELECT</code>. <strong>À observer</strong> : la ligne est-elle toujours là ?</li>
+<li>Recommence avec <code>docker compose down -v</code> au lieu de <code>down</code>. <strong>À observer</strong> : et maintenant ?</li>
+</ol>
+
+<p><strong>2. Le mot de passe obligatoire</strong></p>
+
+<ol>
+<li>Renomme <code>.env</code> en <code>.env.bak</code>, puis lance <code>docker compose down -v</code> et <code>docker compose up -d</code>.</li>
+<li><strong>À observer</strong> : les avertissements de Compose, puis <code>docker compose ps</code> et <code>docker compose logs db</code>. Que dit PostgreSQL ?</li>
+<li>Pourquoi le <code>-v</code> est-il nécessaire pour voir l'erreur ? Indice : les variables <code>POSTGRES_…</code> ne sont lues qu'au <strong>premier</strong> démarrage, quand le volume est vide.</li>
+<li>Remets le <code>.env</code> en place.</li>
+</ol>
+
+<p><strong>3. Le chemin de l'ancien tuto</strong></p>
+
+<ol>
+<li>Monte le volume sur <code>/var/lib/postgresql/data</code>, puis lance <code>docker compose down -v</code> et <code>docker compose up -d</code>.</li>
+<li><strong>À observer</strong> : le conteneur démarre-t-il ? S'il démarre, refais l'expérience 1 : tes données survivent-elles à un <code>down</code> puis un <code>up</code> ?</li>
+<li>Remets <code>/var/lib/postgresql</code>, puis relance avec <code>docker compose down -v</code> et <code>docker compose up -d</code>.</li>
+</ol>
+
+<h2 id="criteres-de-validation">Critères de validation</h2>
+
+<ul class="checklist" data-key="m02-e02-tp-1">
+<li><input type="checkbox" id="m02-e02-tp-1-c1" checked><label for="m02-e02-tp-1-c1"><code>docker compose ps</code> affiche le service <code>db</code> en <code>running (healthy)</code></label></li>
+<li><input type="checkbox" id="m02-e02-tp-1-c2" checked><label for="m02-e02-tp-1-c2">Dans psql, <code>SELECT version();</code> affiche PostgreSQL 18</label></li>
+<li><input type="checkbox" id="m02-e02-tp-1-c3" checked><label for="m02-e02-tp-1-c3">Aucun mot de passe dans <code>compose.yaml</code>. <code>.env</code> est ignoré par Git, et <code>.env.example</code> est versionné</label></li>
+<li><input type="checkbox" id="m02-e02-tp-1-c4" checked><label for="m02-e02-tp-1-c4">Les données survivent à <code>down</code> puis <code>up</code>, et disparaissent après <code>down -v</code></label></li>
+<li><input type="checkbox" id="m02-e02-tp-1-c5" checked><label for="m02-e02-tp-1-c5">L'ADR 0001 est dans <code>docs/decisions/</code>, au statut Accepté</label></li>
+<li><input type="checkbox" id="m02-e02-tp-1-c6" checked><label for="m02-e02-tp-1-c6">Les commits sont au format conventionnel, et poussés sur la branche</label></li>
+</ul>
+
+<h2 id="commits-proposes">Commits proposés</h2>
+
+<ul>
+<li><code>build(docker): lance PostgreSQL 18 avec Docker Compose</code> : <code>compose.yaml</code>, <code>.env.example</code>, <code>.gitignore</code></li>
+<li><code>docs(adr): ajoute l'ADR 0001 sur PostgreSQL avec Docker Compose</code></li>
+<li><code>docs(module-02): ajoute le cours et le TP de l'étape 2</code> : les supports de cette étape</li>
+</ul>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-02-postgresql-et-jdbc/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

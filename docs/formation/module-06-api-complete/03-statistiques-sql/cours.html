@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Les statistiques en SQL avancé · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 6 › Étape 3 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#renommer">1. Renommer sans rien perdre</a></li>
+      <li><a href="#semaines">2. Compter par semaine</a></li>
+      <li><a href="#fenetres">3. Les fonctions de fenêtre</a></li>
+      <li><a href="#api">4. Du SQL à l'API</a></li>
+      <li><a href="#explain">5. Lire un plan d'exécution</a></li>
+      <li><a href="#index">6. Les index</a></li>
+      <li><a href="#bisect">7. Retrouver un bug avec git bisect</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 6 · L'API complète · Étape 3</p>
+      <h1>Les statistiques en SQL avancé</h1>
+      <p class="lead">Renommer une table sans perdre une ligne. Calculer un volume par semaine et une progression avec les fonctions de fenêtre. Mesurer une requête avec <code>EXPLAIN ANALYZE</code> pour choisir un index. Et retrouver, parmi quarante commits, celui qui a cassé un calcul.</p>
+      <div class="meta">
+        <span class="chip accent">Exemples : la boutique (Order, OrderLine, Product)</span>
+        <span class="chip">PostgreSQL 18</span>
+        <span class="chip">JdbcClient</span>
+        <span class="chip">git bisect</span>
+      </div>
+    </section>
+
+    <p>Les messages, les réponses JSON, les plans d'exécution et les mesures ont été obtenus sur Forge : sur une copie de ta base, et sur une base de charge d'un million de séries. Les exemples de code portent sur la <strong>boutique</strong>, avec ces trois tables :</p>
+
+    <figure class="code">
+      <figcaption>SQL · le schéma de la boutique</figcaption>
+<pre><code class="language-sql">CREATE TABLE products    (id uuid PRIMARY KEY, name text NOT NULL);
+CREATE TABLE orders      (id uuid PRIMARY KEY, order_date date NOT NULL,
+                          status text NOT NULL CHECK (status IN ('OPEN', 'PAID')));
+CREATE TABLE order_lines (order_id uuid NOT NULL REFERENCES orders (id),
+                          line_number integer NOT NULL,
+                          product_id uuid NOT NULL REFERENCES products (id),
+                          quantity integer NOT NULL,
+                          unit_price numeric(8,2) NOT NULL,
+                          PRIMARY KEY (order_id, line_number));</code></pre>
+    </figure>
+    <p>Une commande ressemble à une séance : elle a une date, un état, et des lignes. Le chiffre d'affaires d'une ligne, <code>quantity × unit_price</code>, ressemble au volume d'une série, <code>reps × weight_kg</code>.</p>
+
+    <!-- ============================================================ -->
+    <section id="renommer">
+      <h2><span class="num">1</span> Renommer sans rien perdre</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Une rue change de nom. On change la plaque, pas les maisons : les habitants restent. Mais tant que le GPS cherche l'ancien nom, il ne trouve plus rien.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : <code>ALTER … RENAME</code></div>
+        <p>Renommer une table, une colonne ou un index ne copie aucune donnée : PostgreSQL change seulement le nom dans son catalogue. C'est instantané, même sur une grosse table. Le « GPS », ce sont les annotations de l'entité : il faut les mettre à jour <strong>en même temps</strong>.</p>
+      </div>
+
+      <h3>Pourquoi maintenant</h3>
+      <p>À partir de cette étape, tu écris du SQL à la main. Une table <code>workout_sessions</code> pour une classe <code>Workout</code>, c'est une traduction à faire à chaque requête. Le code a déjà été renommé : la base suit.</p>
+
+      <h3>Dans la boutique</h3>
+      <p>Les commandes s'appelaient d'abord <code>shop_orders</code>, avec une colonne <code>ordered_on</code>. La migration :</p>
+      <figure class="code">
+        <figcaption>SQL · V9__rename_shop_orders_to_orders.sql</figcaption>
+<pre><code class="language-sql">-- La table, ses colonnes, et la colonne qui pointe vers elle depuis une autre table.
+ALTER TABLE shop_orders RENAME TO orders;
+ALTER TABLE orders RENAME COLUMN ordered_on TO order_date;
+ALTER TABLE order_lines RENAME COLUMN shop_order_id TO order_id;
+
+-- Un index garde son nom : on le renomme à part.
+ALTER INDEX one_open_shop_order RENAME TO one_open_order;
+
+-- Les contraintes aussi gardent leur nom.
+ALTER TABLE orders RENAME CONSTRAINT shop_orders_pkey TO orders_pkey;
+ALTER TABLE orders RENAME CONSTRAINT shop_orders_status_check TO orders_status_check;
+ALTER TABLE order_lines RENAME CONSTRAINT order_lines_shop_order_id_fkey TO order_lines_order_id_fkey;</code></pre>
+      </figure>
+
+      <h3>Ce que <code>RENAME</code> ne renomme pas</h3>
+      <p>PostgreSQL nomme lui-même les contraintes que tu n'as pas nommées : <code>&lt;table&gt;_pkey</code>, <code>&lt;table&gt;_&lt;colonne&gt;_check</code>, <code>&lt;table&gt;_&lt;colonne&gt;_fkey</code>. Ces noms sont calculés <strong>à la création</strong>, puis ne bougent plus. Pour les voir :</p>
+      <figure class="code">
+        <figcaption>SQL · les contraintes d'une table</figcaption>
+<pre><code class="language-sql">SELECT conname, contype FROM pg_constraint WHERE conrelid = 'orders'::regclass ORDER BY conname;</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th><code>contype</code></th><th>La contrainte</th><th>Son nom apparaît dans les messages ?</th></tr></thead>
+          <tbody>
+            <tr><td><code>p</code></td><td>clé primaire</td><td>oui</td></tr>
+            <tr><td><code>f</code></td><td>clé étrangère</td><td>oui</td></tr>
+            <tr><td><code>c</code></td><td><code>CHECK</code></td><td>oui</td></tr>
+            <tr><td><code>u</code></td><td><code>UNIQUE</code></td><td>oui</td></tr>
+            <tr><td><code>n</code></td><td><code>NOT NULL</code> : nouveau en PostgreSQL 18, qui les range désormais avec les autres</td><td>non</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Les messages réels de Forge, avant le renommage : trois citent la contrainte, le quatrième non.</p>
+      <figure class="code error">
+        <figcaption>Messages réels, sur Forge</figcaption>
+<pre><code>ERROR:  new row for relation "workout_sessions" violates check constraint "workout_sessions_session_type_check"
+ERROR:  duplicate key value violates unique constraint "workout_sessions_pkey"
+ERROR:  insert or update on table "set_entries" violates foreign key constraint "set_entries_session_id_fkey"
+ERROR:  null value in column "session_date" of relation "workout_sessions" violates not-null constraint</code></pre>
+      </figure>
+      <p>On renomme donc les contraintes <code>p</code>, <code>f</code>, <code>c</code> et <code>u</code>, celles que tu liras un jour dans une erreur. Les <code>NOT NULL</code> peuvent garder leur ancien nom : aucun message ne le montre.</p>
+      <p>Bonne nouvelle, en revanche : <strong>le texte</strong> d'un <code>CHECK</code> suit la colonne renommée. Après la migration, <code>\d</code> affiche <code>CHECK (workout_type = ANY (ARRAY['PUSH'::text, …]))</code>, avec le nouveau nom de colonne.</p>
+
+      <h3>L'entité suit</h3>
+      <figure class="code">
+        <figcaption>Java · Order</figcaption>
+<pre><code class="language-java">@Entity
+@Table(name = "orders")                                   // était "shop_orders"
+public class Order {
+
+    @Id
+    private UUID id;
+
+    @Column(name = "order_date")                          // était "ordered_on"
+    private LocalDate date;
+
+    @ElementCollection
+    @CollectionTable(name = "order_lines",
+            joinColumns = @JoinColumn(name = "order_id")) // était "shop_order_id"
+    @OrderColumn(name = "line_number")
+    @ListIndexBase(1)
+    private List&lt;OrderLine&gt; lines = new ArrayList&lt;&gt;();
+}</code></pre>
+      </figure>
+      <p>Une annotation oubliée ? Forge est configuré avec <code>spring.jpa.hibernate.ddl-auto: validate</code> : au démarrage, Hibernate compare les entités au schéma, et refuse de démarrer s'il manque quelque chose. Les deux messages réels :</p>
+      <figure class="code error">
+        <figcaption>Messages réels, sur Forge, V4 appliquée</figcaption>
+<pre><code>Schema validation: missing table [workout_sessions]
+Schema validation: missing column [session_date] in table [workouts]</code></pre>
+      </figure>
+      <p>Le premier si <code>@Table</code> n'a pas suivi, le second si un <code>@Column</code> a gardé l'ancien nom. C'est le GPS de l'image : il cherche une rue qui n'existe plus.</p>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Les anciennes migrations ne changent pas</div>
+        <p>V1 à V3 parlent encore de <code>workout_sessions</code> : c'est normal, elles racontent le passé. Flyway refuserait d'ailleurs un fichier déjà appliqué et modifié (module 4). Le présent, c'est V1 + V2 + V3 + V4, dans l'ordre.</p>
+      </div>
+      <p>Sur une application qui ne s'arrête jamais, on renommerait en plusieurs livraisons, pour que l'ancienne version continue de tourner pendant la migration. Forge s'arrête le temps de migrer : une seule suffit.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="semaines">
+      <h2><span class="num">2</span> Compter par semaine</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Un relevé de compte donne une ligne par mois, <strong>même pour un mois sans dépense</strong> : 0 €. Sans cette ligne, on croirait que le mois n'a pas existé, et toute moyenne serait fausse.</p>
+      </div>
+
+      <h3><code>date_trunc</code> : ramener une date au début de sa semaine</h3>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>psql · résultat réel</figcaption>
+<pre><code>SELECT date_trunc('week', DATE '2026-11-04') AS lundi, pg_typeof(date_trunc('week', DATE '2026-11-04'));
+         lundi          |        pg_typeof
+------------------------+--------------------------
+ 2026-11-02 00:00:00+00 | timestamp with time zone</code></pre>
+      </figure>
+      <ul>
+        <li><code>'week'</code> ramène au <strong>lundi</strong> de la semaine (le 4 novembre 2026 est un mercredi). <code>'day'</code>, <code>'month'</code>, <code>'year'</code> existent aussi.</li>
+        <li>Le résultat est un <strong>horodatage</strong>, pas une date. <code>::date</code> le reconvertit : <code>date_trunc('week', d)::date</code> donne <code>2026-11-02</code>.</li>
+        <li>Oublier ce <code>::date</code> se paie plus loin, au premier calcul. Sur Forge : <code>ERROR: operator does not exist: timestamp with time zone + integer</code>. Une <code>date + 7</code> donne bien une date sept jours plus tard, mais pas un horodatage.</li>
+      </ul>
+
+      <h3>Le piège du <code>GROUP BY</code> seul</h3>
+      <figure class="code">
+        <figcaption>SQL · le chiffre d'affaires par semaine, version naïve</figcaption>
+<pre><code class="language-sql">SELECT date_trunc('week', o.order_date)::date AS week_start,
+       sum(l.quantity * l.unit_price) AS revenue
+FROM orders o
+JOIN order_lines l ON l.order_id = o.id
+GROUP BY 1
+ORDER BY 1;</code></pre>
+      </figure>
+      <p>Une semaine sans commande n'a aucune ligne à regrouper : elle <strong>disparaît</strong> du résultat. Le relevé saute un mois.</p>
+
+      <h3><code>generate_series</code> : fabriquer la liste des semaines</h3>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>psql · résultat réel</figcaption>
+<pre><code>SELECT g::date FROM generate_series(DATE '2026-11-02', DATE '2026-11-30', interval '1 week') AS g;
+     g
+------------
+ 2026-11-02
+ 2026-11-09
+ 2026-11-16
+ 2026-11-23
+ 2026-11-30</code></pre>
+      </figure>
+      <p>On part de <strong>cette liste</strong>, et on y accroche les commandes avec un <code>LEFT JOIN</code> : une semaine sans commande garde sa ligne, avec des colonnes vides.</p>
+
+      <h3>La condition sur la table de droite va dans le <code>ON</code></h3>
+      <p>On ne compte que les commandes payées. Où écrire <code>status = 'PAID'</code> ?</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Écrit…</th><th>Effet sur une semaine sans commande payée</th></tr></thead>
+          <tbody>
+            <tr><td><code>LEFT JOIN orders o ON o.status = 'PAID' AND …</code></td><td class="good">la jointure ne trouve rien : la semaine reste, avec <code>o.id</code> vide</td></tr>
+            <tr><td><code>… WHERE o.status = 'PAID'</code></td><td class="bad">le <code>WHERE</code> passe <strong>après</strong> la jointure : <code>o.status</code> est vide, donc la ligne est éliminée. Le <code>LEFT JOIN</code> est redevenu un <code>JOIN</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Sur Forge, le test le voit tout de suite :</p>
+      <figure class="code error">
+        <figcaption>Échec réel, condition déplacée dans le WHERE</figcaption>
+<pre><code>StatsRepositoryTest.sumsVolumePerWeekIncludingEmptyWeeks:84
+expected: &lt;[2026-11-02, 2026-11-09, 2026-11-16, 2026-11-23, 2026-11-30]&gt; but was: &lt;[2026-11-02, 2026-11-16, 2026-11-23]&gt;</code></pre>
+      </figure>
+
+      <h3><code>WITH</code> : nommer les étapes d'une requête</h3>
+      <p>Une requête qui fait trois choses se lit mieux en trois morceaux nommés. Un <code>WITH</code> (une <em>CTE</em>, <em>Common Table Expression</em>) donne un nom à un résultat intermédiaire, utilisable ensuite comme une table :</p>
+      <figure class="code">
+        <figcaption>SQL · le chiffre d'affaires de chaque semaine, semaines vides comprises</figcaption>
+<pre><code class="language-sql">WITH weeks AS (                                       -- 1. toutes les semaines de la période
+    SELECT week_start::date AS week_start
+    FROM generate_series(date_trunc('week', :from), date_trunc('week', :to), interval '1 week') AS week_start
+),
+weekly AS (                                           -- 2. ce qui s'est passé dans chacune
+    SELECT weeks.week_start,
+           count(DISTINCT o.id) AS orders,
+           coalesce(sum(l.quantity * l.unit_price), 0) AS revenue
+    FROM weeks
+    LEFT JOIN orders o ON o.status = 'PAID'
+                      AND o.order_date &gt;= weeks.week_start
+                      AND o.order_date &lt; weeks.week_start + 7
+    LEFT JOIN order_lines l ON l.order_id = o.id
+    GROUP BY weeks.week_start
+)
+SELECT week_start, orders, revenue                    -- 3. le résultat (la section 3 y ajoute une moyenne)
+FROM weekly
+ORDER BY week_start;</code></pre>
+      </figure>
+      <ul>
+        <li><strong><code>date_trunc('week', :from)</code> et <code>:to</code></strong> : des semaines <strong>entières</strong>. Du mercredi 4 au mardi 17 novembre, on obtient les semaines du 2, du 9 et du 16, du lundi au dimanche.</li>
+        <li><strong><code>order_date &gt;= lundi AND order_date &lt; lundi + 7</code></strong> : la semaine, lundi compris, lundi suivant exclu.</li>
+        <li><strong><code>count(DISTINCT o.id)</code></strong> : la jointure avec les lignes répète chaque commande autant de fois qu'elle a de lignes. <code>DISTINCT</code> compte chaque commande une fois. Sur une semaine vide, <code>o.id</code> est vide : <code>count</code> l'ignore et donne <code>0</code>.</li>
+        <li><strong><code>coalesce(sum(…), 0)</code></strong> : la somme de rien vaut <code>NULL</code>, pas <code>0</code> (vérifié : <code>sum</code> sur zéro ligne renvoie une case vide, <code>count</code> renvoie <code>0</code>). <code>coalesce</code> prend la première valeur non vide.</li>
+        <li><strong><code>:from</code>, <code>:to</code></strong> : des paramètres nommés, remplis depuis Java (section 4).</li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="fenetres">
+      <h2><span class="num">3</span> Les fonctions de fenêtre</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Le classement d'une course, affiché coureur par coureur. Chaque coureur garde <strong>sa ligne</strong>, mais on y ajoute « écart avec celui de devant » et « meilleur temps jusqu'ici ». Pour remplir ces colonnes, on regarde les lignes voisines, sans fusionner personne.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : <code>OVER (…)</code></div>
+        <p>Un <code>GROUP BY</code> <strong>fusionne</strong> les lignes : dix commandes deviennent une ligne par semaine. Une fonction de fenêtre <strong>garde toutes les lignes</strong>, et calcule pour chacune une valeur à partir d'un groupe de lignes voisines : sa <em>fenêtre</em>.</p>
+      </div>
+
+      <figure class="code">
+        <figcaption>SQL · la forme générale</figcaption>
+<pre><code class="language-sql">fonction(colonne) OVER (
+    PARTITION BY …   -- facultatif : des fenêtres séparées, par exemple une par produit
+    ORDER BY …       -- l'ordre des lignes dans la fenêtre
+    ROWS BETWEEN …   -- facultatif : le cadre, c'est-à-dire quelles lignes autour de la ligne courante
+)</code></pre>
+      </figure>
+      <p>Les fonctions de fenêtre s'exécutent <strong>après</strong> le <code>WHERE</code> et le <code>GROUP BY</code> : elles travaillent sur les lignes déjà regroupées. C'est pourquoi on calcule d'abord <code>weekly</code>, puis la fenêtre par-dessus.</p>
+
+      <h3>La moyenne mobile : un cadre de quatre lignes</h3>
+      <figure class="code">
+        <figcaption>SQL · la fin de la requête de la section 2</figcaption>
+<pre><code class="language-sql">SELECT week_start,
+       orders,
+       revenue,
+       round(avg(revenue) OVER (ORDER BY week_start ROWS BETWEEN 3 PRECEDING AND CURRENT ROW), 1) AS moving_average
+FROM weekly
+ORDER BY week_start;</code></pre>
+      </figure>
+      <p><code>ROWS BETWEEN 3 PRECEDING AND CURRENT ROW</code> : la ligne courante et les trois d'avant, soit quatre semaines. Au début, il y en a moins : la moyenne se fait sur ce qui existe. Les chiffres réels du test de Forge :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Semaine</th><th>Volume</th><th>Lignes dans le cadre</th><th>Moyenne mobile</th></tr></thead>
+          <tbody>
+            <tr><td>2 nov.</td><td>1 500</td><td>1 500</td><td>1 500</td></tr>
+            <tr><td>9 nov.</td><td>0</td><td>1 500, 0</td><td>750</td></tr>
+            <tr><td>16 nov.</td><td>900</td><td>1 500, 0, 900</td><td>800</td></tr>
+            <tr><td>23 nov.</td><td>600</td><td>1 500, 0, 900, 600</td><td>750</td></tr>
+            <tr><td>30 nov.</td><td>0</td><td>0, 900, 600, 0 (la semaine du 2 est sortie)</td><td>375</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Les semaines vides comptent : c'est exactement pour ça qu'on les a fabriquées. Sans elles, « quatre lignes » voudrait dire « quatre semaines d'entraînement », peut-être étalées sur deux mois.</p>
+      <p><code>round(…, 1)</code> arrondit au dixième, la moitié s'éloignant de zéro : <code>618.75</code> devient <code>618.8</code>, et <code>481.25</code> devient <code>481.3</code> (vérifié dans psql).</p>
+
+      <h3>Le cadre par défaut</h3>
+      <p>Sans <code>ROWS BETWEEN</code>, une fenêtre avec <code>ORDER BY</code> prend un cadre par défaut : <strong>du début jusqu'à la ligne courante</strong>. La moyenne devient une moyenne <em>cumulée</em>. Sur Forge, seule la dernière semaine change, et le test le voit :</p>
+      <figure class="code error">
+        <figcaption>Échec réel, sans le ROWS BETWEEN</figcaption>
+<pre><code>StatsRepositoryTest.averagesTheLastFourWeeks:98
+expected: &lt;[1500.0, 750.0, 800.0, 750.0, 375.0]&gt; but was: &lt;[1500.0, 750.0, 800.0, 750.0, 600.0]&gt;</code></pre>
+      </figure>
+      <p>600 = (1 500 + 0 + 900 + 600 + 0) / 5 : les cinq semaines, et non plus les quatre dernières.</p>
+
+      <h3><code>lag</code> : la valeur de la ligne précédente</h3>
+      <p>Le prix payé pour un produit, commande après commande :</p>
+      <figure class="code">
+        <figcaption>SQL · l'historique des prix d'un produit</figcaption>
+<pre><code class="language-sql">WITH per_order AS (                                    -- le prix le plus haut de chaque commande payée
+    SELECT o.id, o.order_date, max(l.unit_price) AS price
+    FROM order_lines l
+    JOIN orders o ON o.id = l.order_id
+    WHERE l.product_id = :productId
+      AND o.status = 'PAID'
+    GROUP BY o.id, o.order_date
+)
+SELECT order_date AS date,
+       price,
+       lag(price) OVER chrono AS previous_price,
+       max(price) OVER chrono AS highest_so_far,
+       price &gt; coalesce(max(price) OVER (chrono ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS new_high
+FROM per_order
+WINDOW chrono AS (ORDER BY order_date, id)
+ORDER BY order_date, id;</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Colonne</th><th>Ce qu'elle calcule</th></tr></thead>
+          <tbody>
+            <tr><td><code>lag(price) OVER chrono</code></td><td>le prix de la commande <strong>précédente</strong>. Pour la première, il n'y en a pas : <code>NULL</code>. Sa sœur <code>lead</code> donne la suivante</td></tr>
+            <tr><td><code>max(price) OVER chrono</code></td><td>avec le cadre par défaut, du début jusqu'à la ligne courante : le prix le plus haut <strong>jusqu'ici</strong>. Le piège de la moyenne devient ici exactement ce qu'on veut</td></tr>
+            <tr><td><code>max(price) OVER (chrono ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)</code></td><td>le plus haut <strong>avant</strong> cette commande, ligne courante exclue</td></tr>
+            <tr><td><code>price &gt; coalesce(…, 0) AS new_high</code></td><td>une comparaison est une valeur : <code>true</code> ou <code>false</code>. La première commande n'a rien avant elle : <code>coalesce</code> remplace ce vide par 0, donc elle compte comme un nouveau sommet</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li><strong><code>WINDOW chrono AS (…)</code></strong> nomme une fenêtre, pour ne pas répéter son <code>ORDER BY</code> trois fois. <code>OVER (chrono ROWS …)</code> la reprend en y ajoutant un cadre.</li>
+        <li><strong><code>ORDER BY order_date, id</code></strong> : deux commandes du même jour seraient à égalité, et leur ordre serait laissé au hasard. L'identifiant les départage, toujours de la même façon. Pire : avec le cadre par défaut, les lignes à égalité forment un seul bloc, et la première verrait déjà le prix de la seconde.</li>
+        <li><strong><code>PARTITION BY l.product_id</code></strong> donnerait l'historique de <strong>tous</strong> les produits d'un coup, chacun dans sa fenêtre : <code>lag</code> ne remonterait jamais d'un produit à l'autre. Ici, un seul produit est filtré : inutile.</li>
+      </ul>
+
+      <h3>Ce qu'on ne calcule pas en SQL</h3>
+      <p>Dans Forge, la progression porte sur la <strong>charge la plus lourde</strong> de chaque séance, pas sur le 1RM estimé. La formule du 1RM vit dans <code>OneRepMax</code>, en Java : la recopier en SQL ferait deux versions d'une même règle, qui finiraient par diverger. Une statistique SQL reste sur les données brutes.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="api">
+      <h2><span class="num">4</span> Du SQL à l'API</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Une statistique est une <strong>photo</strong>, pas une personne : on ne lui demande pas de changer, on la développe et on la montre. Pas besoin d'état civil (une entité), un cadre suffit (un <code>record</code>).</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : <code>JdbcClient</code> et des <code>record</code></div>
+        <p>Pour des lectures en SQL écrit à la main, sans entité à charger ni à modifier, <code>JdbcClient</code> (module 3) suffit : il envoie la requête, et range chaque ligne dans un <code>record</code>.</p>
+      </div>
+
+      <h3>Le <code>record</code> d'une ligne</h3>
+      <figure class="code">
+        <figcaption>Java · stats/WeeklyRevenue.java</figcaption>
+<pre><code class="language-java">public record WeeklyRevenue(
+        LocalDate weekStart,      // colonne week_start      (date)
+        long orders,              // colonne orders          (bigint)
+        double revenue,           // colonne revenue         (numeric)
+        double movingAverage      // colonne moving_average  (numeric)
+) {
+}</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Règle de correspondance</th><th>Exemple</th></tr></thead>
+          <tbody>
+            <tr><td>une colonne par composant, trouvée par son <strong>nom</strong> : <code>snake_case</code> en SQL, <code>camelCase</code> en Java</td><td><code>week_start</code> → <code>weekStart</code></td></tr>
+            <tr><td>l'alias <code>AS</code> choisit le nom de la colonne</td><td><code>workout_date AS date</code> → <code>date</code></td></tr>
+            <tr><td>les types sont convertis</td><td><code>date</code> → <code>LocalDate</code>, <code>bigint</code> → <code>long</code>, <code>numeric</code> → <code>double</code>, <code>boolean</code> → <code>boolean</code></td></tr>
+            <tr><td>une colonne qui peut être <code>NULL</code> demande un type objet</td><td><code>Double previousPrice</code>, et non <code>double</code> : un <code>double</code> ne peut pas être vide</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Un nom qui ne correspond pas ? Message réel sur Forge, avec un alias <code>AS volume</code> au lieu de <code>volume_kg</code> (le pilote PostgreSQL parle français, comme ton système) :</p>
+      <figure class="code error">
+        <figcaption>Message réel, sur Forge</figcaption>
+<pre><code>org.springframework.jdbc.BadSqlGrammarException: PreparedStatementCallback; bad SQL grammar [WITH weeks AS ( …
+Caused by: org.postgresql.util.PSQLException: Le nom de colonne volumeKg n'a pas été trouvé dans ce ResultSet.</code></pre>
+      </figure>
+
+      <h3>Le repository : une classe, pas une interface</h3>
+      <p>Spring Data génère les requêtes d'une interface. Ici, c'est nous qui écrivons le SQL : une simple classe <code>@Repository</code>, à qui Spring injecte le <code>JdbcClient</code>.</p>
+      <figure class="code">
+        <figcaption>Java · stats/SalesStatsRepository.java</figcaption>
+<pre><code class="language-java">@Repository
+public class SalesStatsRepository {
+
+    private final JdbcClient jdbcClient;
+
+    public SalesStatsRepository(JdbcClient jdbcClient) {
+        this.jdbcClient = Objects.requireNonNull(jdbcClient, "jdbcClient est obligatoire");
+    }
+
+    public List&lt;WeeklyRevenue&gt; weeklyRevenue(LocalDate from, LocalDate to) {
+        return jdbcClient.sql("""
+                        WITH weeks AS (
+                            …                     -- la requête des sections 2 et 3, telle quelle
+                        )
+                        SELECT week_start, orders, revenue,
+                               round(avg(revenue) OVER (ORDER BY week_start ROWS BETWEEN 3 PRECEDING AND CURRENT ROW), 1) AS moving_average
+                        FROM weekly
+                        ORDER BY week_start
+                        """)
+                .param("from", from)                  // remplit :from
+                .param("to", to)                      // remplit :to
+                .query(WeeklyRevenue.class)           // une ligne → un WeeklyRevenue
+                .list();
+    }
+
+    public List&lt;PricePoint&gt; priceHistory(UUID productId) {
+        return jdbcClient.sql("""
+                        …                             -- la requête de lag, section 3
+                        """)
+                .param("productId", productId)
+                .query(PricePoint.class)
+                .list();
+    }
+}</code></pre>
+      </figure>
+      <p>Le bloc de texte <code>"""…"""</code> garde le SQL lisible, retours à la ligne compris. Les paramètres <code>:from</code> passent par <code>param</code>, jamais par une concaténation : c'est la protection contre l'injection SQL du module 4.</p>
+
+      <h3>Le service : vérifier, puis lire</h3>
+      <figure class="code">
+        <figcaption>Java · stats/SalesStatsService.java</figcaption>
+<pre><code class="language-java">@Service
+public class SalesStatsService {
+
+    private final SalesStatsRepository salesStatsRepository;
+    private final ProductService productService;
+
+    public SalesStatsService(SalesStatsRepository salesStatsRepository, ProductService productService) {
+        this.salesStatsRepository = Objects.requireNonNull(salesStatsRepository, "salesStatsRepository est obligatoire");
+        this.productService = Objects.requireNonNull(productService, "productService est obligatoire");
+    }
+
+    public List&lt;WeeklyRevenue&gt; weeklyRevenue(LocalDate from, LocalDate to) {
+        if (from.isAfter(to)) {
+            throw new IllegalArgumentException("La date de début doit précéder la date de fin.");   // → 400
+        }
+        return salesStatsRepository.weeklyRevenue(from, to);
+    }
+
+    public PriceHistory priceHistory(UUID productId) {
+        Product product = productService.getProduct(productId);          // NotFoundException → 404
+        return new PriceHistory(product.getId(), product.getName(), salesStatsRepository.priceHistory(productId));
+    }
+}</code></pre>
+      </figure>
+      <ul>
+        <li><strong>Un produit inconnu</strong> donnerait une liste vide, comme un produit jamais vendu : le client ne saurait pas lequel des deux. Passer par <code>getProduct</code> distingue les cas, avec le <code>404</code> déjà prévu au module 5.</li>
+        <li><strong><code>IllegalArgumentException</code></strong> devient un <code>400</code> grâce au <code>@RestControllerAdvice</code> existant : rien à ajouter.</li>
+        <li><strong>Pas de <code>@Transactional</code></strong> : une seule requête de lecture, déjà atomique.</li>
+      </ul>
+
+      <h3>Les réponses : des <code>record</code> qui contiennent des listes</h3>
+      <figure class="code">
+        <figcaption>Java · stats/</figcaption>
+<pre><code class="language-java">public record WeeklyRevenueResponse(List&lt;WeeklyRevenue&gt; weeks) {
+}
+
+public record PricePoint(LocalDate date, double price, Double previousPrice, double highestSoFar, boolean newHigh) {
+}
+
+public record PriceHistory(UUID productId, String productName, List&lt;PricePoint&gt; orders) {
+}</code></pre>
+      </figure>
+      <p>Pourquoi envelopper la liste dans <code>{"weeks": […]}</code> plutôt que renvoyer <code>[…]</code> ? Comme pour la liste des séances : on pourra ajouter un champ plus tard sans casser les clients.</p>
+
+      <h3>Le controller : des dates en paramètres de requête</h3>
+      <figure class="code">
+        <figcaption>Java · stats/SalesStatsController.java</figcaption>
+<pre><code class="language-java">@RestController
+@RequestMapping("/api/stats")
+public class SalesStatsController {
+
+    private final SalesStatsService salesStatsService;
+
+    public SalesStatsController(SalesStatsService salesStatsService) {
+        this.salesStatsService = Objects.requireNonNull(salesStatsService, "salesStatsService est obligatoire");
+    }
+
+    // GET /api/stats/weekly-revenue?from=2026-11-02&amp;to=2026-11-29
+    @GetMapping("/weekly-revenue")
+    public WeeklyRevenueResponse weeklyRevenue(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                               @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return new WeeklyRevenueResponse(salesStatsService.weeklyRevenue(from, to));
+    }
+
+    // GET /api/stats/products/{productId}/prices
+    @GetMapping("/products/{productId}/prices")
+    public PriceHistory priceHistory(@PathVariable UUID productId) {
+        return salesStatsService.priceHistory(productId);
+    }
+}</code></pre>
+      </figure>
+      <ul>
+        <li><strong><code>@RequestParam</code> sans <code>defaultValue</code></strong> : le paramètre est obligatoire.</li>
+        <li><strong><code>@DateTimeFormat(iso = DateTimeFormat.ISO.DATE)</code></strong> : Spring lit <code>2026-11-02</code> au format ISO, celui du JSON de Forge. L'import : <code>org.springframework.format.annotation.DateTimeFormat</code>.</li>
+        <li><strong>Pas de DTO intermédiaire</strong> : les <code>record</code> de statistiques sont déjà des vues en lecture, faites pour être envoyées.</li>
+      </ul>
+      <p>Les réponses réelles de Forge, pour trois séances de développé couché :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Git Bash · réponses réelles</figcaption>
+<pre><code>curl "http://localhost:8090/api/stats/weekly-volume?from=2026-11-02&amp;to=2026-11-29"
+{"weeks":[{"weekStart":"2026-11-02","workouts":1,"volumeKg":825.0,"movingAverageKg":825.0},
+          {"weekStart":"2026-11-09","workouts":1,"volumeKg":412.5,"movingAverageKg":618.8},
+          {"weekStart":"2026-11-16","workouts":0,"volumeKg":0.0,"movingAverageKg":412.5},
+          {"weekStart":"2026-11-23","workouts":1,"volumeKg":687.5,"movingAverageKg":481.3}]}
+
+curl "http://localhost:8090/api/stats/exercises/&lt;id&gt;/progression"
+{"exerciseId":"5878c56b-…","exerciseName":"Développé couché",
+ "workouts":[{"date":"2026-11-03","topWeightKg":85.0,"previousTopWeightKg":null,"bestSoFarKg":85.0,"personalRecord":true},
+             {"date":"2026-11-10","topWeightKg":82.5,"previousTopWeightKg":85.0,"bestSoFarKg":85.0,"personalRecord":false},
+             {"date":"2026-11-24","topWeightKg":87.5,"previousTopWeightKg":82.5,"bestSoFarKg":87.5,"personalRecord":true}]}</code></pre>
+      </figure>
+      <p>Et les erreurs, toutes en <code>application/problem+json</code> :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requête</th><th>Statut</th><th><code>detail</code> réel</th></tr></thead>
+          <tbody>
+            <tr><td><code>from</code> après <code>to</code></td><td>400</td><td><code>La date de début doit précéder la date de fin.</code></td></tr>
+            <tr><td><code>to</code> absent</td><td>400</td><td><code>Required parameter 'to' is not present.</code></td></tr>
+            <tr><td><code>to=2026-11-31</code></td><td>400</td><td><code>Failed to convert 'to' with value: '2026-11-31'</code></td></tr>
+            <tr><td>exercice inconnu</td><td>404</td><td><code>Exercice introuvable : 00000000-0000-0000-0000-000000000042</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Les deux du milieu viennent de Spring lui-même : ton <code>ForgeExceptionHandler</code> hérite de <code>ResponseEntityExceptionHandler</code>, qui les traduit déjà en <code>ProblemDetail</code>.</p>
+
+      <h3>Tester une requête SQL</h3>
+      <p>Toute la logique est dans le SQL : un faux repository en mémoire ne testerait rien. Les tests de cette étape sont donc des tests d'intégration, contre le PostgreSQL de Testcontainers, avec des données choisies pour que chaque cas se voie : une semaine vide, une séance en cours qui ne compte pas, une charge qui baisse puis remonte.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="explain">
+      <h2><span class="num">5</span> Lire un plan d'exécution</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Le GPS propose un itinéraire et annonce une durée : c'est une <strong>estimation</strong>. Le trajet réellement fait, chronométré, peut être très différent. <code>EXPLAIN</code> montre l'itinéraire prévu, <code>EXPLAIN ANALYZE</code> fait le trajet.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique</div>
+        <p>PostgreSQL choisit lui-même <em>comment</em> exécuter une requête : lire toute la table ou passer par un index, dans quel ordre joindre. Ce choix, c'est le <strong>plan</strong>. <code>EXPLAIN</code> l'affiche sans exécuter. <code>EXPLAIN ANALYZE</code> exécute vraiment la requête, et ajoute les vrais temps et les vrais nombres de lignes.</p>
+      </div>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ <code>EXPLAIN ANALYZE</code> exécute vraiment</div>
+        <p>Vérifié sur la base de charge : après <code>EXPLAIN ANALYZE DELETE FROM exercises WHERE id = '…998'</code>, l'exercice n'existe plus. Pour mesurer une écriture sans la garder, enveloppe-la : <code>BEGIN; EXPLAIN ANALYZE DELETE …; ROLLBACK;</code></p>
+      </div>
+
+      <h3>Un plan réel</h3>
+      <p>Les séries d'un exercice rare, sur la base de charge (un million de séries), avant tout index :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>psql · plan réel</figcaption>
+<pre><code>EXPLAIN ANALYZE SELECT * FROM set_entries WHERE exercise_id = '00000000-0000-0000-0000-000000000007';
+
+ Gather  (cost=1000.00..16601.64 rows=833 width=51) (actual time=0.910..30.002 rows=805.00 loops=1)
+   Workers Planned: 2
+   Workers Launched: 2
+   Buffers: shared hit=10310
+   -&gt;  Parallel Seq Scan on set_entries  (cost=0.00..15518.34 rows=347 width=51) (actual time=0.234..22.212 rows=268.33 loops=3)
+         Filter: (exercise_id = '00000000-0000-0000-0000-000000000007'::uuid)
+         Rows Removed by Filter: 333065
+         Buffers: shared hit=10310
+ Planning Time: 0.084 ms
+ Execution Time: 30.075 ms</code></pre>
+      </figure>
+      <p>Un plan est un <strong>arbre</strong> : chaque <code>-&gt;</code> est un nœud qui fournit des lignes à son parent. On le lit <strong>du plus indenté vers le haut</strong>.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Ce qu'on lit</th><th>Ce que ça veut dire ici</th></tr></thead>
+          <tbody>
+            <tr><td><code>Parallel Seq Scan</code></td><td>lire <strong>toute</strong> la table, ligne par ligne, à plusieurs</td></tr>
+            <tr><td><code>loops=3</code>, <code>Workers Launched: 2</code></td><td>trois processus (le principal et deux aides), chacun un tiers de la table. Les chiffres du nœud sont <strong>par processus</strong> : 268 lignes gardées et 333 065 écartées, trois fois</td></tr>
+            <tr><td><code>Gather</code></td><td>rassemble les lignes des trois processus</td></tr>
+            <tr><td><code>Rows Removed by Filter: 333065</code></td><td>lues pour rien : 999 195 lignes au total pour en garder 805. Le signal qu'un index manque</td></tr>
+            <tr><td><code>cost=0.00..15518.34</code></td><td>l'<strong>estimation</strong> du planificateur, dans une unité à lui : sert à comparer des plans, pas à mesurer</td></tr>
+            <tr><td><code>rows=833</code> puis <code>rows=805.00</code></td><td>lignes estimées, puis lignes réelles. Proches : les statistiques de la table sont bonnes</td></tr>
+            <tr><td><code>actual time=0.910..30.002</code></td><td>en millisecondes : première ligne fournie, dernière ligne fournie</td></tr>
+            <tr><td><code>Buffers: shared hit=10310</code></td><td>pages de 8 Ko lues, toutes déjà en mémoire (<code>hit</code>). 10 310 pages : toute la table. PostgreSQL 18 affiche cette ligne sans qu'on la demande</td></tr>
+            <tr><td><code>Execution Time</code></td><td>le temps total de la requête</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Les autres nœuds que tu croiseras :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Nœud</th><th>Ce qu'il fait</th></tr></thead>
+          <tbody>
+            <tr><td><code>Index Scan</code></td><td>suit un index jusqu'aux lignes voulues, une par une</td></tr>
+            <tr><td><code>Bitmap Index Scan</code> puis <code>Bitmap Heap Scan</code></td><td>note d'abord, grâce à l'index, toutes les pages qui contiennent des lignes voulues, puis lit ces pages-là, une seule fois chacune</td></tr>
+            <tr><td><code>Nested Loop</code></td><td>une jointure : pour chaque ligne de gauche, cherche ses partenaires à droite. Bien quand la gauche est petite</td></tr>
+            <tr><td><code>Hash Join</code></td><td>une jointure : range toute la table de droite dans une table de hachage en mémoire, puis y cherche chaque ligne de gauche</td></tr>
+            <tr><td><code>HashAggregate</code>, <code>Sort</code>, <code>WindowAgg</code></td><td>le <code>GROUP BY</code>, le tri, les fonctions de fenêtre</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Les statistiques du planificateur</h3>
+      <p>Pour choisir, le planificateur estime combien de lignes chaque condition gardera. Il s'appuie sur des statistiques de chaque table, que la commande <code>ANALYZE</code> (seule, sans <code>EXPLAIN</code>) met à jour. PostgreSQL la lance de lui-même de temps en temps. Après avoir chargé d'un coup un million de lignes, on la lance soi-même : le script de données de l'étape le fait.</p>
+
+      <div class="callout rule">
+        <div class="callout-title">Mesurer honnêtement</div>
+        <p>Lance chaque mesure deux fois, et garde la seconde : la première lit souvent depuis le disque. Tes temps seront différents des miens : compare des <strong>ordres de grandeur</strong> et des <strong>types de nœuds</strong>, pas des millisecondes.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="index">
+      <h2><span class="num">6</span> Les index</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>L'index à la fin d'un livre de cuisine : « tomate → pages 12, 47, 103 ». Pour trois recettes, on va droit aux bonnes pages. Mais pour « sel », présent sur une page sur deux, l'index n'aide guère : autant lire le livre en entier.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : l'index B-tree</div>
+        <p>Un index est une structure à part, triée par valeur, qui donne pour chaque valeur l'adresse des lignes. Le type par défaut, le <em>B-tree</em>, retrouve une valeur en quelques lectures, même parmi des millions.</p>
+      </div>
+
+      <figure class="code">
+        <figcaption>SQL · V10__index_order_lines_by_product.sql</figcaption>
+<pre><code class="language-sql">-- Les lignes d'un produit, retrouvées sans lire toute la table.
+CREATE INDEX order_lines_product_id_idx ON order_lines (product_id);</code></pre>
+      </figure>
+      <p>Le nom <code>&lt;table&gt;_&lt;colonne&gt;_idx</code> est celui que PostgreSQL choisirait si tu n'en donnais pas (vérifié : <code>CREATE INDEX ON set_entries (exercise_id)</code> crée <code>set_entries_exercise_id_idx</code>). Le donner quand même rend la migration lisible, et le test peut le chercher.</p>
+
+      <h3>Ce que PostgreSQL indexe tout seul</h3>
+      <p>La clé primaire et chaque contrainte <code>UNIQUE</code> : il en a besoin pour les faire respecter. <strong>Pas les clés étrangères.</strong> Dans Forge, <code>set_entries</code> n'avait qu'un index, celui de sa clé primaire <code>(workout_id, set_number)</code>. Il sert aussi à chercher par <code>workout_id</code> seul, la première colonne, mais pas par <code>set_number</code> seul : c'est comme un annuaire trié par nom puis prénom, inutile pour chercher un prénom. Et rien ne sert à chercher par <code>exercise_id</code>.</p>
+
+      <h3>Mesuré sur la base de charge</h3>
+      <p>Un million de séries. L'exercice 07 est rare (805 séries), l'exercice 01 est dans la moitié des séries. Index créé en 0,46 s ; il pèse 6,9 Mo, pour 81 Mo de table.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requête</th><th>Sans index</th><th>Avec index</th></tr></thead>
+          <tbody>
+            <tr><td>les séries de l'exercice 07 (rare)</td><td>30,1 ms · <code>Parallel Seq Scan</code></td><td class="good">1,3 ms · <code>Bitmap Index Scan</code>, 781 pages lues</td></tr>
+            <tr><td>la progression complète de l'exercice 07</td><td>32,1 ms</td><td class="good">16,8 ms : le reste du temps va à la jointure avec les 50 000 séances</td></tr>
+            <tr><td>les séries de l'exercice 01 (la moitié)</td><td>84,7 ms · <code>Seq Scan</code></td><td>68,7 ms · <code>Bitmap Heap Scan</code>, mais <code>Heap Blocks: exact=10310</code> : toutes les pages</td></tr>
+            <tr><td>supprimer un exercice <strong>sans</strong> série</td><td class="bad">44,8 ms</td><td class="good">0,15 ms</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Pourquoi supprimer un exercice était lent</h3>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>psql · plan réel, sans index</figcaption>
+<pre><code>BEGIN;
+EXPLAIN ANALYZE DELETE FROM exercises WHERE id = '00000000-0000-0000-0000-000000000999';
+ …
+ Trigger for constraint set_entries_exercise_id_fkey: time=44.796 calls=1
+ Execution Time: 44.918 ms
+ROLLBACK;</code></pre>
+      </figure>
+      <p>Avant de supprimer un exercice, PostgreSQL vérifie qu'aucune série ne pointe vers lui : c'est la clé étrangère. Sans index sur <code>exercise_id</code>, cette vérification lit le million de séries, même si la réponse est « aucune ». D'où la règle : <strong>une clé étrangère qu'on interroge ou dont on supprime la cible mérite un index.</strong></p>
+
+      <h3>Quand l'index n'aide pas</h3>
+      <ul>
+        <li><strong>Une valeur trop fréquente</strong> : pour l'exercice 01, il faut de toute façon lire toutes les pages. Le livre de cuisine et le sel.</li>
+        <li><strong>Une fonction ou un changement de type sur la colonne</strong> : l'index contient des <code>uuid</code>, pas du texte. Mesuré :
+          <figure class="code terminal" data-no-copy>
+            <figcaption>psql · plan réel, avec l'index</figcaption>
+<pre><code>EXPLAIN ANALYZE SELECT * FROM set_entries WHERE exercise_id::text = '00000000-0000-0000-0000-000000000007';
+   -&gt;  Parallel Seq Scan on set_entries  (…) (actual time=0.119..45.203 rows=268.33 loops=3)
+         Filter: ((exercise_id)::text = '00000000-0000-0000-0000-000000000007'::text)
+         Rows Removed by Filter: 333065
+ Execution Time: 52.553 ms</code></pre>
+          </figure>
+          Écrit <code>exercise_id = '…'</code>, c'est la valeur qui est convertie en <code>uuid</code>, et l'index sert. Écrit <code>exercise_id::text = '…'</code>, c'est la colonne : retour à la lecture complète.</li>
+        <li><strong>Une petite table</strong> : sur quelques centaines de lignes, tout lire est plus rapide que passer par l'index. C'est pour ça qu'on mesure sur des données de charge, et pas sur tes quelques séances.</li>
+      </ul>
+
+      <h3>Ce qu'un index coûte</h3>
+      <p>Chaque <code>INSERT</code>, <code>UPDATE</code> ou <code>DELETE</code> met à jour <strong>tous</strong> les index de la table, et chaque index prend de la place. On n'indexe donc pas tout : on indexe ce qu'on filtre ou joint souvent, avec des valeurs assez rares, et les clés étrangères. Et on le prouve avec une mesure.</p>
+      <p>Sur une très grosse table en production, <code>CREATE INDEX</code> bloque les écritures le temps de la construction ; <code>CREATE INDEX CONCURRENTLY</code> évite ce blocage. Pour Forge, une demi-seconde sur un million de lignes : inutile.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="bisect">
+      <h2><span class="num">7</span> Retrouver un bug avec git bisect</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Chercher un mot dans un dictionnaire papier : on l'ouvre au milieu, on regarde si le mot est avant ou après, et on recommence dans la bonne moitié. Mille pages, dix ouvertures.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : la recherche dichotomique</div>
+        <p>Un calcul marchait il y a quarante commits, il est faux aujourd'hui. <code>git bisect</code> sort un commit au milieu ; tu dis s'il est bon ou mauvais ; il recommence dans la moitié coupable. Quarante commits : six essais au plus, puisque 2<sup>6</sup> = 64.</p>
+      </div>
+
+      <h3>À la main</h3>
+      <figure class="code">
+        <figcaption>Git Bash · une session</figcaption>
+<pre><code class="language-bash">git bisect start
+git bisect bad                                 # le commit actuel est mauvais
+git bisect good $(git rev-list --max-parents=0 HEAD)   # le tout premier commit était bon
+#   git sort un commit du milieu : tu testes, puis tu réponds
+git bisect good                                # … ou git bisect bad, ou git bisect skip
+#   et ainsi de suite, jusqu'au message « … is the first bad commit »
+git bisect reset                               # retour sur ta branche, là où tu étais</code></pre>
+      </figure>
+      <ul>
+        <li><strong><code>git rev-list --max-parents=0 HEAD</code></strong> donne le premier commit du dépôt, le seul sans parent. N'importe quel commit dont tu sais qu'il était bon fait l'affaire.</li>
+        <li><strong>Pendant la session</strong>, tu es sur un commit détaché, au milieu de l'histoire : on ne code rien, on teste.</li>
+        <li><strong><code>git bisect skip</code></strong> : ce commit ne peut pas être testé (il ne compile pas, par exemple). git en choisit un voisin.</li>
+        <li><strong><code>git bisect start &lt;mauvais&gt; &lt;bon&gt;</code></strong> : les trois premières commandes en une. Par exemple <code>git bisect start HEAD $(git rev-list --max-parents=0 HEAD)</code>.</li>
+        <li><strong><code>git bisect log</code></strong> : les réponses déjà données.</li>
+        <li><strong><code>git bisect reset</code></strong> : toujours, à la fin, pour revenir sur ta branche.</li>
+      </ul>
+
+      <p>Le début réel d'une session, dans l'atelier du TP :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Git Bash · sortie réelle</figcaption>
+<pre><code>$ git bisect start
+status: waiting for both good and bad commits
+$ git bisect bad
+status: waiting for good commit(s), bad commit known
+$ git bisect good 9d3b7a3
+Bisecting: 19 revisions left to test after this (roughly 4 steps)
+[5dcab85…] wip(echauffement): arrondit les charges au disque près
+$ sh ../verifie.sh
+NE COMPILE PAS : commit impossible à tester
+$ git bisect skip
+Bisecting: 18 revisions left to test after this (roughly 4 steps)
+[391eaa6…] fix(echauffement): corrige la compilation</code></pre>
+      </figure>
+
+      <h3>Automatiquement : <code>git bisect run</code></h3>
+      <p>Si un script sait juger un commit, git peut tout faire seul : <code>git bisect run sh ../verifie.sh</code>. Le script répond par son <strong>code de sortie</strong> :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Code de sortie</th><th>git comprend</th></tr></thead>
+          <tbody>
+            <tr><td><code>0</code></td><td>bon commit</td></tr>
+            <tr><td><code>125</code></td><td>impossible à tester : sauté, comme <code>git bisect skip</code></td></tr>
+            <tr><td>de <code>1</code> à <code>127</code>, sauf 125</td><td>mauvais commit</td></tr>
+            <tr><td>au-delà</td><td>git arrête la recherche</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure class="code">
+        <figcaption>sh · un juge</figcaption>
+<pre><code class="language-bash">#!/bin/sh
+# 0 = bon commit, 1 = mauvais commit, 125 = impossible à tester.
+if ! javac -d ../build src/*.java ../VerifieVolume.java 2&gt;/dev/null; then
+    exit 125                                   # ne compile pas : ni bon ni mauvais
+fi
+java -cp ../build VerifieVolume                # sort avec 0 si le volume est juste, 1 sinon</code></pre>
+      </figure>
+      <ul>
+        <li><strong>Le juge vit hors du dépôt</strong> (<code>../</code>) : à chaque étape, git change les fichiers du dossier pour ceux du commit testé. Un juge versionné disparaîtrait dans les commits plus anciens que lui.</li>
+        <li><strong>Distinguer « mauvais » et « impossible à tester »</strong> : un juge qui renvoie <code>1</code> quand le code ne compile pas fait accuser un innocent. Pour Forge, <code>./mvnw test</code> renvoie aussi <code>1</code> quand la compilation échoue : il faudrait l'envelopper dans un petit script, comme celui-ci.</li>
+      </ul>
+
+      <h3>Après : comprendre, puis réparer</h3>
+      <ul>
+        <li><strong><code>git show &lt;commit&gt;</code></strong> affiche le message et les changements du coupable : c'est là qu'on comprend le bug.</li>
+        <li><strong><code>git revert &lt;commit&gt;</code></strong> crée un <strong>nouveau</strong> commit qui défait celui-là. L'histoire reste intacte : sur une branche déjà partagée, on ne réécrit pas le passé, on le corrige.</li>
+      </ul>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="../02-regles-metier/cours.html">← Étape 2 : les règles métier</a>
+      <a class="btn primary" href="tp.html">Le TP de cette étape →</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Casse-le exprès, ce que l'injection de dépendances a changé · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis tp.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 1 › Étape 4 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn " href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#experience-1-changer-de-notifier-en-une-ligne-on-garde">Expérience 1 : changer de notifier en une ligne (on garde)</a></li>
+      <li><a href="#experience-2-casser-le-partage-on-defait">Expérience 2 : casser le partage (on défait)</a></li>
+      <li><a href="#experience-3-une-dependance-oubliee-on-garde-la-correction">Expérience 3 : une dépendance oubliée (on garde la correction)</a></li>
+      <li><a href="#experience-4-un-test-impossible-avant-l-etape-3-on-garde">Expérience 4 : un test impossible avant l'étape 3 (on garde)</a></li>
+      <li><a href="#bonus-facultatif-un-notifier-qui-ecrit-dans-un-fichier">Bonus (facultatif) : un notifier qui écrit dans un fichier</a></li>
+      <li><a href="#criteres-de-validation">Critères de validation</a></li>
+      <li><a href="#commits-proposes-un-par-sujet">Commits proposés (un par sujet)</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 1 · objets et dépendances · Étape 4 · Travaux pratiques</p>
+      <h1>Casse-le exprès, ce que l'injection de dépendances a changé</h1>
+      <p class="lead">Le cours associé : <strong>à lire après les expériences</strong>. Sa section 2 accompagne le bonus.</p>
+      <div class="meta"><span class="chip accent">✅ terminé</span></div>
+    </section>
+
+<p><strong>Le principe</strong> : quatre expériences pour voir, sur ton propre code, ce que l'étape 3 t'a apporté, et ce qu'elle ne fait <strong>pas</strong> à ta place. Certaines expériences se défont à la fin, d'autres améliorent durablement le code : c'est indiqué pour chacune.</p>
+
+<h2 id="experience-1-changer-de-notifier-en-une-ligne-on-garde">Expérience 1 : changer de notifier en une ligne (on garde)</h2>
+
+<ol>
+<li>Crée <strong><code>CelebrationRecordNotifier</code></strong>, une deuxième implémentation de <code>RecordNotifier</code>, avec un affichage différent, au format de ton choix. Par exemple : <code>*** RECORD *** Développé couché : 102,0 kg</code>.</li>
+<li>Dans <code>Main</code>, branche-la <strong>en modifiant une seule ligne</strong>, puis lance le programme.</li>
+<li>Lance <code>git diff --stat</code>.</li>
+</ol>
+
+<p><strong>À observer</strong> : quels fichiers ont été modifiés ? <code>WorkoutService</code> en fait-il partie ?</p>
+
+<p>Pour finir, laisse dans <code>Main</code> le notifier que tu préfères.</p>
+
+<h2 id="experience-2-casser-le-partage-on-defait">Expérience 2 : casser le partage (on défait)</h2>
+
+<ol>
+<li>Dans <code>Main</code>, donne à <code>WorkoutService</code> <strong>un autre</strong> <code>new InMemoryExerciseRepository()</code> que celui d'<code>ExerciseService</code>.</li>
+<li>Lance le programme.</li>
+</ol>
+
+<p><strong>À observer</strong> : quel bug revient ? Quelle classe est responsable de l'éviter maintenant ?</p>
+
+<p>Remets <strong>un seul</strong> repository partagé.</p>
+
+<h2 id="experience-3-une-dependance-oubliee-on-garde-la-correction">Expérience 3 : une dépendance oubliée (on garde la correction)</h2>
+
+<ol>
+<li>Dans <code>Main</code>, passe <code>null</code> à la place du notifier, puis lance le programme. <strong>À observer</strong> : <strong>quand</strong> et <strong>où</strong> le programme plante-t-il ? Est-ce près de la cause ?</li>
+<li>Dans les constructeurs d'<code>ExerciseService</code> et de <code>WorkoutService</code>, refuse chaque dépendance <code>null</code> avec <code>Objects.requireNonNull(dependance, "… est obligatoire")</code>.</li>
+<li>Relance avec le <code>null</code>. <strong>À observer</strong> : le plantage arrive-t-il plus tôt ? Le message est-il plus clair ?</li>
+<li>Remets le vrai notifier dans <code>Main</code>. <strong>Garde</strong> les <code>requireNonNull</code>.</li>
+</ol>
+
+<h2 id="experience-4-un-test-impossible-avant-l-etape-3-on-garde">Expérience 4 : un test impossible avant l'étape 3 (on garde)</h2>
+
+<ol>
+<li><p>Dans <code>WorkoutServiceTest</code>, ajoute <strong><code>refusedSetDoesNotAnnounceRecord</code></strong> :</p>
+<ul>
+<li>termine la séance <strong>via le service</strong>,</li>
+<li>tente un <code>logSet</code> : il doit lever une <code>IllegalStateException</code>,</li>
+<li>vérifie que le carnet du fake est <strong>vide</strong>.</li>
+</ul></li>
+<li>🔨 Dans <code>logSet</code>, déplace le bloc de notification <strong>avant</strong> <code>session.addSet(set)</code>, puis lance <code>mvn test</code>. <strong>À observer</strong> : quel test échoue ? Les autres détectent-ils le problème ?</li>
+<li>Remets le bloc à sa place.</li>
+</ol>
+
+<h2 id="bonus-facultatif-un-notifier-qui-ecrit-dans-un-fichier">Bonus (facultatif) : un notifier qui écrit dans un fichier</h2>
+
+<div class="callout tech">
+<p>Cours : <a href="cours.html">le cours</a>, section 2 « Écrire dans un fichier »</p>
+</div>
+
+<ol>
+<li>Crée <strong><code>FileRecordNotifier</code></strong>, une implémentation de <code>RecordNotifier</code> qui <strong>reçoit le chemin du fichier (<code>Path</code>) par son constructeur</strong>, avec un <code>requireNonNull</code>.</li>
+<li>Dans <code>notifyRecord</code>, <strong>ajoute</strong> une ligne par record avec <code>Files.writeString</code>, les options <code>CREATE</code> et <code>APPEND</code>, et <code>System.lineSeparator()</code>. Le format est libre. Suggestion : <code>date ; exercice ; 1RM estimé</code>.</li>
+<li><code>IOException</code> est une exception <strong>vérifiée</strong>, et l'interface ne la déclare pas. Emballe-la dans une <code>UncheckedIOException</code>, en gardant la cause.</li>
+<li>Ajoute <code>records.log</code> au <code>.gitignore</code>.</li>
+<li>Dans <code>Main</code>, branche-le avec <code>Path.of("records.log")</code>. Lance le programme <strong>deux fois</strong>, puis ouvre le fichier : il doit contenir <strong>4 lignes</strong>.</li>
+<li><strong>Test</strong> : <code>FileRecordNotifierTest</code>, avec <code>@TempDir</code>. Deux annonces doivent donner deux lignes dans le fichier, et la 2e ligne doit contenir le bon exercice.</li>
+</ol>
+
+<p>🔨 <strong>Casse-le exprès</strong> : retire les options <code>CREATE</code> et <code>APPEND</code>, puis lance deux fois. Combien de lignes reste-t-il ? Ton test le détecte-t-il ?</p>
+
+<h2 id="criteres-de-validation">Critères de validation</h2>
+
+<ul class="checklist" data-key="m01-e04-tp-1">
+<li><input type="checkbox" id="m01-e04-tp-1-c1" checked><label for="m01-e04-tp-1-c1"><code>CelebrationRecordNotifier</code> existe, se branche en modifiant une seule ligne de <code>Main</code>, et <code>WorkoutService</code> n'apparaît pas dans <code>git diff --stat</code></label></li>
+<li><input type="checkbox" id="m01-e04-tp-1-c2" checked><label for="m01-e04-tp-1-c2"><code>Main</code> utilise un seul repository de chaque sorte et affiche bien les 3 résultats attendus (record à 101,3 kg, record à 102,0 kg, refus), dans le format du notifier choisi</label></li>
+<li><input type="checkbox" id="m01-e04-tp-1-c3" checked><label for="m01-e04-tp-1-c3">Les constructeurs des deux services refusent une dépendance <code>null</code>, avec un message clair</label></li>
+<li><input type="checkbox" id="m01-e04-tp-1-c4" checked><label for="m01-e04-tp-1-c4"><code>refusedSetDoesNotAnnounceRecord</code> passe, et <strong>échoue</strong> si la notification est déplacée avant <code>addSet</code></label></li>
+<li><input type="checkbox" id="m01-e04-tp-1-c5" checked><label for="m01-e04-tp-1-c5"><code>mvn test</code> affiche <strong><code>Tests run: 20</code></strong>, <code>BUILD SUCCESS</code></label></li>
+</ul>
+
+<h2 id="commits-proposes-un-par-sujet">Commits proposés (un par sujet)</h2>
+
+<ul>
+<li><code>Ajoute un second notifier : CelebrationRecordNotifier</code></li>
+<li><code>Rend les dépendances des services obligatoires</code></li>
+<li><code>Teste qu'une série refusée n'annonce aucun record</code></li>
+<li>(bonus) <code>Ajoute un notifier qui écrit les records dans un fichier</code></li>
+</ul>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-01-objets-et-dependances/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

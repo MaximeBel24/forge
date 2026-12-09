@@ -1,5 +1,6 @@
 package com.maxime.forge.exercise;
 
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
 import java.util.List;
@@ -10,13 +11,22 @@ public interface ExerciseRepository extends Repository<Exercise, UUID> {
 
     Exercise save(Exercise exercise);
 
-    Optional<Exercise> findById(UUID exerciseId);
+    @Query("SELECT e FROM Exercise e WHERE e.id = :exerciseId AND (e.ownerId IS NULL OR e.ownerId = :accountId)")
+    Optional<Exercise> findVisibleById(UUID exerciseId, UUID accountId);
 
-    Optional<Exercise> findByName(String name);
+    @Query("SELECT e FROM Exercise e WHERE e.ownerId IS NULL OR e.ownerId = :accountId ORDER BY e.name")
+    List<Exercise> findAllVisible(UUID accountId);
 
-    List<Exercise> findAllByOrderByNameAsc();
+    // LOCATE cherche du texte brut : contrairement à LIKE, il ne connaît pas les jokers % et _.
+    @Query("""
+            SELECT e FROM Exercise e
+            WHERE (e.ownerId IS NULL OR e.ownerId = :accountId)
+              AND LOCATE(LOWER(:text), LOWER(e.name)) > 0
+            ORDER BY e.name
+            """)
+    List<Exercise> searchVisible(UUID accountId, String text);
 
-    List<Exercise> findByNameContainingIgnoreCaseOrderByNameAsc(String text);
+    boolean existsByOwnerIdIsNullAndName(String name);
 
-
+    boolean existsByOwnerIdAndName(UUID ownerId, String name);
 }

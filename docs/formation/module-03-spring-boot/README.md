@@ -17,9 +17,9 @@
 
 | Étape | Cours | TP | État |
 |---|---|---|---|
-| 1. Le projet Spring Boot : Initializr, `pom.xml`, démarrage, organisation par fonctionnalité | [Cours](01-projet-spring-boot/cours.md) | [TP](01-projet-spring-boot/tp.md) | ✅ |
-| 2. Le conteneur IoC : les beans, l'injection par constructeur, plusieurs implémentations, le scénario au démarrage | [Cours](02-conteneur-ioc/cours.md) | [TP](02-conteneur-ioc/tp.md) | ✅ |
-| 3. La configuration et la base : `application.yml`, les profils, la `DataSource`, `JdbcClient` | [Cours](03-configuration-et-base/cours.md) | [TP](03-configuration-et-base/tp.md) | ✅ |
+| 1. Le projet Spring Boot : Initializr, `pom.xml`, démarrage, organisation par fonctionnalité | [Cours](01-projet-spring-boot/cours.html) | [TP](01-projet-spring-boot/tp.html) | ✅ |
+| 2. Le conteneur IoC : les beans, l'injection par constructeur, plusieurs implémentations, le scénario au démarrage | [Cours](02-conteneur-ioc/cours.html) | [TP](02-conteneur-ioc/tp.html) | ✅ |
+| 3. La configuration et la base : `application.yml`, les profils, la `DataSource`, `JdbcClient` | [Cours](03-configuration-et-base/cours.html) | [TP](03-configuration-et-base/tp.html) | ✅ |
 
 
 ## Bilan

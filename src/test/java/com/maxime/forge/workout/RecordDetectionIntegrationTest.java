@@ -1,5 +1,8 @@
 package com.maxime.forge.workout;
 
+import com.maxime.forge.IntegrationTest;
+import com.maxime.forge.TestAccounts;
+import com.maxime.forge.account.Role;
 import com.maxime.forge.exercise.ExerciseService;
 import com.maxime.forge.exercise.MuscleGroup;
 import com.maxime.forge.notification.FakeRecordNotifier;
@@ -7,9 +10,7 @@ import com.maxime.forge.notification.RecordNotifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.convention.TestBean;
 
 import java.time.LocalDate;
@@ -19,8 +20,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 // La détection des records, avec la vraie base : le meilleur 1RM vient des séances déjà rangées.
-@SpringBootTest
-@ActiveProfiles("test")
+@IntegrationTest
 class RecordDetectionIntegrationTest {
 
     @Autowired
@@ -40,6 +40,10 @@ class RecordDetectionIntegrationTest {
         return new FakeRecordNotifier();
     }
 
+    @Autowired
+    private TestAccounts accounts;
+
+    private UUID julienId;
     private UUID benchPressId;
     private UUID squatId;
 
@@ -48,11 +52,12 @@ class RecordDetectionIntegrationTest {
         String database = jdbcClient.sql("SELECT current_database()").query(String.class).single();
         assertEquals("forge_test", database);
 
-        jdbcClient.sql("TRUNCATE set_entries, workout_sessions, exercises").update();
+        jdbcClient.sql("TRUNCATE set_entries, workouts, exercises, accounts").update();
+        julienId = accounts.create("julien", Role.USER).getId();
         reportedRecords().clear();
 
-        benchPressId = exerciseService.createExercise("Développé couché", MuscleGroup.CHEST).getId();
-        squatId = exerciseService.createExercise("Squat", MuscleGroup.LEGS).getId();
+        benchPressId = exerciseService.createCatalogExercise("Développé couché", MuscleGroup.CHEST).getId();
+        squatId = exerciseService.createCatalogExercise("Squat", MuscleGroup.LEGS).getId();
     }
 
     private FakeRecordNotifier reportedRecords() {
@@ -60,14 +65,14 @@ class RecordDetectionIntegrationTest {
     }
 
     @Test
-    void comparesWithPreviousSessions() {
-        UUID monday = workoutService.startSession(LocalDate.of(2026, 11, 23), SessionType.PUSH).getId();
-        workoutService.logSet(monday, benchPressId, 3, 95, 9);            // 104,5 kg : premier record
-        workoutService.finishSession(monday);
+    void comparesWithPreviousWorkouts() {
+        UUID monday = workoutService.startWorkout(julienId, LocalDate.of(2026, 11, 23), WorkoutType.PUSH).getId();
+        workoutService.logSet(julienId, monday, benchPressId, 3, 95, 9);            // 104,5 kg : premier record
+        workoutService.finishWorkout(julienId, monday);
 
-        UUID thursday = workoutService.startSession(LocalDate.of(2026, 11, 26), SessionType.PUSH).getId();
-        workoutService.logSet(thursday, benchPressId, 3, 95, 9);          // 104,5 kg : égal, pas un record
-        workoutService.logSet(thursday, benchPressId, 3, 100, 9);         // 110,0 kg : record
+        UUID thursday = workoutService.startWorkout(julienId, LocalDate.of(2026, 11, 26), WorkoutType.PUSH).getId();
+        workoutService.logSet(julienId, thursday, benchPressId, 3, 95, 9);          // 104,5 kg : égal, pas un record
+        workoutService.logSet(julienId, thursday, benchPressId, 3, 100, 9);         // 110,0 kg : record
 
         List<Double> records = reportedRecords().reportedOneRepMaxesCopy();
         assertEquals(2, records.size());
@@ -77,10 +82,24 @@ class RecordDetectionIntegrationTest {
 
     @Test
     void ignoresOtherExercises() {
-        UUID sessionId = workoutService.startSession(LocalDate.of(2026, 11, 23), SessionType.PUSH).getId();
-        workoutService.logSet(sessionId, squatId, 5, 140, 8);             // 163,3 kg au squat
-        workoutService.logSet(sessionId, benchPressId, 8, 80, 7);         // 101,3 kg au développé couché : record quand même
+        UUID workoutId = workoutService.startWorkout(julienId, LocalDate.of(2026, 11, 23), WorkoutType.PUSH).getId();
+        workoutService.logSet(julienId, workoutId, squatId, 5, 140, 8);             // 163,3 kg au squat
+        workoutService.logSet(julienId, workoutId, benchPressId, 8, 80, 7);         // 101,3 kg au développé couché : record quand même
 
         assertEquals(2, reportedRecords().reportedOneRepMaxesCopy().size());
+    }
+
+    @Test
+    void ignoresOtherAccountsSets() {
+        UUID claraId = accounts.create("clara", Role.USER).getId();
+        UUID clarasWorkout = workoutService.startWorkout(claraId, LocalDate.of(2026, 11, 23), WorkoutType.PUSH).getId();
+        workoutService.logSet(claraId, clarasWorkout, benchPressId, 3, 120, 9);    // 132,0 kg : le record de Clara
+
+        UUID julienWorkout = workoutService.startWorkout(julienId, LocalDate.of(2026, 11, 23), WorkoutType.PUSH).getId();
+        workoutService.logSet(julienId, julienWorkout, benchPressId, 8, 80, 7);    // 101,3 kg : le premier de Julien
+
+        List<Double> records = reportedRecords().reportedOneRepMaxesCopy();
+        assertEquals(2, records.size());                 // chacun son record, aucun ne cache l'autre
+        assertEquals(101.3, records.get(1), 0.1);
     }
 }

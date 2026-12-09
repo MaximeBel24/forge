@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>`JdbcExerciseRepository` · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis tp.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 2 › Étape 5 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn " href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#travail-a-faire">Travail à faire</a></li>
+      <li><a href="#casse-le-expres">🔨 Casse-le exprès</a></li>
+      <li><a href="#criteres-de-validation">Critères de validation</a></li>
+      <li><a href="#commits-proposes">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 2 · PostgreSQL et JDBC · Étape 5 · Travaux pratiques</p>
+      <h1><code>JdbcExerciseRepository</code></h1>
+      <div class="meta"><span class="chip accent">✅ terminé</span></div>
+    </section>
+
+<p><strong>Objectif</strong> : écrire une deuxième implémentation de <code>ExerciseRepository</code>, qui range et retrouve les exercices dans PostgreSQL au lieu d'une <code>HashMap</code>, et la prouver par des tests d'intégration. L'interface, elle, ne change pas.</p>
+
+<p>Tout se passe sur la branche <code>module-02-postgresql-jdbc</code>. La base doit tourner (<code>docker compose up -d</code>). Toutes les nouvelles classes vont dans <code>com.maxime.forge</code>.</p>
+
+<h2 id="travail-a-faire">Travail à faire</h2>
+
+<h3 id="la-base-de-test">0. La base de test</h3>
+
+<p>Crée une seconde base, <code>forge_test</code>, sur le même serveur, puis applique-lui ton schéma :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">docker compose exec db psql -U forge -d forge -c "CREATE DATABASE forge_test"</code></pre>
+</figure>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">docker compose exec -T db psql -U forge -d forge_test &lt; db/schema.sql</code></pre>
+</figure>
+
+<p>Vérifie avec <code>\l</code> dans psql : tu dois voir <code>forge</code> et <code>forge_test</code>.</p>
+
+<h3 id="exercise-sait-se-reconstituer">1. <code>Exercise</code> sait se reconstituer</h3>
+
+<ul>
+<li>Ajoute un constructeur <strong><code>Exercise(UUID id, String name, MuscleGroup muscleGroup)</code></strong>, qui refuse un <code>null</code> pour chacun des trois paramètres (<code>Objects.requireNonNull</code>).</li>
+<li>Le constructeur existant <strong>délègue</strong> au nouveau avec <code>this(…)</code>, en lui passant un <code>UUID.randomUUID()</code>.</li>
+</ul>
+
+<p>Lance <code>mvn test</code> : les <strong>21 tests</strong> doivent toujours passer. Ton modèle accepte maintenant les deux façons de créer un exercice, sans rien casser.</p>
+
+<h3 id="dataaccessexception">2. <code>DataAccessException</code></h3>
+
+<p>Une exception <strong>non vérifiée</strong> (elle hérite de <code>RuntimeException</code>), avec un constructeur <code>(String message, Throwable cause)</code>.</p>
+
+<h3 id="connectionfactory">3. <code>ConnectionFactory</code></h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Élément</th><th>Rôle</th></tr></thead>
+<tbody>
+<tr><td>constructeur <code>(String url, String user, String password)</code></td><td>refuse les <code>null</code></td></tr>
+<tr><td><code>static ConnectionFactory fromEnvironment(String database)</code></td><td>construit l'URL avec ce nom de base, et lit <code>POSTGRES_USER</code> et <code>POSTGRES_PASSWORD</code></td></tr>
+<tr><td><code>static ConnectionFactory fromEnvironment()</code></td><td>idem, avec le nom de base lu dans <code>POSTGRES_DB</code> : il appelle simplement le précédent</td></tr>
+<tr><td><code>Connection open() throws SQLException</code></td><td>ouvre une nouvelle connexion</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Déplace-y ta méthode <code>requiredEnv</code> de <code>JdbcDemo</code>.</p>
+
+<h3 id="jdbcexerciserepository">4. <code>JdbcExerciseRepository</code></h3>
+
+<p>Une classe qui implémente <strong><code>ExerciseRepository</code></strong>, et qui reçoit une <code>ConnectionFactory</code> par son constructeur (avec un <code>requireNonNull</code>).</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Méthode</th><th>Ce qu'elle fait</th></tr></thead>
+<tbody>
+<tr><td><code>save(Exercise)</code></td><td>un <em>upsert</em> : insère l'exercice, ou le met à jour si son <code>id</code> existe déjà</td></tr>
+<tr><td><code>findById(UUID)</code></td><td>renvoie l'exercice dans un <code>Optional</code>, ou <code>Optional.empty()</code></td></tr>
+<tr><td><code>findAll()</code></td><td>renvoie tous les exercices, <strong>triés par nom</strong></td></tr>
+<tr><td><code>toExercise(ResultSet)</code> <em>(privée)</em></td><td>transforme <strong>une</strong> ligne en <strong>un</strong> <code>Exercise</code>, avec le constructeur qui garde l'identifiant</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Les règles :</strong></p>
+
+<ul>
+<li>chaque méthode ouvre <strong>sa</strong> connexion dans un <code>try-with-resources</code>,</li>
+<li>chaque <code>SQLException</code> est attrapée et ré-emballée dans une <strong><code>DataAccessException</code></strong>, avec un message qui dit ce que tu essayais de faire (et l'identifiant concerné, quand il y en a un), <strong>et la cause</strong>,</li>
+<li>l'enum s'écrit avec <code>.name()</code> et se lit avec <code>valueOf</code> (cours, section 5),</li>
+<li>les requêtes nomment leurs colonnes, et utilisent <code>?</code> pour chaque valeur.</li>
+</ul>
+
+<h3 id="les-tests-d-integration-jdbcexerciserepositorytest">5. Les tests d'intégration : <code>JdbcExerciseRepositoryTest</code></h3>
+
+<p><strong>La mise en place :</strong></p>
+
+<ul>
+<li>un attribut <code>ConnectionFactory</code>, créé avec <strong><code>fromEnvironment("forge_test")</code></strong>. ⚠️ Jamais la base <code>forge</code> : les tests l'effaceraient,</li>
+<li>un attribut <code>JdbcExerciseRepository</code>, qui utilise cette fabrique,</li>
+<li>un <strong><code>@BeforeEach</code></strong> qui vide les tables avec <code>TRUNCATE set_entries, workout_sessions, exercises</code>.</li>
+</ul>
+
+<p><strong>Les variables d'environnement</strong> : configure le modèle JUnit d'IntelliJ (cours, section 7). Ou, dans Git Bash : <code>set -a; source .env; set +a</code>, puis <code>mvn test</code>.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Test</th><th>Scénario</th><th>Attendu</th></tr></thead>
+<tbody>
+<tr><td><code>savesAndFindsById</code></td><td>ranger un exercice, puis le chercher par son id</td><td>le même id, le même nom, le même groupe musculaire</td></tr>
+<tr><td><code>returnsEmptyForUnknownId</code></td><td>chercher un id jamais rangé</td><td><code>Optional.empty()</code></td></tr>
+<tr><td><code>findsAllSortedByName</code></td><td>ranger « Squat », <strong>puis</strong> « Développé couché »</td><td>les 2 exercices, dans l'ordre : Développé couché, puis Squat</td></tr>
+<tr><td><code>updatesExistingExercise</code></td><td>ranger un exercice, puis un <strong>autre objet</strong> avec <strong>le même id</strong> et un nouveau nom</td><td><code>findById</code> renvoie le nouveau nom, et <code>findAll</code> ne contient qu'<strong>un</strong> exercice</td></tr>
+<tr><td><code>refusesDuplicateName</code></td><td>ranger deux exercices <strong>différents</strong> portant le même nom</td><td>une <code>DataAccessException</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Chacun de ces tests est expliqué en détail, avec un exemple complet, dans le cours : section 7, « Quoi tester sur un repository, et pourquoi ».</p>
+
+<p><strong>Bonus</strong> pour <code>refusesDuplicateName</code> : vérifie que la cause est bien une <code>SQLException</code>, avec le code d'erreur <strong><code>23505</code></strong> (violation d'unicité). On l'obtient avec <code>getSQLState()</code>.</p>
+
+<p>✅ <code>mvn test</code> doit afficher <strong><code>Tests run: 26</code></strong>.</p>
+
+<h2 id="casse-le-expres">🔨 Casse-le exprès</h2>
+
+<p>Remets tout en ordre après chaque expérience.</p>
+
+<ol>
+<li><strong>Le mauvais constructeur</strong> : dans <code>toExercise</code>, utilise l'ancien constructeur, sans id. Quels tests échouent, et que disent les messages ?</li>
+<li><strong>Un simple <code>INSERT</code></strong> : retire le <code>ON CONFLICT … DO UPDATE</code> de ton <code>save</code>. Quel test échoue ? Dans la stack trace, trouve <strong>ton</strong> message, puis la ligne <code>Caused by:</code>. Quelle contrainte a refusé ?</li>
+<li><strong>Sans nettoyage</strong> : mets ton <code>TRUNCATE</code> en commentaire, puis lance les tests <strong>deux fois</strong> de suite. Que se passe-t-il au second lancement, et pourquoi ?</li>
+<li><strong>La base arrêtée</strong> : <code>docker compose stop</code>, puis lance les tests. Lis la stack trace complète d'un test en échec : ton message, puis la cause. Relance la base avec <code>docker compose start</code>.</li>
+<li><strong>La cause oubliée</strong> : dans un de tes <code>catch</code>, crée la <code>DataAccessException</code> <strong>sans</strong> passer <code>e</code>. Refais l'expérience 4. Qu'as-tu perdu ?</li>
+</ol>
+
+<h2 id="criteres-de-validation">Critères de validation</h2>
+
+<ul class="checklist" data-key="m02-e05-tp-1">
+<li><input type="checkbox" id="m02-e05-tp-1-c1" checked><label for="m02-e05-tp-1-c1">La base <code>forge_test</code> existe, avec les 3 tables</label></li>
+<li><input type="checkbox" id="m02-e05-tp-1-c2" checked><label for="m02-e05-tp-1-c2"><code>Exercise</code> a deux constructeurs, et le premier délègue au second avec <code>this(…)</code></label></li>
+<li><input type="checkbox" id="m02-e05-tp-1-c3" checked><label for="m02-e05-tp-1-c3"><code>JdbcExerciseRepository</code> implémente <code>ExerciseRepository</code>, sans que l'interface ait changé</label></li>
+<li><input type="checkbox" id="m02-e05-tp-1-c4" checked><label for="m02-e05-tp-1-c4">Chaque <code>SQLException</code> est ré-emballée dans une <code>DataAccessException</code>, avec un message explicite et la cause</label></li>
+<li><input type="checkbox" id="m02-e05-tp-1-c5" checked><label for="m02-e05-tp-1-c5">Les tests n'utilisent <strong>que</strong> la base <code>forge_test</code>, et la vident avant chaque test</label></li>
+<li><input type="checkbox" id="m02-e05-tp-1-c6" checked><label for="m02-e05-tp-1-c6"><code>mvn test</code> affiche <strong><code>Tests run: 26</code></strong>, <code>BUILD SUCCESS</code></label></li>
+<li><input type="checkbox" id="m02-e05-tp-1-c7" checked><label for="m02-e05-tp-1-c7">Les 5 expériences du « casse-le exprès » sont faites, et le code est remis en ordre</label></li>
+<li><input type="checkbox" id="m02-e05-tp-1-c8" checked><label for="m02-e05-tp-1-c8">Les commits sont au format conventionnel, et poussés</label></li>
+</ul>
+
+<h2 id="commits-proposes">Commits proposés</h2>
+
+<ul>
+<li><code>feat(model): permet de reconstituer un exercice avec son identifiant</code></li>
+<li><code>feat(jdbc): ajoute JdbcExerciseRepository et la fabrique de connexions</code></li>
+<li><code>test(jdbc): teste JdbcExerciseRepository sur une base dédiée</code></li>
+<li><code>docs(module-02): valide l'étape 4 et ajoute le cours et le TP de l'étape 5</code></li>
+</ul>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-02-postgresql-et-jdbc/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>La configuration et la base · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 3 › Étape 3 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#l-autoconfiguration-ce-que-spring-boot-fait-tout-seul">1. L'autoconfiguration : ce que Spring Boot fait tout seul</a></li>
+      <li><a href="#application-yml">2. <code>application.yml</code></a></li>
+      <li><a href="#les-profils-dans-la-configuration">3. Les profils dans la configuration</a></li>
+      <li><a href="#la-datasource-et-le-pool-de-connexions">4. La <code>DataSource</code> et le pool de connexions</a></li>
+      <li><a href="#jdbcclient-le-meme-sql-sans-la-plomberie">5. <code>JdbcClient</code> : le même SQL, sans la plomberie</a></li>
+      <li><a href="#les-exceptions-de-spring">6. Les exceptions de Spring</a></li>
+      <li><a href="#une-configuration-typee-configurationproperties">7. Une configuration typée : <code>@ConfigurationProperties</code></a></li>
+      <li><a href="#choisir-un-bean-par-la-configuration-conditionalonproperty">8. Choisir un bean par la configuration : <code>@ConditionalOnProperty</code></a></li>
+      <li><a href="#tester-avec-un-profil">9. Tester avec un profil</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 3 · Spring Boot · Étape 3</p>
+      <h1>La configuration et la base</h1>
+      <p class="lead">Laisser Spring Boot gérer la connexion à PostgreSQL : l'autoconfiguration, <code>application.yml</code>, les profils, le pool de connexions, <code>JdbcClient</code> à la place du JDBC brut, et une configuration typée pour choisir un comportement sans toucher au code.</p>
+    </section>
+
+<p>Les exemples portent sur la <strong>bibliothèque</strong>. Tout le code et tous les messages cités ont été exécutés avec Spring Boot 4.1.2 et PostgreSQL 18.</p>
+
+<h2 id="l-autoconfiguration-ce-que-spring-boot-fait-tout-seul"><span class="num">1</span> L'autoconfiguration : ce que Spring Boot fait tout seul</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Tu branches un four dans une cuisine clé en main : l'installation <strong>détecte l'appareil</strong>, le raccorde et le règle. Tu n'indiques que ce qui t'est propre, comme la température.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Au démarrage, Spring Boot regarde <strong>ce qui se trouve dans tes dépendances</strong> et <strong>ce que dit ta configuration</strong>, puis il crée les beans correspondants. Il suffit d'ajouter un starter :</p>
+</div>
+
+<figure class="code">
+  <figcaption>XML</figcaption>
+<pre><code class="language-xml">&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-starter-jdbc&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Ce que tu avais écrit à la main</th><th>Ce que Spring Boot crée à ta place</th></tr></thead>
+<tbody>
+<tr><td><code>ConnectionFactory</code> : une nouvelle connexion à chaque requête</td><td>une <strong><code>DataSource</code></strong> : un pool de connexions HikariCP</td></tr>
+<tr><td><code>JdbcConfig</code> et ses trois <code>@Value</code></td><td>la lecture de <code>spring.datasource.*</code></td></tr>
+<tr><td><code>try-with-resources</code>, <code>PreparedStatement</code>, <code>ResultSet</code></td><td>un bean <strong><code>JdbcClient</code></strong></td></tr>
+<tr><td><code>DataAccessException</code>, et la traduction des <code>SQLException</code></td><td>la hiérarchie <code>DataAccessException</code> de Spring (section 6)</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="voir-ce-qui-a-ete-configure-et-pourquoi">Voir ce qui a été configuré, et pourquoi</h3>
+
+<p>Ce mécanisme repose sur des <strong>conditions</strong>. Pour les lire, lance l'application avec <code>--debug</code> :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw spring-boot:run -Dspring-boot.run.arguments=--debug</code></pre>
+</figure>
+
+<p>Le rapport <code>CONDITIONS EVALUATION REPORT</code> liste ce qui a été activé (<em>Positive matches</em>), ce qui ne l'a pas été (<em>Negative matches</em>), et la raison :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>DataSourceAutoConfiguration matched:
+   - @ConditionalOnClass found required classes 'javax.sql.DataSource', …
+
+DataSourceConfiguration.Hikari matched:
+   - @ConditionalOnClass found required class 'com.zaxxer.hikari.HikariDataSource'</code></pre>
+</figure>
+
+<p><strong>Spring Boot s'efface devant toi.</strong> La plupart de ces beans portent la condition <code>@ConditionalOnMissingBean</code> : si tu déclares ta propre <code>DataSource</code>, il n'en crée pas.</p>
+
+<h2 id="application-yml"><span class="num">2</span> <code>application.yml</code></h2>
+
+<h3 id="le-format">Le format</h3>
+
+<p>YAML dit la même chose que le format <code>.properties</code>, sans répéter les préfixes :</p>
+
+<figure class="code">
+  <figcaption>Properties</figcaption>
+<pre><code class="language-properties"># application.properties
+spring.datasource.url=jdbc:postgresql://localhost:5432/library
+spring.datasource.username=library</code></pre>
+</figure>
+
+<figure class="code">
+  <figcaption>YAML</figcaption>
+<pre><code class="language-yaml"># application.yml
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/library
+    username: library</code></pre>
+</figure>
+
+<p>Les règles sont celles du <code>compose.yaml</code> : <strong>l'indentation marque l'imbrication</strong>, avec des <strong>espaces</strong>, jamais de tabulations. Une valeur qui contient des caractères spéciaux se met entre guillemets.</p>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Garde un seul format.</strong> Si <code>application.properties</code> et <code>application.yml</code> existent ensemble, Spring Boot lit les deux, et le <code>.properties</code> l'emporte.</p>
+</div>
+
+<h3 id="les-references-et-les-valeurs-par-defaut">Les références et les valeurs par défaut</h3>
+
+<figure class="code">
+  <figcaption>YAML</figcaption>
+<pre><code class="language-yaml">spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}</code></pre>
+</figure>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Écriture</th><th>Sens</th></tr></thead>
+<tbody>
+<tr><td><code>${DB_NAME}</code></td><td>la valeur de <code>DB_NAME</code>. <strong>Si elle n'existe nulle part, le démarrage échoue</strong></td></tr>
+<tr><td><code>${DB_HOST:localhost}</code></td><td>la valeur de <code>DB_HOST</code>, ou <code>localhost</code> si elle n'existe pas</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>C'est ce qui prépare la production : en local, la machine vaut <code>localhost</code> par défaut. Sur AWS (module 7), il suffira de définir la variable <code>DB_HOST</code>.</p>
+
+<h3 id="les-noms-souples-relaxed-binding">Les noms souples (<em>relaxed binding</em>)</h3>
+
+<p>Spring Boot reconnaît la même propriété sous plusieurs formes :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Où</th><th>Écriture</th></tr></thead>
+<tbody>
+<tr><td>Fichier YAML (forme recommandée)</td><td><code>library.mail.sender-name</code></td></tr>
+<tr><td>Attribut Java</td><td><code>senderName</code></td></tr>
+<tr><td>Variable d'environnement</td><td><code>LIBRARY_MAIL_SENDER_NAME</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="les-profils-dans-la-configuration"><span class="num">3</span> Les profils dans la configuration</h2>
+
+<p>À l'étape 2, un profil activait <strong>un bean</strong>. Il peut aussi activer <strong>un fichier de configuration</strong> : <code>application-&lt;profil&gt;.yml</code>.</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>src/main/resources/
+├── application.yml            ← toujours lu : les valeurs communes
+└── application-demo.yml       ← lu EN PLUS, si le profil « demo » est actif
+src/test/resources/
+└── application-test.yml       ← lu en plus, si le profil « test » est actif</code></pre>
+</figure>
+
+<p><strong>Les fichiers se complètent.</strong> Le fichier du profil ne remplace pas <code>application.yml</code> : seules les clés qu'il contient prennent le dessus.</p>
+
+<figure class="code">
+  <figcaption>YAML</figcaption>
+<pre><code class="language-yaml"># application.yml
+library:
+  mail:
+    sender: console
+    sender-name: Bibliothèque</code></pre>
+</figure>
+
+<figure class="code">
+  <figcaption>YAML</figcaption>
+<pre><code class="language-yaml"># application-test.yml
+library:
+  mail:
+    sender: file        # remplace « console » ; sender-name reste « Bibliothèque »</code></pre>
+</figure>
+
+<div class="callout warn">
+  <div class="callout-title">⚠️ Attention</div>
+  <p><strong>Ne crée pas de <code>src/test/resources/application.yml</code>.</strong> Il porte le même nom que celui de <code>src/main</code>, et il le <strong>masquerait entièrement</strong> pendant les tests. Un fichier <code>application-test.yml</code>, lui, s'ajoute sans rien masquer.</p>
+</div>
+
+<h3 id="qui-l-emporte-l-ordre-complet">Qui l'emporte ? L'ordre complet</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Priorité</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>les arguments de la ligne de commande : <code>--library.mail.sender=file</code></td></tr>
+<tr><td>2</td><td>les variables d'environnement : <code>LIBRARY_MAIL_SENDER=file</code></td></tr>
+<tr><td>3</td><td>le fichier du profil actif : <code>application-demo.yml</code></td></tr>
+<tr><td>4</td><td>le fichier importé : <code>.env</code></td></tr>
+<tr><td>5</td><td><code>application.yml</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Pour un essai ponctuel avec Maven :</p>
+
+<figure class="code terminal">
+  <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw spring-boot:run -Dspring-boot.run.arguments=--library.mail.sender=file</code></pre>
+</figure>
+
+<h2 id="la-datasource-et-le-pool-de-connexions"><span class="num">4</span> La <code>DataSource</code> et le pool de connexions</h2>
+
+<h3 id="le-probleme-de-connectionfactory">Le problème de <code>ConnectionFactory</code></h3>
+
+<p>Ouvrir une connexion à PostgreSQL coûte cher : réseau, authentification, création d'un processus sur le serveur. Ta <code>ConnectionFactory</code> en ouvrait <strong>une par requête</strong>, puis la refermait.</p>
+
+<h3 id="l-idee">L'idée</h3>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Plutôt que d'embaucher un serveur pour chaque client, puis de le licencier à la fin du repas, le restaurant garde <strong>une équipe permanente</strong>. Un client arrive : un serveur libre s'en occupe. Il repart : le serveur redevient disponible.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Un <strong>pool de connexions</strong> garde quelques connexions ouvertes, et les <strong>prête</strong> à la demande. <strong>HikariCP</strong> est le pool utilisé par défaut, et <strong><code>DataSource</code></strong> est l'interface standard de Java pour obtenir une connexion.</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th><code>ConnectionFactory</code></th><th><code>DataSource</code> HikariCP</th></tr></thead>
+<tbody>
+<tr><td>Obtenir une connexion</td><td>en ouvre une nouvelle</td><td>en emprunte une, déjà ouverte</td></tr>
+<tr><td><code>connection.close()</code></td><td>ferme la connexion</td><td><strong>la rend au pool</strong></td></tr>
+<tr><td>Nombre de connexions</td><td>sans limite</td><td>10 au maximum, par défaut</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Le pool démarre à la <strong>première utilisation</strong>, et le journal l'indique :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>HikariPool-1 - Starting...
+HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@7a7cc52c
+HikariPool-1 - Start completed.</code></pre>
+</figure>
+
+<p>La taille se règle dans la configuration, si un jour c'est nécessaire :</p>
+
+<figure class="code">
+  <figcaption>YAML</figcaption>
+<pre><code class="language-yaml">spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 5</code></pre>
+</figure>
+
+<h2 id="jdbcclient-le-meme-sql-sans-la-plomberie"><span class="num">5</span> <code>JdbcClient</code> : le même SQL, sans la plomberie</h2>
+
+<p><code>JdbcClient</code> garde ce qui compte, <strong>ta requête SQL</strong>, et prend en charge tout le reste : emprunter une connexion, préparer la requête, remplir les paramètres, lire les lignes, tout refermer, et traduire les erreurs.</p>
+
+<h3 id="avant-et-apres">Avant et après</h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">// Avant : JDBC brut
+public Optional&lt;Book&gt; findById(UUID id) {
+    String sql = "SELECT id, title, genre FROM books WHERE id = ?";
+    try (Connection connection = connections.open();
+         PreparedStatement statement = connection.prepareStatement(sql)) {
+        statement.setObject(1, id);
+        try (ResultSet rows = statement.executeQuery()) {
+            if (rows.next()) {
+                return Optional.of(toBook(rows));
+            }
+            return Optional.empty();
+        }
+    } catch (SQLException e) {
+        throw new StorageException("Impossible de lire le livre " + id, e);
+    }
+}</code></pre>
+</figure>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">// Après : JdbcClient
+public Optional&lt;Book&gt; findById(UUID id) {
+    return jdbcClient.sql("SELECT id, title, genre FROM books WHERE id = :id")
+            .param("id", id)
+            .query(this::toBook)
+            .optional();
+}</code></pre>
+</figure>
+
+<h3 id="le-repository-complet">Le repository complet</h3>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Repository
+public class JdbcBookRepository implements BookRepository {
+
+    private final JdbcClient jdbcClient;
+
+    public JdbcBookRepository(JdbcClient jdbcClient) {           // le bean créé par Spring Boot
+        this.jdbcClient = Objects.requireNonNull(jdbcClient, "jdbcClient est obligatoire");
+    }
+
+    @Override
+    public void save(Book book) {
+        Objects.requireNonNull(book, "book est obligatoire");
+        jdbcClient.sql("""
+                        INSERT INTO books (id, title, genre)
+                        VALUES (:id, :title, :genre)
+                        ON CONFLICT (id) DO UPDATE
+                        SET title = EXCLUDED.title,
+                            genre = EXCLUDED.genre
+                        """)
+                .param("id", book.getId())
+                .param("title", book.getTitle())
+                .param("genre", book.getGenre().name())
+                .update();                                       // écrire
+    }
+
+    @Override
+    public Optional&lt;Book&gt; findById(UUID id) {
+        return jdbcClient.sql("""
+                        SELECT id, title, genre
+                        FROM books
+                        WHERE id = :id
+                        """)
+                .param("id", id)
+                .query(this::toBook)                             // une ligne → un objet
+                .optional();                                     // 0 ou 1 résultat
+    }
+
+    @Override
+    public List&lt;Book&gt; findAll() {
+        return jdbcClient.sql("""
+                        SELECT id, title, genre
+                        FROM books
+                        ORDER BY title
+                        """)
+                .query(this::toBook)
+                .list();                                         // tous les résultats
+    }
+
+    private Book toBook(ResultSet rows, int rowNumber) throws SQLException {
+        UUID id = rows.getObject("id", UUID.class);
+        String title = rows.getString("title");
+        Genre genre = Genre.valueOf(rows.getString("genre"));
+        return new Book(id, title, genre);
+    }
+}</code></pre>
+</figure>
+
+<h3 id="les-pieces-une-par-une">Les pièces, une par une</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Élément</th><th>Rôle</th></tr></thead>
+<tbody>
+<tr><td><code>.sql("…")</code></td><td>la requête</td></tr>
+<tr><td><code>:id</code></td><td>un <strong>paramètre nommé</strong>. Plus lisible qu'un <code>?</code> numéroté, et protégé de la même façon contre l'injection SQL</td></tr>
+<tr><td><code>.param("id", valeur)</code></td><td>la valeur de ce paramètre. Un <code>UUID</code> ou un <code>LocalDate</code> passent directement</td></tr>
+<tr><td><code>.update()</code></td><td>exécute un <code>INSERT</code>, un <code>UPDATE</code> ou un <code>DELETE</code>, et renvoie le nombre de lignes touchées</td></tr>
+<tr><td><code>.query(this::toBook)</code></td><td>indique comment transformer <strong>chaque ligne</strong> en objet</td></tr>
+<tr><td><code>.query(String.class)</code></td><td>pour une requête qui renvoie <strong>une seule colonne</strong> : un texte, un nombre…</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong><code>toBook</code> a gagné un paramètre</strong>, <code>int rowNumber</code>, le numéro de la ligne. C'est la forme imposée par l'interface <code>RowMapper</code> de Spring, même si on ne s'en sert pas. Et <code>this::toBook</code> est une <strong>référence de méthode</strong> : <code>JdbcClient</code> appelle <code>toBook</code> pour chaque ligne. <strong>C'est lui qui fait le <code>rows.next()</code></strong>.</p>
+
+<h3 id="comment-recuperer-le-resultat">Comment récupérer le résultat</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Méthode</th><th>Résultat</th><th>Si aucune ligne</th><th>Si plusieurs lignes</th></tr></thead>
+<tbody>
+<tr><td><code>.list()</code></td><td>une <code>List</code></td><td>une liste vide</td><td>toutes les lignes</td></tr>
+<tr><td><code>.optional()</code></td><td>un <code>Optional</code></td><td>une boîte vide</td><td>❌ exception</td></tr>
+<tr><td><code>.single()</code></td><td>l'objet</td><td>❌ exception</td><td>❌ exception</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="les-exceptions-de-spring"><span class="num">6</span> Les exceptions de Spring</h2>
+
+<p><strong>Plus aucun <code>try / catch</code> dans le repository.</strong> <code>JdbcClient</code> traduit chaque <code>SQLException</code> en une exception de la famille <strong><code>DataAccessException</code></strong> de Spring. C'est exactement ce que faisait ta propre exception, avec une hiérarchie précise et indépendante de la base :</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Exception</th><th>Quand</th><th>Code PostgreSQL</th></tr></thead>
+<tbody>
+<tr><td><code>DuplicateKeyException</code></td><td>une contrainte <code>UNIQUE</code> ou une clé primaire violée</td><td><code>23505</code></td></tr>
+<tr><td><code>DataIntegrityViolationException</code></td><td>une autre contrainte violée : clé étrangère, <code>CHECK</code>, <code>NOT NULL</code></td><td><code>23503</code>, <code>23514</code>, <code>23502</code></td></tr>
+<tr><td><code>EmptyResultDataAccessException</code></td><td><code>.single()</code> sans résultat</td><td></td></tr>
+<tr><td><code>BadSqlGrammarException</code></td><td>une requête invalide</td><td><code>42601</code>, <code>42P01</code>…</td></tr>
+<tr><td><code>DataAccessResourceFailureException</code></td><td>la base est injoignable</td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Elles sont <strong>non vérifiées</strong>, et <strong>gardent leur cause</strong> : <code>e.getCause()</code> renvoie toujours la <code>SQLException</code> d'origine, avec son <code>getSQLState()</code>. Au module 5, une <code>DuplicateKeyException</code> deviendra une réponse HTTP « 409 Conflict ».</p>
+
+<h2 id="une-configuration-typee-configurationproperties"><span class="num">7</span> Une configuration typée : <code>@ConfigurationProperties</code></h2>
+
+<p><code>@Value</code> lit <strong>une</strong> valeur. Dès qu'un sujet a plusieurs réglages, on les regroupe dans un <strong>record</strong> :</p>
+
+<figure class="code">
+  <figcaption>YAML</figcaption>
+<pre><code class="language-yaml">library:
+  mail:
+    sender: console
+    archive-file: emails.log</code></pre>
+</figure>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@ConfigurationProperties("library.mail")
+public record MailProperties(Path archiveFile) {
+}</code></pre>
+</figure>
+
+<p>Spring remplit le record à partir des clés qui commencent par <code>library.mail</code>. <code>archive-file</code> devient <code>archiveFile</code>, et le texte est converti en <code>Path</code>. Pour l'activer, on le déclare sur une classe de configuration :</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Configuration
+@EnableConfigurationProperties(MailProperties.class)
+public class MailConfig { … }</code></pre>
+</figure>
+
+<p>Le record devient alors un <strong>bean</strong>, injectable comme n'importe quel autre.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th><code>@Value("${…}")</code></th><th><code>@ConfigurationProperties</code></th></tr></thead>
+<tbody>
+<tr><td>Pour</td><td>une valeur isolée</td><td>un groupe de réglages</td></tr>
+<tr><td>Type</td><td>converti, mais dispersé dans le code</td><td>un record, à un seul endroit</td></tr>
+<tr><td>Noms souples</td><td>partiels</td><td>complets</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="choisir-un-bean-par-la-configuration-conditionalonproperty"><span class="num">8</span> Choisir un bean par la configuration : <code>@ConditionalOnProperty</code></h2>
+
+<p>Un bean peut n'exister <strong>que si une propriété a une certaine valeur</strong>. C'est la même mécanique que l'autoconfiguration de Spring Boot :</p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@Configuration
+@EnableConfigurationProperties(MailProperties.class)
+public class MailConfig {
+
+    @Bean
+    @ConditionalOnProperty(name = "library.mail.sender", havingValue = "console", matchIfMissing = true)
+    public ConsoleEmailSender consoleEmailSender() {
+        return new ConsoleEmailSender();
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "library.mail.sender", havingValue = "file")
+    public FileEmailSender fileEmailSender(MailProperties properties) {
+        return new FileEmailSender(properties.archiveFile());
+    }
+}</code></pre>
+</figure>
+
+<ul>
+<li><strong><code>havingValue</code></strong> : la valeur attendue.</li>
+<li><strong><code>matchIfMissing = true</code></strong> : le bean est aussi créé si la propriété n'est pas définie. C'est le choix par défaut.</li>
+</ul>
+
+<p>Comme <strong>un seul</strong> bean existe à la fois, il n'y a plus d'ambiguïté : <code>@Primary</code> devient inutile. Tu changes d'implémentation <strong>sans recompiler</strong>, par un fichier, une variable d'environnement ou un argument.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Besoin</th><th>Outil</th></tr></thead>
+<tbody>
+<tr><td>Un choix par défaut, fixé dans le code</td><td><code>@Primary</code></td></tr>
+<tr><td>Un consommateur veut une implémentation précise</td><td><code>@Qualifier</code></td></tr>
+<tr><td>Un bean qui n'existe que dans un environnement</td><td><code>@Profile</code></td></tr>
+<tr><td>Le choix dépend d'une valeur de configuration</td><td><code>@ConditionalOnProperty</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="tester-avec-un-profil"><span class="num">9</span> Tester avec un profil</h2>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@SpringBootTest
+@ActiveProfiles("test")                  // active application-test.yml
+class JdbcBookRepositoryTest {
+
+    @Autowired
+    private JdbcClient jdbcClient;
+
+    @Autowired
+    private BookRepository repository;   // le vrai bean, assemblé par Spring
+
+    @BeforeEach
+    void cleanDatabase() {
+        String database = jdbcClient.sql("SELECT current_database()").query(String.class).single();
+        assertEquals("library_test", database);          // le garde-fou
+
+        jdbcClient.sql("TRUNCATE loans, books, members").update();
+    }
+}</code></pre>
+</figure>
+
+<p><strong>Le garde-fou est indispensable.</strong> Le <code>TRUNCATE</code> vide des tables. Si le profil <code>test</code> était oublié, le test viserait <strong>la base de développement</strong>. La vérification s'exécute <strong>avant</strong> : si la base n'est pas la bonne, le test échoue, et rien n'est effacé :</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>org.opentest4j.AssertionFailedError: expected: &lt;library_test&gt; but was: &lt;library&gt;</code></pre>
+</figure>
+
+<p><strong>Remplacer une valeur pour un seul test :</strong></p>
+
+<figure class="code">
+  <figcaption>Java</figcaption>
+<pre><code class="language-java">@SpringBootTest(properties = "library.mail.sender=file")
+@ActiveProfiles("test")
+class MailSelectionTests { … }</code></pre>
+</figure>
+
+<p><strong>Le cache des contextes.</strong> Démarrer le conteneur prend du temps : Spring <strong>réutilise</strong> le même contexte entre les classes de test qui ont la même configuration. Une classe avec des <code>properties</code> différentes en démarre un nouveau. Garde donc ces variantes pour les cas qui le justifient.</p>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-03-spring-boot/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

@@ -21,3 +21,9 @@ forge:
   notification:
     type: console
     records-file: records.log
+  admin:
+    username: ${FORGE_ADMIN_USERNAME:}
+    password: ${FORGE_ADMIN_PASSWORD:}
+  jwt:
+    secret: ${FORGE_JWT_SECRET:}
+    lifetime: 7d

@@ -19,11 +19,11 @@ Les transactions et l'injection SQL, prévues aux étapes 6 et 7, sont reprises 
 
 | Étape | Cours | TP | État |
 |---|---|---|---|
-| 1. Le nouveau flux Git : GitHub, branche du module, commits conventionnels | [Cours](01-flux-git/cours.md) | [TP](01-flux-git/tp.md) | ✅ |
-| 2. PostgreSQL avec Docker Compose, et ton premier ADR | [Cours](02-docker-et-postgresql/cours.md) | [TP](02-docker-et-postgresql/tp.md) | ✅ |
-| 3. Les bases du SQL : tables, clés, insertions, requêtes, jointures | [Cours](03-bases-du-sql/cours.md) | [TP](03-bases-du-sql/tp.md) | ✅ |
-| 4. JDBC : se connecter et lire | [Cours](04-jdbc/cours.md) | [TP](04-jdbc/tp.md) | ✅ |
-| 5. `JdbcExerciseRepository` | [Cours](05-jdbc-exercise-repository/cours.md) | [TP](05-jdbc-exercise-repository/tp.md) | ✅ |
+| 1. Le nouveau flux Git : GitHub, branche du module, commits conventionnels | [Cours](01-flux-git/cours.html) | [TP](01-flux-git/tp.html) | ✅ |
+| 2. PostgreSQL avec Docker Compose, et ton premier ADR | [Cours](02-docker-et-postgresql/cours.html) | [TP](02-docker-et-postgresql/tp.html) | ✅ |
+| 3. Les bases du SQL : tables, clés, insertions, requêtes, jointures | [Cours](03-bases-du-sql/cours.html) | [TP](03-bases-du-sql/tp.html) | ✅ |
+| 4. JDBC : se connecter et lire | [Cours](04-jdbc/cours.html) | [TP](04-jdbc/tp.html) | ✅ |
+| 5. `JdbcExerciseRepository` | [Cours](05-jdbc-exercise-repository/cours.html) | [TP](05-jdbc-exercise-repository/tp.html) | ✅ |
 | 6. `JdbcSessionRepository` : séances, séries et transactions | sur la branche `parcours-approfondi` | | ⏸️ mis de côté |
 | 7. La bascule en une ligne, l'injection SQL, puis la pull request | sur la branche `parcours-approfondi` | | ⏸️ mis de côté |
 
@@ -33,7 +33,7 @@ Les transactions et l'injection SQL, prévues aux étapes 6 et 7, sont reprises 
 git switch parcours-approfondi
 ```
 
-**À partir de ce module** : tous les commits suivent le format conventionnel ([cours de l'étape 1, section 3](01-flux-git/cours.md#3-les-commits-conventionnels)), et tout le travail se fait sur la branche `module-02-postgresql-jdbc`.
+**À partir de ce module** : tous les commits suivent le format conventionnel ([cours de l'étape 1, section 3](01-flux-git/cours.html#les-commits-conventionnels)), et tout le travail se fait sur la branche `module-02-postgresql-jdbc`.
 
 ## Lexique
 

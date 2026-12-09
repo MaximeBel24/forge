@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Testcontainers · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 6 › Étape 1 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn" href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#t0">0. La branche du module</a></li>
+      <li><a href="#t1">1. Les dépendances</a></li>
+      <li><a href="#t2">2. Le conteneur de test</a></li>
+      <li><a href="#t3">3. L'adresse injoignable</a></li>
+      <li><a href="#t4">4. Les tests</a></li>
+      <li><a href="#t5">5. Vérifier</a></li>
+      <li><a href="#casse">🔨 Casse-le exprès</a></li>
+      <li><a href="#criteres">Critères de validation</a></li>
+      <li><a href="#commits">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 6 · Étape 1 · Travaux pratiques</p>
+      <h1>Testcontainers</h1>
+      <p class="lead">Une étape courte : brancher tes tests sur un PostgreSQL jetable. À la fin, ils tournent sans ta base, sans <code>.env</code>, et sans se gêner.</p>
+      <div class="meta">
+        <span class="chip accent">✅ Terminé</span>
+        <span class="chip">Branche module-06-api-complete</span>
+        <span class="chip">Cible : 66 tests, sans base locale</span>
+      </div>
+    </section>
+
+    <div class="callout tech">
+      <div class="callout-title">Avant de commencer</div>
+      <p>Docker Desktop doit tourner. La base de développement, elle, n'est <strong>pas</strong> nécessaire aux tests. Le choix de Testcontainers est expliqué dans l'<a href="../../../assets/md.html?f=decisions/0004-tests-avec-testcontainers.md">ADR 0004</a>, déjà rédigé.</p>
+    </div>
+
+    <div class="callout ok">
+      <div class="callout-title">✅ Déjà fait pour toi</div>
+      <p>L'annotation <code>@IntegrationTest</code>, et les 10 classes de test qui l'utilisent, sont déjà dans ton dossier. Elles ne compilent qu'une fois les sections 1 et 2 terminées : c'est normal.</p>
+    </div>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t0">
+      <h3><span class="step">0</span> La branche du module</h3>
+      <p>À faire <strong>en premier</strong> : les supports et les tests suivront la nouvelle branche.</p>
+      <figure class="code terminal">
+        <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git switch -c module-06-api-complete</code></pre>
+      </figure>
+      <figure class="code terminal">
+        <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">git push -u origin module-06-api-complete</code></pre>
+      </figure>
+    </section>
+
+    <section class="task" id="t1">
+      <h3><span class="step">1</span> Les dépendances</h3>
+      <div class="files"><span class="chip">pom.xml</span></div>
+      <p>Après <code>spring-boot-starter-webmvc-test</code>, puis recharge Maven (<code>Ctrl+Shift+O</code>) :</p>
+      <figure class="code">
+        <figcaption>XML · pom.xml</figcaption>
+<pre><code class="language-xml">&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-testcontainers&lt;/artifactId&gt;
+    &lt;scope&gt;test&lt;/scope&gt;
+&lt;/dependency&gt;
+&lt;dependency&gt;
+    &lt;groupId&gt;org.testcontainers&lt;/groupId&gt;
+    &lt;artifactId&gt;testcontainers-postgresql&lt;/artifactId&gt;
+    &lt;scope&gt;test&lt;/scope&gt;
+&lt;/dependency&gt;</code></pre>
+      </figure>
+    </section>
+
+    <section class="task" id="t2">
+      <h3><span class="step">2</span> Le conteneur de test</h3>
+      <div class="files"><span class="chip">src/test/java/com/maxime/forge/TestcontainersConfiguration.java</span></div>
+      <p>Sur le modèle de la bibliothèque (<a href="cours.html#brancher">cours, sections 3</a> et <a href="cours.html#partage">5</a>) :</p>
+      <ul>
+        <li>une classe <code>public</code>, <code>@TestConfiguration</code>, dans le package <code>com.maxime.forge</code> <strong>de <code>src/test</code></strong>,</li>
+        <li>un conteneur <code>postgres:18</code> <strong>partagé</strong> par tous les contextes, dont la base s'appelle <code>forge_test</code>,</li>
+        <li>une méthode <code>@Bean</code>, branchée avec <code>@ServiceConnection</code>.</li>
+      </ul>
+      <p>⚠️ L'import est <code>org.testcontainers.<strong>postgresql</strong>.PostgreSQLContainer</code>.</p>
+    </section>
+
+    <section class="task" id="t3">
+      <h3><span class="step">3</span> L'adresse injoignable</h3>
+      <div class="files"><span class="chip">src/test/resources/application-test.yml</span></div>
+      <p>Remplace <strong>tout</strong> le contenu du fichier (<a href="cours.html#securite">cours, section 6</a>) :</p>
+      <figure class="code">
+        <figcaption>YAML · application-test.yml</figcaption>
+<pre><code class="language-yaml"># Les tests utilisent le PostgreSQL jetable de Testcontainers, qui remplace cette adresse.
+# Elle est volontairement injoignable : si Testcontainers n'est pas branché, les tests échouent
+# tout de suite, au lieu de toucher une vraie base.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:1/testcontainers_non_branche</code></pre>
+      </figure>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="t4">
+      <h2><span class="num">4</span> Les tests</h2>
+      <div class="callout ok">
+        <div class="callout-title">✅ Adaptés pour toi</div>
+        <p>Les 10 classes d'intégration remplacent <code>@SpringBootTest</code> et <code>@ActiveProfiles("test")</code> par <code>@IntegrationTest</code> (<a href="cours.html#annotation">cours, section 4</a>). Aucun scénario ne change, et le garde-fou <code>forge_test</code> reste en place.</p>
+      </div>
+      <figure class="code terminal">
+        <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw clean test</code></pre>
+      </figure>
+      <p>✅ Attendu : <strong><code>Tests run: 66</code></strong>, <code>BUILD SUCCESS</code>. La première fois, Maven télécharge Testcontainers, et Docker l'image <code>testcontainers/ryuk</code>.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="t5">
+      <h2><span class="num">5</span> Vérifier : sans ta base</h2>
+      <p>Arrête ta base de développement, puis relance les tests :</p>
+      <figure class="code terminal">
+        <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">docker compose stop db</code></pre>
+      </figure>
+      <figure class="code terminal">
+        <figcaption>Terminal</figcaption>
+<pre><code class="language-bash">./mvnw clean test</code></pre>
+      </figure>
+      <p><strong>Attendu</strong> : toujours 66 tests verts. Pendant qu'ils tournent, lance <code>docker ps</code> dans un autre onglet : tu dois voir un <code>postgres:18</code> sur un port au hasard, et <code>ryuk</code>. Après la fin, les deux disparaissent.</p>
+      <figure class="code terminal">
+        <figcaption>Terminal · n'oublie pas</figcaption>
+<pre><code class="language-bash">docker compose start db</code></pre>
+      </figure>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="casse">
+      <h2><span class="num">🔨</span> Casse-le exprès</h2>
+
+      <div class="breaker">
+        <h3>1. Le fil débranché</h3>
+        <ol>
+          <li>Retire <code>@ServiceConnection</code>, puis lance les tests.</li>
+          <li>Combien de tests échouent, et à quelle adresse essaient-ils de se connecter ?</li>
+          <li>Remets l'annotation.</li>
+        </ol>
+        <p class="question">❓ Que se serait-il passé si <code>application-test.yml</code> n'avait pas donné d'adresse ? Pourquoi 21 tests passent-ils quand même ? (<a href="cours.html#securite">cours, section 6</a>)</p>
+      </div>
+
+      <div class="breaker">
+        <h3>2. Un conteneur par contexte</h3>
+        <ol>
+          <li>Note la durée actuelle (<code>Total time</code>).</li>
+          <li>Fais renvoyer à ta méthode <code>@Bean</code> un <code>new PostgreSQLContainer(…)</code> au lieu du champ partagé, puis relance.</li>
+          <li>Compare la durée, et compte les lignes <code>Creating container for image: postgres:18</code> dans la sortie.</li>
+          <li>Remets le champ partagé.</li>
+        </ol>
+        <p class="question">❓ D'où vient ce nombre de conteneurs ? (<a href="cours.html#partage">cours, section 5</a>)</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="criteres">
+      <h2><span class="num">✓</span> Critères de validation</h2>
+      <div class="progress"><div data-progress-for="m06-e01"></div></div>
+      <p class="progress-label" data-progress-label-for="m06-e01"></p>
+      <ul class="checklist" data-key="m06-e01">
+        <li><input type="checkbox" id="c1" checked><label for="c1">Le travail est sur la branche <code>module-06-api-complete</code>, poussée sur GitHub</label></li>
+        <li><input type="checkbox" id="c2" checked><label for="c2"><code>TestcontainersConfiguration</code> partage un seul conteneur <code>postgres:18</code>, branché avec <code>@ServiceConnection</code></label></li>
+        <li><input type="checkbox" id="c3" checked><label for="c3">L'adresse d'<code>application-test.yml</code> est injoignable</label></li>
+        <li><input type="checkbox" id="c4" checked><label for="c4"><code>./mvnw clean test</code> affiche <strong><code>Tests run: 66</code></strong>, <code>BUILD SUCCESS</code></label></li>
+        <li><input type="checkbox" id="c5" checked><label for="c5">Les tests passent avec la base de développement arrêtée</label></li>
+        <li><input type="checkbox" id="c6" checked><label for="c6">Les 2 expériences du « casse-le exprès » sont faites, et le code est remis en ordre</label></li>
+        <li><input type="checkbox" id="c7" checked><label for="c7">Les commits sont au format conventionnel, et poussés</label></li>
+      </ul>
+    </section>
+
+    <section id="commits">
+      <h2><span class="num">⎇</span> Commits proposés</h2>
+      <div class="commit"><code>test: lance les tests d'intégration avec Testcontainers</code></div>
+      <div class="commit"><code>docs(module-06): ajoute l'ADR 0004, le cours et le TP de l'étape 1</code></div>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-06-api-complete/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

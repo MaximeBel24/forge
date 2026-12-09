@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Git · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+<!-- Converti depuis cours.md le 2026-12-04 : le contenu est celui du support d'origine. -->
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 0 › Étape 4 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#git-sauvegarder-son-travail">1. Git : sauvegarder son travail</a></li>
+      <li><a href="#revenir-en-arriere">2. Revenir en arrière</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 0 · les fondations · Étape 4</p>
+      <h1>Git</h1>
+      <p class="lead">Sauvegarder son travail : commits, <code>.gitignore</code> et bonnes pratiques.</p>
+    </section>
+
+<h2 id="git-sauvegarder-son-travail"><span class="num">1</span> Git : sauvegarder son travail</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Git, ce sont les <strong>points de sauvegarde d'un jeu vidéo</strong>. Avant de sauvegarder, tu remplis un <strong>sac</strong> avec ce qui doit entrer dans la sauvegarde. Il y a aussi une liste de choses qu'on ne sauvegarde <strong>jamais</strong>.</p>
+</div>
+
+<p class="callout-label tech">⚙️ La technique</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>🍳 Image</th><th>⚙️ Terme</th><th>Commande</th></tr></thead>
+<tbody>
+<tr><td>Activer les sauvegardes</td><td>créer le dépôt (<code>.git</code>)</td><td><code>git init -b main</code></td></tr>
+<tr><td>Remplir le sac</td><td>la <em>staging area</em></td><td><code>git add &lt;fichier&gt;</code> ou <code>git add .</code></td></tr>
+<tr><td>Sauvegarder</td><td>un <em>commit</em></td><td><code>git commit -m "message"</code></td></tr>
+<tr><td>Où j'en suis ?</td><td><em>status</em></td><td><code>git status</code> (à lancer tout le temps)</td></tr>
+<tr><td>Qu'est-ce qui a changé ?</td><td><em>diff</em></td><td><code>git diff</code></td></tr>
+<tr><td>La liste des sauvegardes</td><td><em>log</em></td><td><code>git log --oneline</code></td></tr>
+<tr><td>Annuler une modification</td><td><em>restore</em></td><td><code>git restore &lt;fichier&gt;</code></td></tr>
+<tr><td>Ce qu'on ne sauvegarde jamais</td><td>le fichier <code>.gitignore</code></td><td>aucune</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Le <code>.gitignore</code> de Forge</strong> : on ignore ce qui est <strong>regénéré</strong> et ce qui est <strong>propre à ta machine</strong>.</p>
+
+<figure class="code">
+  <figcaption>Texte</figcaption>
+<pre><code>target/
+.idea/
+*.iml</code></pre>
+</figure>
+
+<p><strong>Les bonnes pratiques</strong> :</p>
+
+<ul>
+<li><strong>un commit = un seul sujet</strong>, pour garder un historique lisible et pouvoir annuler l'un sans toucher à l'autre,</li>
+<li><strong>un message court qui dit ce que fait le commit</strong> : « Ajoute le modèle : exercices, séries et séances »,</li>
+<li><strong>terminer chaque fichier texte par un retour à la ligne</strong>. Sinon <code>git diff</code> affiche <code>\ No newline at end of file</code>,</li>
+<li>un <code>AM</code> dans <code>git status</code> signifie qu'IntelliJ a ajouté le fichier à Git à sa création (<code>A</code>), et qu'il a été modifié depuis (<code>M</code>). Le <code>git add .</code> final enregistre la dernière version.</li>
+</ul>
+
+<h2 id="revenir-en-arriere"><span class="num">2</span> Revenir en arrière</h2>
+
+<div class="callout analogy">
+  <div class="callout-title">🍳 L'image</div>
+  <p>Selon ce que tu veux effacer, il y a une gomme différente : une pour une page pas encore sauvegardée, une pour les feuilles volantes ajoutées au classeur, et une pour revenir à un ancien point de sauvegarde.</p>
+</div>
+
+<div class="callout tech">
+  <div class="callout-title">⚙️ La technique</div>
+  <p>Git distingue trois sortes de changements, et chacun a sa commande :</p>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Ce que tu veux annuler</th><th>Commande</th><th>Récupérable ensuite ?</th></tr></thead>
+<tbody>
+<tr><td>Les modifications d'un fichier <strong>suivi</strong>, pas encore commitées</td><td><code>git restore &lt;fichier&gt;</code> (ou <code>git restore .</code> pour tous)</td><td>❌ non</td></tr>
+<tr><td>Un fichier mis dans la zone de préparation par erreur</td><td><code>git restore --staged &lt;fichier&gt;</code> : il sort du sac, mais tes modifications restent sur le disque</td><td>✅ rien n'est perdu</td></tr>
+<tr><td>Les fichiers <strong>non suivis</strong> (<code>??</code> dans <code>git status</code>)</td><td><code>git clean -n -d</code> pour <strong>voir</strong> ce qui serait supprimé, puis <code>git clean -f -d</code> pour supprimer</td><td>❌ non</td></tr>
+<tr><td>Des <strong>commits</strong> faits sur la branche</td><td><code>git reset --hard &lt;commit&gt;</code> : la branche revient à ce commit, et tout ce qui suit est effacé du dossier</td><td>⚠️ seulement via <code>git reflog</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Les règles de prudence :</strong></p>
+
+<ul>
+<li><strong>toujours lancer <code>git status</code> avant</strong>, pour savoir exactement ce qui va disparaître,</li>
+<li><strong><code>git clean</code> : d'abord <code>-n</code></strong> (<em>dry run</em>, « à blanc »). Il liste les fichiers sans rien supprimer,</li>
+<li><strong><code>git clean -e &lt;motif&gt;</code></strong> exclut des fichiers du nettoyage. Par exemple, <code>git clean -n -d -e docs/</code> garde le dossier <code>docs</code>,</li>
+<li><strong>les fichiers ignorés</strong> (<code>.env</code>, <code>target/</code>, <code>.idea/</code>) ne sont <strong>jamais</strong> touchés par <code>git clean</code>, sauf avec l'option <code>-x</code>. Ne l'utilise pas : tu perdrais ton <code>.env</code>,</li>
+<li><strong><code>git reset --hard</code> sur des commits déjà poussés</strong> réécrit l'histoire : il faudrait ensuite forcer l'envoi (<code>git push --force</code>), ce qui peut casser le travail des autres. Sur une branche partagée, on préfère <strong><code>git revert &lt;commit&gt;</code></strong>, qui crée un nouveau commit annulant l'ancien.</li>
+</ul>
+
+<p><strong><code>git reflog</code>, le filet de sécurité.</strong> Git garde la liste de tous les endroits où ta branche est passée, y compris les commits « effacés » par un <code>reset</code>. Pour en récupérer un : <code>git reflog</code>, repérer son numéro, puis <code>git reset --hard &lt;numéro&gt;</code>. Les fichiers jamais commités, en revanche, ne sont pas dans le reflog.</p>
+
+    <nav class="page-nav">
+      <a class="btn" href="tp.html">Le TP de cette étape →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-00-fondations/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>
