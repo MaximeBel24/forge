@@ -24,7 +24,7 @@
   <a class="brand" href="index.html"><span>▲</span> Forge · Formation</a>
   <nav class="crumbs"><strong>Sommaire</strong></nav>
   <div class="actions">
-    <a class="btn primary" href="assets/md.html?f=formation/module-06-api-complete/README.md">Le bilan du module 6 →</a>
+    <a class="btn primary" href="formation/module-07-mise-en-production/01-image-docker/tp.html">Reprendre : module 7, étape 1 →</a>
     <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
   </div>
 </header>
@@ -41,6 +41,7 @@
       <li><a href="#m4">4. JPA et Flyway</a></li>
       <li><a href="#m5">5. L'API REST</a></li>
       <li><a href="#m6">6. L'API complète</a></li>
+      <li><a href="#m7">7. La mise en production</a></li>
       <li><a href="#a-venir">La suite</a></li>
       <li><a href="#decisions">Les décisions (ADR)</a></li>
     </ol>
@@ -54,7 +55,7 @@
       <p class="lead">Tous les cours et tous les TP de Forge, module par module. Cherche une notion dans toute la formation, ou parcours les modules dans l'ordre.</p>
       <div class="meta">
         <span class="chip accent">Modules 0 à 6 terminés</span>
-        <span class="chip">Module 7 à venir</span>
+        <span class="chip">Module 7 en cours</span>
         <span class="chip">27 étapes terminées</span>
         <span class="chip"><a href="assets/md.html?f=README.md">La feuille de route complète</a></span>
       </div>
@@ -179,10 +180,27 @@
     </section>
 
     <!-- ============================================================ -->
+    <section class="module-card current" id="m7">
+      <header>
+        <h2>Module 7 · La mise en production</h2>
+        <span class="chip accent">🔄 En cours</span>
+        <div class="links"><a class="doc-link" href="assets/md.html?f=formation/module-07-mise-en-production/README.md">Sommaire <span class="fmt">MD</span></a></div>
+      </header>
+      <ul class="steps">
+        <li class="step-row doing"><span class="n">1</span><span class="title">L'image Docker <small>Dockerfile en deux étapes, couches et cache, utilisateur sans droits, arrêt propre, mémoire de la JVM, Actuator, Docker Compose</small></span><span class="docs"><a class="doc-link" href="formation/module-07-mise-en-production/01-image-docker/cours.html">Cours <span class="fmt html">HTML</span></a><a class="doc-link" href="formation/module-07-mise-en-production/01-image-docker/tp.html">TP <span class="fmt html">HTML</span></a></span></li>
+        <li class="step-row later"><span class="n">2</span><span class="title">La CI avec GitHub Actions <small>tests à chaque push, image construite, protection de <code>main</code>, Dependabot</small></span><span class="docs"><span class="chip">⏳ À venir</span></span></li>
+        <li class="step-row later"><span class="n">3</span><span class="title">Le socle AWS en CloudFormation <small>alertes de budget, accès sans clé pour GitHub Actions (OIDC)</small></span><span class="docs"><span class="chip">⏳ À venir</span></span></li>
+        <li class="step-row later"><span class="n">4</span><span class="title">Forge sur AWS, en CloudFormation <small>EC2, Docker Compose, HTTPS avec Caddy, Parameter Store, ECR</small></span><span class="docs"><span class="chip">⏳ À venir</span></span></li>
+        <li class="step-row later"><span class="n">5</span><span class="title">Le déploiement continu <small>chaque fusion part en production, sauvegardes, <code>v0.1.0</code></small></span><span class="docs"><span class="chip">⏳ À venir</span></span></li>
+        <li class="step-row later"><span class="n">6</span><span class="title">Terraform <small>la langue, le plan, l'état ; le dépôt GitHub décrit en code</small></span><span class="docs"><span class="chip">⏳ À venir</span></span></li>
+        <li class="step-row later"><span class="n">7</span><span class="title">L'architecture vitrine en Terraform <small>ECS Fargate, RDS, équilibreur de charge, puis <code>terraform destroy</code></small></span><span class="docs"><span class="chip">⏳ À venir</span></span></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ -->
     <section id="a-venir">
       <h2><span class="num">→</span> La suite</h2>
       <ul class="future">
-        <li><span class="n">7</span>Mise en production : image Docker, CI/CD GitHub Actions, AWS avec CloudFormation</li>
         <li class="milestone"><span class="n">🏁</span>Jalon 1 (<code>v0.1.0</code>) : l'API tourne sur AWS, je saisis mes séances pour de vrai</li>
         <li><span class="n">8</span>L'application React Native : saisie en salle, graphiques</li>
         <li class="milestone"><span class="n">🏁</span>Jalon 2 (<code>v1.0.0</code>) : V1 de l'app mobile, utilisée à chaque séance</li>
@@ -208,6 +226,7 @@
         <li class="step-row"><span class="n">3</span><span class="title">Exposer Forge par une API REST, avec Spring MVC</span><span class="docs"><a class="doc-link" href="assets/md.html?f=decisions/0003-api-rest-avec-spring-mvc.md">Lire <span class="fmt">MD</span></a></span></li>
         <li class="step-row"><span class="n">4</span><span class="title">Tester contre un PostgreSQL jetable, avec Testcontainers</span><span class="docs"><a class="doc-link" href="assets/md.html?f=decisions/0004-tests-avec-testcontainers.md">Lire <span class="fmt">MD</span></a></span></li>
         <li class="step-row"><span class="n">5</span><span class="title">Des comptes créés par l'admin, et une connexion par jeton JWT</span><span class="docs"><a class="doc-link" href="assets/md.html?f=decisions/0005-comptes-et-connexion-par-jeton.md">Lire <span class="fmt">MD</span></a></span></li>
+        <li class="step-row"><span class="n">6</span><span class="title">La mise en production : une image Docker, AWS, et l'infrastructure décrite en code</span><span class="docs"><a class="doc-link" href="assets/md.html?f=decisions/0006-mise-en-production-sur-aws.md">Lire <span class="fmt">MD</span></a></span></li>
       </ul>
     </section>
 
