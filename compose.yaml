@@ -15,5 +15,23 @@ services:
       timeout: 3s
       retries: 10
 
+  app:
+    build: .
+    image: forge:local
+    profiles: [ "app" ]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      FORGE_ADMIN_USERNAME: ${FORGE_ADMIN_USERNAME}
+      FORGE_ADMIN_PASSWORD: ${FORGE_ADMIN_PASSWORD}
+      FORGE_JWT_SECRET: ${FORGE_JWT_SECRET}
+    ports:
+      - "8090:8090"
+
 volumes:
   forge-db-data:

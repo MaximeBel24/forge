@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>L'image Docker : Forge dans un conteneur · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 7 › Étape 1 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn" href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#t1">1. Le point de départ</a></li>
+      <li><a href="#t2">2. Le point de santé</a></li>
+      <li><a href="#t3">3. Le .dockerignore</a></li>
+      <li><a href="#t4">4. Le Dockerfile</a></li>
+      <li><a href="#t5">5. Forge dans Docker Compose</a></li>
+      <li><a href="#t6">6. Pour de vrai, avec Postman</a></li>
+      <li><a href="#casse">🔨 Casse-le exprès (facultatif)</a></li>
+      <li><a href="#t7">7. Les commits</a></li>
+      <li><a href="#criteres">Critères de validation</a></li>
+      <li><a href="#commits">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 7 · Étape 1 · Travaux pratiques</p>
+      <h1>L'image Docker : Forge dans un conteneur</h1>
+      <p class="lead">Forge reçoit un point de santé, ouvert sans jeton. Puis tu écris son <code>.dockerignore</code> et son <code>Dockerfile</code>, tu construis l'image, et tu la lances à côté de ta base avec Docker Compose. À la fin, Postman parle à Forge dans son conteneur, et plus à IntelliJ.</p>
+      <div class="meta">
+        <span class="chip accent">✅ Terminé</span>
+        <span class="chip">Branche module-07-mise-en-production</span>
+        <span class="chip">Cible : 175 tests</span>
+      </div>
+    </section>
+
+    <div class="callout rule">
+      <div class="callout-title">🎯 Le déroulé de l'étape</div>
+      <ol>
+        <li><strong>Sections 1 et 2 :</strong> le test du point de santé est déjà dans ton projet. Tu le vois échouer, puis tu le fais passer : 175 tests verts.</li>
+        <li><strong>Sections 3 à 5 :</strong> le <code>.dockerignore</code>, le <code>Dockerfile</code>, le service <code>app</code> de <code>compose.yaml</code>. C'est toi qui les écris, à partir des modèles du cours.</li>
+        <li><strong>Section 6 :</strong> Postman, contre Forge dans son conteneur. Puis <strong>préviens-moi</strong> : je relis tes fichiers et ta collection avant les commits.</li>
+        <li><strong>Section 7 :</strong> deux commits, poussés. Pas de pull request : elle fermera le module.</li>
+      </ol>
+    </div>
+
+    <p>Les modèles sont dans le cours, sur la bibliothèque. Ce qui change pour Forge :</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Dans le cours (bibliothèque)</th><th>Dans Forge</th></tr></thead>
+        <tbody>
+          <tr><td><code>COPY mvnw pom.xml ./</code></td><td><code>COPY mvnw pom.xml lombok.config ./</code> (section 4)</td></tr>
+          <tr><td><code>target/biblio-1.0.0.jar</code></td><td><code>target/forge-0.1.0-SNAPSHOT.jar</code></td></tr>
+          <tr><td>le petit jar <code>biblio.jar</code></td><td><code>forge.jar</code></td></tr>
+          <tr><td>l'utilisateur <code>biblio</code>, uid <code>10001</code></td><td>l'utilisateur <code>forge</code>, uid <code>10001</code></td></tr>
+          <tr><td>le port <code>8080</code></td><td>le port <code>8090</code></td></tr>
+          <tr><td><code>DB_HOST: db</code> et cinq variables</td><td><code>POSTGRES_HOST: db</code> et six variables : <code>POSTGRES_USER</code>, <code>POSTGRES_PASSWORD</code>, <code>POSTGRES_DB</code>, <code>FORGE_ADMIN_USERNAME</code>, <code>FORGE_ADMIN_PASSWORD</code>, <code>FORGE_JWT_SECRET</code></td></tr>
+          <tr><td>l'image <code>biblio:local</code></td><td><code>forge:local</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t1">
+      <h3><span class="step">1</span> Le point de départ</h3>
+      <div class="files">
+        <span class="chip">src/test/java/com/maxime/forge/ops/HealthEndpointTest.java</span>
+      </div>
+      <p><strong>Pourquoi :</strong> voir les tests du point de santé échouer avant d'écrire quoi que ce soit, pour savoir exactement ce qu'ils attendent.</p>
+      <p>Docker Desktop doit tourner (l'icône de la baleine, dans la barre des tâches). Vérifie que tu es sur la branche du module :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · à la racine du projet</figcaption>
+<pre><code class="language-bash">git branch --show-current</code></pre>
+      </figure>
+      <p>Attendu : <code>module-07-mise-en-production</code>.</p>
+      <p>Le fichier <code>HealthEndpointTest.java</code> a été ajouté à ton projet, dans un nouveau paquet <code>ops</code> (pour « opérations » : ce qui sert à faire tourner l'application, pas à son métier). Ouvre-le et lis ses trois tests :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Test</th><th>Ce qu'il vérifie</th></tr></thead>
+          <tbody>
+            <tr><td><code>healthIsOpenWithoutToken</code></td><td><code>GET /actuator/health</code> sans jeton : <code>200</code>, <code>status</code> à <code>UP</code>, et aucun champ <code>components</code> (aucun détail)</td></tr>
+            <tr><td><code>livenessAndReadinessAreOpen</code></td><td><code>/actuator/health/liveness</code> et <code>/actuator/health/readiness</code> sans jeton : <code>200</code> et <code>UP</code></td></tr>
+            <tr><td><code>otherEndpointsStayClosed</code></td><td><code>/actuator/env</code> sans jeton : <code>401</code> ; avec un jeton admin, <code>/actuator/env</code> et <code>/actuator/beans</code> : <code>404</code>, parce qu'ils ne sont pas exposés</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">./mvnw clean test</code></pre>
+      </figure>
+      <figure class="code error" data-no-copy>
+        <figcaption>Sortie réelle, sur une copie de Forge</figcaption>
+<pre><code>[ERROR]   HealthEndpointTest.healthIsOpenWithoutToken:36 Status expected:&lt;200&gt; but was:&lt;401&gt;
+[ERROR]   HealthEndpointTest.livenessAndReadinessAreOpen:44 Status expected:&lt;200&gt; but was:&lt;401&gt;
+[ERROR] Tests run: 175, Failures: 2, Errors: 0, Skipped: 0</code></pre>
+      </figure>
+      <p>À noter : <strong>175</strong> tests, dont 2 en échec, avec un <code>401</code>. Sans Actuator, <code>/actuator/health</code> n'existe pas, et Spring Security le ferme comme toute adresse inconnue. Le troisième test passe déjà : <code>/actuator/env</code> n'existe pas non plus.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t2">
+      <h3><span class="step">2</span> Le point de santé</h3>
+      <div class="files">
+        <span class="chip">pom.xml</span>
+        <span class="chip">application.yml</span>
+        <span class="chip">SecurityConfig.java</span>
+      </div>
+      <p><strong>Pourquoi :</strong> Compose, puis le proxy HTTPS et AWS, doivent savoir si Forge tourne, sans jeton (<a href="cours.html#sante">cours, section 12</a>).</p>
+      <ol>
+        <li><strong><code>pom.xml</code></strong> : la dépendance <code>spring-boot-starter-actuator</code>, sans version, dans <code>&lt;dependencies&gt;</code>, après <code>spring-boot-starter-oauth2-resource-server</code>. Puis recharge Maven dans IntelliJ (l'icône <strong>Load Maven Changes</strong>, en haut à droite de l'éditeur).</li>
+        <li><strong><code>application.yml</code></strong> : le bloc <code>management</code> du cours, tel quel, à la racine du fichier, entre <code>server:</code> et <code>forge:</code>. Attention à l'indentation : deux espaces par niveau, jamais de tabulation.</li>
+        <li><strong><code>SecurityConfig.java</code></strong> : dans <code>authorizeHttpRequests</code>, la règle qui ouvre <code>GET /actuator/health/**</code> à tous, juste après celle de <code>/api/auth/login</code>. Elle doit venir <strong>avant</strong> <code>anyRequest()</code> : Spring Security applique la première règle qui correspond.</li>
+      </ol>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">./mvnw clean test</code></pre>
+      </figure>
+      <p>Attendu : <code>Tests run: 175, Failures: 0, Errors: 0, Skipped: 0</code>, puis <code>BUILD SUCCESS</code>.</p>
+      <details class="solution">
+        <summary>Toujours les deux mêmes échecs, avec 401 ?</summary>
+        <p>Sur une copie de Forge, avec la dépendance et le bloc <code>management</code> mais sans la règle de <code>SecurityConfig</code>, la sortie est exactement celle de la section 1. Vérifie que ta règle est bien avant <code>.anyRequest().authenticated()</code>, et que le chemin commence par <code>/actuator</code>, avec sa barre oblique.</p>
+        <p>Un <code>404</code> à la place du <code>401</code> veut dire l'inverse : la règle est là, mais Actuator ne répond pas. Soit la dépendance manque (Maven pas rechargé ?), soit le bloc <code>management</code> est mal indenté.</p>
+      </details>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t3">
+      <h3><span class="step">3</span> Le .dockerignore</h3>
+      <div class="files"><span class="chip">.dockerignore</span></div>
+      <p><strong>Pourquoi :</strong> que ni tes secrets ni rien d'inutile ne parte jamais dans le contexte de construction (<a href="cours.html#secrets">cours, section 9</a>).</p>
+      <p>Crée le fichier <code>.dockerignore</code> à la racine du projet, à côté de <code>pom.xml</code>. Il doit exclure, avec un commentaire par groupe :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>À exclure</th><th>Pourquoi</th></tr></thead>
+          <tbody>
+            <tr><td><code>.env</code></td><td>tes mots de passe et la clé des jetons</td></tr>
+            <tr><td>les sauvegardes <code>*-backup.sql</code></td><td>tu en as trois à la racine, avec les empreintes des mots de passe</td></tr>
+            <tr><td><code>records.log</code></td><td>un fichier écrit par Forge sur ta machine</td></tr>
+            <tr><td><code>target/</code></td><td>Maven le reconstruit dans l'image</td></tr>
+            <tr><td><code>.git/</code>, <code>.idea/</code>, <code>*.iml</code></td><td>l'historique, les réglages d'IntelliJ</td></tr>
+            <tr><td><code>docs/</code>, <code>db/</code></td><td>la formation et tes scripts SQL : rien dont l'application ait besoin</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>La vérification vient à la section suivante : la taille du contexte envoyé.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t4">
+      <h3><span class="step">4</span> Le Dockerfile</h3>
+      <div class="files"><span class="chip">Dockerfile</span></div>
+      <p><strong>Pourquoi :</strong> la recette de l'image qui partira en production (<a href="cours.html#complet">cours, section 10</a>).</p>
+
+      <p><strong>a. L'écrire.</strong> Crée le fichier <code>Dockerfile</code>, sans extension, à la racine du projet. Pars du Dockerfile complet du cours, commentaires compris, et applique le tableau du début de ce TP. Une seule ligne demande réflexion : le premier <code>COPY</code> emporte aussi <code>lombok.config</code>.</p>
+      <div class="callout tech">
+        <div class="callout-title">⚙️ Pourquoi <code>lombok.config</code> dans l'image</div>
+        <p>Lombok lit <code>lombok.config</code> pendant la compilation. Sans lui, la compilation dans l'image réussirait quand même, mais avec d'autres règles que sur ta machine : un <code>@Setter</code> ou un <code>@Data</code> passerait dans l'image, alors que ton <code>./mvnw</code> le refuse. L'image qui part en production doit être compilée avec les mêmes règles que celles que tes tests ont vérifiées.</p>
+      </div>
+      <p>IntelliJ reconnaît le fichier et colore sa syntaxe ; s'il te propose d'installer le plugin Docker, accepte.</p>
+
+      <p><strong>b. Construire.</strong></p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · à la racine du projet</figcaption>
+<pre><code class="language-bash">docker build -t forge:local .</code></pre>
+      </figure>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Sortie réelle, sur une copie de Forge (extrait)</figcaption>
+<pre><code>#8 transferring context: 267.24kB 0.1s done                    ← le contexte : environ 270 ko
+…
+#14 [build 5/8] RUN ./mvnw --batch-mode --quiet dependency:go-offline
+#14 DONE 22.2s                                                   ← les dépendances, la première fois
+#16 [build 6/8] COPY src src
+#17 [build 7/8] RUN ./mvnw --batch-mode --quiet package -DskipTests
+#17 4.051 WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+#17 4.051 WARNING: sun.misc.Unsafe::objectFieldOffset has been called by lombok.permit.Permit
+#17 4.051 WARNING: Please consider reporting this to the maintainers of class lombok.permit.Permit
+#17 4.051 WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+#17 DONE 7.2s
+#18 [build 8/8] RUN java -Djarmode=tools -jar target/forge-0.1.0-SNAPSHOT.jar extract --layers --application-filename forge.jar --destination extracted
+#18 DONE 1.0s
+#19 [stage-1 4/7] COPY --from=build /workspace/extracted/dependencies/ ./
+…
+#23 naming to docker.io/library/forge-proto:1 0.0s done</code></pre>
+      </figure>
+      <p>À noter, dans ta sortie :</p>
+      <ul>
+        <li><strong>la taille du contexte</strong>, sur la ligne <code>transferring context</code> : quelques centaines de ko. S'il affiche plusieurs Mo, ton <code>.dockerignore</code> laisse passer quelque chose (<code>target/</code>, <code>.git/</code>, <code>docs/</code>…) ;</li>
+        <li><strong>les quatre <code>WARNING</code></strong> : Lombok utilise une méthode interne du JDK que Java 25 annonce comme bientôt retirée. C'est un avertissement, pas une erreur : ton <code>./mvnw</code> l'affiche aussi ;</li>
+        <li><strong>la durée</strong> : environ 40 secondes la première fois, téléchargements compris. Si une étape affiche <code>CACHED</code> dès ta première construction, c'est qu'une étape identique a déjà été construite sur ta machine.</li>
+      </ul>
+      <details class="solution">
+        <summary>Si la construction échoue</summary>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Message</th><th>Cause probable</th></tr></thead>
+            <tbody>
+              <tr><td><code>failed to compute cache key: failed to calculate checksum of ref …: "/lombok.conf": not found</code></td><td>un fichier du <code>COPY</code> n'est pas dans le contexte : son nom est mal écrit (ici <code>lombok.conf</code>), ou le <code>.dockerignore</code> l'exclut</td></tr>
+              <tr><td><code>Error: Unable to access jarfile target/forge-0.1.0.jar</code></td><td>le nom du jar, dans la ligne <code>extract</code>, ne correspond pas à celui que Maven produit</td></tr>
+              <tr><td><code>"/workspace/extracted/dependencies": not found</code>, puis la même chose pour les autres dossiers</td><td>le dossier de <code>--destination</code> et celui des <code>COPY --from=build</code> ne portent pas le même nom</td></tr>
+              <tr><td>une erreur de compilation Java</td><td>la même que <code>./mvnw package</code> sur ta machine : corrige-la d'abord là</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      <p><strong>c. Regarder l'image.</strong></p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">docker images forge
+docker history forge:local --format '{{.Size}}\t{{.CreatedBy}}' | head -9
+docker run --rm --entrypoint sh forge:local -c 'ls -a /app; id'</code></pre>
+      </figure>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Sortie réelle, sur une copie de Forge (les identifiants et les dates diffèrent chez toi)</figcaption>
+<pre><code>REPOSITORY   TAG       IMAGE ID       CREATED          SIZE
+forge        local     …              …                399MB
+
+0B      ENTRYPOINT ["java" "-jar" "forge.jar"]
+0B      ENV JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75
+0B      EXPOSE 8090/tcp
+0B      USER forge
+80kB    COPY /workspace/extracted/application/ ./ # …
+0B      COPY /workspace/extracted/snapshot-dependenc…
+0B      COPY /workspace/extracted/spring-boot-loader…
+61MB    COPY /workspace/extracted/dependencies/ ./ #…
+0B      WORKDIR /app
+
+.
+..
+forge.jar
+lib
+uid=10001(forge) gid=999(forge) groups=999(forge)</code></pre>
+      </figure>
+      <p>À vérifier : environ <strong>400 Mo</strong> ; les couches dans le bon ordre, avec les dépendances (61 Mo) bien séparées de ton code (80 ko) ; dans <code>/app</code>, rien d'autre que <code>forge.jar</code> et <code>lib</code> ; et <code>uid=10001(forge)</code>, pas <code>root</code>. L'ordre des quatre premières lignes de <code>docker history</code> suit celui de ton Dockerfile : s'il diffère, ce n'est pas grave.</p>
+
+      <p><strong>d. Le cache, de tes yeux.</strong> Tu vas changer une ligne de Java, reconstruire, et comparer les couches avec l'image d'avant. D'abord, garde l'image actuelle sous un second nom :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">docker tag forge:local forge:avant</code></pre>
+      </figure>
+      <p>Dans <code>ForgeApplication.java</code>, ajoute un commentaire au-dessus de la classe, par exemple <code>// essai du cache Docker</code>. Puis reconstruis, et compare les quatre dernières couches des deux images :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">docker build -t forge:local .
+for t in avant local; do docker image inspect forge:$t --format '{{range .RootFS.Layers}}{{println .}}{{end}}' | grep . | tail -4 | cut -c8-19 | tr '\n' ' '; echo " ← forge:$t"; done</code></pre>
+      </figure>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Sortie réelle, sur une copie de Forge : la reconstruction a pris 11 s</figcaption>
+<pre><code>#13 [build 5/8] RUN ./mvnw --batch-mode --quiet dependency:go-offline
+#13 CACHED
+#14 [build 6/8] COPY src src
+#14 DONE 0.1s
+#15 [build 7/8] RUN ./mvnw --batch-mode --quiet package -DskipTests
+#15 DONE 7.1s
+…
+9110e4bb168a 889b69105162 889b69105162 2e0ef01bf411  ← forge:avant
+9110e4bb168a 889b69105162 889b69105162 ad3ed8f97895  ← forge:local</code></pre>
+      </figure>
+      <p>À noter : <code>dependency:go-offline</code> sort du cache, et des quatre couches de l'application, seule la dernière a changé (tes empreintes à toi seront différentes). La boucle <code>for</code> lance la même commande pour les deux images ; <code>cut -c8-19</code> ne garde que 12 caractères de chaque empreinte, après <code>sha256:</code>.</p>
+      <p>Remets le fichier comme avant, et reconstruis : cette fois, tout sort du cache.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git restore src/main/java/com/maxime/forge/ForgeApplication.java
+docker build -t forge:local .
+docker images forge</code></pre>
+      </figure>
+      <p><code>forge:local</code> et <code>forge:avant</code> ont de nouveau le même <code>IMAGE ID</code> : le même code redonne exactement la même image. Supprime le second nom, puis l'image de l'essai, restée sans nom :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">docker image rm forge:avant
+docker image prune -f</code></pre>
+      </figure>
+      <p><code>docker image rm forge:avant</code> répond seulement <code>Untagged: forge:avant</code> : l'image reste, sous son nom <code>forge:local</code>. <code>docker image prune</code> supprime toutes les images de ta machine qui n'ont plus aucun nom (<code>&lt;none&gt;</code> dans <code>docker images -a</code>) : ici, celle qui contenait ton commentaire.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t5">
+      <h3><span class="step">5</span> Forge dans Docker Compose</h3>
+      <div class="files"><span class="chip">compose.yaml</span></div>
+      <p><strong>Pourquoi :</strong> lancer Forge et sa base ensemble, d'une seule commande, comme sur le serveur de l'étape 4 (<a href="cours.html#compose">cours, section 13</a>).</p>
+
+      <p><strong>a. Le service <code>app</code>.</strong> Dans <code>compose.yaml</code>, ajoute un service <code>app</code> sous <code>db</code>, avant <code>volumes:</code>, sur le modèle de la bibliothèque, avec le tableau du début de ce TP. Les six variables viennent toutes de ton <code>.env</code>, sauf <code>POSTGRES_HOST</code>, qui vaut <code>db</code>. Le service <code>db</code> ne change pas.</p>
+
+      <p><strong>b. Arrêter Forge dans IntelliJ.</strong> Le conteneur va publier le port 8090, celui de Forge dans IntelliJ. Sur Windows, les deux peuvent écouter en même temps sans la moindre erreur, et Postman parlerait à IntelliJ (<a href="cours.html#compose">cours, section 13</a>, « Le piège du port déjà pris »). Arrête Forge dans IntelliJ (le carré rouge), et vérifie que plus rien n'écoute sur 8090 :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">netstat -ano | grep ":8090 .*LISTENING"</code></pre>
+      </figure>
+      <p>Attendu : aucune ligne. S'il en reste une, le dernier nombre est le PID du processus : arrête-le avec <code>taskkill //PID &lt;le nombre&gt; //F</code> (deux barres obliques dans Git Bash).</p>
+
+      <p><strong>c. La base seule, comme avant.</strong></p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">docker compose up -d
+docker compose ps --format '{{.Service}}: {{.Status}}'</code></pre>
+      </figure>
+      <p>Attendu : une seule ligne, <code>db: Up … (healthy)</code>. Sans le profil, le service <code>app</code> ne démarre pas : ton travail quotidien dans IntelliJ ne change pas.</p>
+
+      <p><strong>d. La base et Forge.</strong></p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">docker compose --profile app up -d --build
+docker compose ps --format '{{.Service}}: {{.Status}}'
+docker compose logs app</code></pre>
+      </figure>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Sortie réelle, sur une copie de Forge (le journal : les lignes importantes)</figcaption>
+<pre><code> Container proto-m7e1-db-1  Waiting
+ Container proto-m7e1-db-1  Healthy
+ Container proto-m7e1-app-1  Starting
+ Container proto-m7e1-app-1  Started
+
+app: Up 17 seconds
+db: Up 12 minutes (healthy)
+
+app-1  | Picked up JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+app-1  | … Starting ForgeApplication v0.1.0-SNAPSHOT using Java 25.0.5.1 with PID 1 (/app/forge.jar started by forge in /app)
+app-1  | … Schema "public" is up to date. No migration necessary.
+app-1  | … Tomcat started on port 8090 (http) with context path '/'
+app-1  | … Started ForgeApplication in 6.369 seconds (process running for 6.985)</code></pre>
+      </figure>
+      <p>Chez toi, les conteneurs s'appellent <code>forge-db-1</code> et <code>forge-app-1</code> : le projet porte le nom du dossier. À noter, dans le journal :</p>
+      <ul>
+        <li><code>Schema "public" is up to date</code> : c'est <strong>ta</strong> base, déjà en V7. Le conteneur lit les mêmes données qu'IntelliJ ;</li>
+        <li><code>PID 1</code>, <code>/app/forge.jar</code>, <code>started by forge</code> : la forme exec, le petit jar, et pas de <code>root</code> ;</li>
+        <li>pas de ligne <code>Compte administrateur … créé</code> : ton admin existe déjà.</li>
+      </ul>
+      <details class="solution">
+        <summary>Si <code>app</code> s'arrête tout de suite</summary>
+        <p><code>docker compose ps</code> ne montre plus <code>app</code>, ou <code>docker compose ps -a</code> l'affiche <code>Exited (1)</code>. Lis la fin du journal avec <code>docker compose logs app --tail 30</code>.</p>
+        <ul>
+          <li><code>Connection to localhost:5432 refused</code> : <code>POSTGRES_HOST: db</code> manque, ou est mal écrit (<a href="cours.html#compose">cours, section 13</a>).</li>
+          <li><code>password authentication failed for user</code> : une variable <code>POSTGRES_…</code> manque, ou ne reprend pas la bonne variable du <code>.env</code>.</li>
+          <li>un message de Forge sur l'admin ou sur la clé des jetons : une variable <code>FORGE_…</code> manque.</li>
+        </ul>
+        <p>Après une correction de <code>compose.yaml</code>, relance <code>docker compose --profile app up -d</code> : Compose recrée le conteneur.</p>
+      </details>
+
+      <p><strong>e. L'arrêt propre.</strong></p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">time docker compose stop app
+docker inspect forge-app-1 --format '{{.State.ExitCode}}'
+docker compose logs app --tail 4</code></pre>
+      </figure>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Sortie réelle, sur une copie de Forge</figcaption>
+<pre><code> Container proto-m7e1-app-1  Stopping
+ Container proto-m7e1-app-1  Stopped
+real    0m1.043s                                   ← environ une seconde
+user    0m0.030s
+sys     0m0.092s
+
+143                                                ← 128 + 15 : arrêté par SIGTERM
+
+app-1  | … o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+app-1  | … j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+app-1  | … com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+app-1  | … com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.</code></pre>
+      </figure>
+      <p><code>time</code> mesure la durée de la commande qui le suit. Relance Forge pour la section suivante :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">docker compose start app</code></pre>
+      </figure>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t6">
+      <h3><span class="step">6</span> Pour de vrai, avec Postman</h3>
+      <div class="files">
+        <span class="chip">Postman</span>
+        <span class="chip">src/test/postman/forge.postman_collection.json</span>
+      </div>
+      <p><strong>Pourquoi :</strong> vérifier, sur Forge dans son conteneur, ce que verront les contrôleurs de santé, et que le reste de l'API est toujours fermé.</p>
+      <p>L'environnement <code>Forge local</code> ne change pas : Compose publie le port 8090, donc <code>{{baseUrl}}</code> reste <code>http://localhost:8090</code>.</p>
+
+      <p><strong>a. Le conteneur répond comme IntelliJ.</strong> Envoie <code>Connexion admin</code> (dossier <code>04 · Se connecter</code>), puis <code>Mes séances</code> (dossier <code>05 · Chacun ses données</code>). Attendu : leurs tests passent, et tu retrouves tes séances.</p>
+
+      <p><strong>b. Le dossier <code>07.1 · Forge en conteneur</code>.</strong> Sur la collection <code>Forge</code>, <strong>⋯</strong> puis <strong>Add folder</strong>. Cinq requêtes, dans cet ordre. Chaque URL commence par <code>{{baseUrl}}</code>, et <strong>c'est toi qui écris les tests</strong>, dans <strong>Scripts › Post-response</strong>.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Requête</th><th>Appel</th><th>Authorization</th><th>Ton test vérifie</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td><code>Santé</code></td><td><code>GET</code>&nbsp;<code class="nowrap">/actuator/health</code></td><td><strong>No Auth</strong></td><td><code>200</code>, <code>status</code> à <code>UP</code>, et aucune propriété <code>components</code></td></tr>
+            <tr><td>2</td><td><code>Liveness</code></td><td><code>GET</code>&nbsp;<code class="nowrap">/actuator/health/liveness</code></td><td><strong>No Auth</strong></td><td><code>200</code>, et <code>status</code> à <code>UP</code></td></tr>
+            <tr><td>3</td><td><code>Readiness</code></td><td><code>GET</code>&nbsp;<code class="nowrap">/actuator/health/readiness</code></td><td><strong>No Auth</strong></td><td><code>200</code>, et <code>status</code> à <code>UP</code></td></tr>
+            <tr><td>4</td><td><code>Env, sans jeton</code></td><td><code>GET</code>&nbsp;<code class="nowrap">/actuator/env</code></td><td><strong>No Auth</strong></td><td><code>401</code></td></tr>
+            <tr><td>5</td><td><code>Env, avec le jeton admin</code></td><td><code>GET</code>&nbsp;<code class="nowrap">/actuator/env</code></td><td>hérité</td><td><code>404</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Pourquoi <strong>No Auth</strong> sur les quatre premières : un contrôleur de santé n'envoie pas de jeton, et un jeton périmé ferait répondre <code>401</code> même au point de santé (<a href="cours.html#sante">cours, section 12</a>). Vérifié : <code>GET /actuator/health</code> avec un faux jeton répond <code>401</code>.</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Réponses réelles, sur une copie de Forge en conteneur</figcaption>
+<pre><code>1  200  {"groups":["liveness","readiness"],"status":"UP"}
+2  200  {"status":"UP"}
+3  200  {"status":"UP"}
+4  401  {"detail":"Connexion requise : envoie un jeton valide dans l'en-tête Authorization.","instance":"/actuator/env","status":401,"title":"Unauthorized"}
+5  404  {"detail":"No static resource actuator/env.","instance":"/actuator/env","status":404,"title":"Not Found"}</code></pre>
+      </figure>
+      <p>La réponse 5 vient de ton <code>ForgeExceptionHandler</code> : pour Spring MVC, une adresse qu'aucun controller ne sert est une « ressource statique » introuvable. Un outil de plus pour tes tests :</p>
+      <figure class="code" data-no-copy>
+        <figcaption>JavaScript · ce que Postman sait vérifier, suite</figcaption>
+<pre><code class="language-javascript">pm.expect(body).to.not.have.property("components");   // une propriété absente</code></pre>
+      </figure>
+      <details class="solution">
+        <summary>Solution : les tests des requêtes 1, 2 et 5 (les autres en découlent)</summary>
+        <figure class="code">
+          <figcaption>JavaScript · Santé</figcaption>
+<pre><code class="language-javascript">pm.test("Santé : 200, UP, sans aucun détail", function () {
+    pm.response.to.have.status(200);
+    const body = pm.response.json();
+    pm.expect(body.status).to.eql("UP");
+    pm.expect(body).to.not.have.property("components");
+});</code></pre>
+        </figure>
+        <figure class="code">
+          <figcaption>JavaScript · Liveness (Readiness : la même chose)</figcaption>
+<pre><code class="language-javascript">pm.test("Liveness : 200 et UP", function () {
+    pm.response.to.have.status(200);
+    pm.expect(pm.response.json().status).to.eql("UP");
+});</code></pre>
+        </figure>
+        <figure class="code">
+          <figcaption>JavaScript · Env, avec le jeton admin (sans jeton : 401)</figcaption>
+<pre><code class="language-javascript">pm.test("Env avec le jeton admin : 404, l'endpoint n'est pas exposé", function () {
+    pm.response.to.have.status(404);
+});</code></pre>
+        </figure>
+      </details>
+
+      <p><strong>c. Rejouer le dossier entier.</strong> Sélectionne le dossier <code>07.1 · Forge en conteneur</code>, clique sur <strong>Run</strong>, choisis <strong>Functional</strong> puis <strong>Local</strong>, l'environnement <code>Forge local</code>, et <strong>Start run</strong>, comme pour la collection à l'étape 4 du module 6. Attendu : les cinq requêtes, et aucun test en échec.</p>
+
+      <p><strong>d. Exporter.</strong> Sur la collection <code>Forge</code> : <strong>⋯</strong> (View more actions), <strong>More</strong>, puis <strong>Export collection</strong>. Si Postman demande pourquoi, choisis <strong>Other</strong>. Format <strong>Collection v2.1</strong> (JSON), et remplace <code>src/test/postman/forge.postman_collection.json</code>. Le jeton est une variable de l'environnement : il n'est pas dans le fichier.</p>
+
+      <p><strong>e. Préviens-moi.</strong> Je relis ton <code>Dockerfile</code>, ton <code>.dockerignore</code>, ton <code>compose.yaml</code>, tes trois fichiers de la section 2 et ta collection, avant les commits.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="casse">
+      <h2><span class="num">🔨</span> Casse-le exprès (facultatif)</h2>
+      <p>À faire après la section 6, s'il te tente. Chaque expérience se termine par la remise en ordre : vérifie-la avant de passer à la suite.</p>
+      <div class="breaker">
+        <h3>1. La forme shell</h3>
+        <ol>
+          <li>Dans ton <code>Dockerfile</code>, remplace l'<code>ENTRYPOINT</code> par sa forme shell : <code>ENTRYPOINT java -jar forge.jar</code>.</li>
+          <li>Reconstruis et relance : <code>docker compose --profile app up -d --build</code>. Cherche l'avertissement <code>JSONArgsRecommended</code> dans la sortie.</li>
+          <li>Regarde les processus du conteneur : <code>docker compose exec app ps -o pid,user,args</code>.</li>
+          <li>Arrête-le en mesurant : <code>time docker compose stop app</code>, puis <code>docker inspect forge-app-1 --format '{{.State.ExitCode}}'</code>, puis <code>docker compose logs app --tail 3</code>.</li>
+          <li>Remets la forme exec, puis <code>docker compose --profile app up -d --build</code>.</li>
+        </ol>
+        <figure class="code terminal" data-no-copy>
+          <figcaption>Ce qu'on a mesuré, sur une copie de Forge</figcaption>
+<pre><code>PID 1  /bin/sh -c java -jar forge.jar      ← le shell est le PID 1 ; Java est son enfant
+arrêt en 11 s, code de sortie 137          ← SIGKILL, au bout des 10 s d'attente
+aucune ligne d'arrêt dans le journal</code></pre>
+        </figure>
+        <p class="question">❓ Qui a reçu le <code>SIGTERM</code>, et pourquoi n'a-t-il rien fait ? Que serait-il arrivé à une séance en cours d'enregistrement à ce moment-là ? (<a href="cours.html#signaux">cours, section 7</a>)</p>
+      </div>
+      <div class="breaker">
+        <h3>2. Le <code>.env</code> dans l'image</h3>
+        <p>Cette expérience met tes vrais secrets dans une image, sur ta machine seulement. La remise en ordre, à la fin, la supprime : ne la saute pas, et ne pousse jamais cette image nulle part.</p>
+        <ol>
+          <li>Crée à la racine un fichier <code>Dockerfile.naif</code>, le Dockerfile naïf du cours adapté à Forge :
+<pre><code class="language-dockerfile">FROM eclipse-temurin:25-jdk
+WORKDIR /app
+COPY . .
+RUN ./mvnw --batch-mode --quiet package -DskipTests
+EXPOSE 8090
+ENTRYPOINT ["java", "-jar", "target/forge-0.1.0-SNAPSHOT.jar"]</code></pre></li>
+          <li>Construis-le, ton <code>.dockerignore</code> en place, et regarde <code>/app</code> :
+<pre><code class="language-bash">docker build -f Dockerfile.naif -t forge:naif .
+docker run --rm --entrypoint sh forge:naif -c 'ls -a /app'</code></pre>
+            Pas de <code>.env</code> : le <code>.dockerignore</code> a protégé même un <code>COPY . .</code>.</li>
+          <li>Écarte le <code>.dockerignore</code>, reconstruis, et compte les lignes <code>FORGE_</code> du <code>.env</code> de l'image, <strong>sans l'afficher</strong> :
+<pre><code class="language-bash">mv .dockerignore .dockerignore.off
+docker build -f Dockerfile.naif -t forge:naif .
+docker run --rm --entrypoint sh forge:naif -c 'ls -a /app; grep -c "^FORGE_" /app/.env'
+docker images forge:naif</code></pre></li>
+          <li>Lance cette image sur le réseau de ta base, avec <strong>une seule</strong> variable, l'adresse de la base. Aucun secret :
+<pre><code class="language-bash">docker run -d --name naif --network forge_default -e POSTGRES_HOST=db forge:naif
+docker logs naif | grep "Started ForgeApplication"</code></pre>
+            Si la commande ne renvoie rien, attends quelques secondes et relance-la.</li>
+          <li>La remise en ordre :
+<pre><code class="language-bash">docker rm -f naif
+docker image rm forge:naif
+docker builder prune -f
+mv .dockerignore.off .dockerignore
+rm Dockerfile.naif</code></pre>
+            <code>docker builder prune</code> vide le cache de construction, où les couches de <code>forge:naif</code> gardaient ton <code>.env</code>. Ta prochaine construction de <code>forge:local</code> repartira de zéro : environ 40 secondes.</li>
+        </ol>
+        <figure class="code terminal" data-no-copy>
+          <figcaption>Ce qu'on a mesuré, sur une copie de Forge, sans .dockerignore (abrégé ; chez toi, s'y ajoutent tes sauvegardes .sql et records.log)</figcaption>
+<pre><code>.  ..  .env  .env.example  .git  .gitattributes  .gitignore  .mvn  Dockerfile  Dockerfile.naif  … db  docs  lombok.config  mvnw  mvnw.cmd  pom.xml  src  target
+3                                           ← les trois lignes FORGE_ de ton .env
+forge        naif      …   623MB
+… Started ForgeApplication in 6.147 seconds  ← démarré, sans qu'on lui passe le moindre secret</code></pre>
+        </figure>
+        <p class="question">❓ Comment Forge a-t-il trouvé son mot de passe de base et sa clé des jetons, alors que tu ne lui as passé que <code>POSTGRES_HOST</code> ? Relis le début de ton <code>application.yml</code>. Et pourquoi ton vrai <code>Dockerfile</code>, celui en deux étapes, n'aurait-il pas emporté le <code>.env</code>, même sans <code>.dockerignore</code> ? (<a href="cours.html#secrets">cours, section 9</a>)</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t7">
+      <h3><span class="step">7</span> Les commits</h3>
+      <p><strong>Pourquoi :</strong> deux changements de nature différente, deux commits. Le premier change le comportement de l'application, avec ses tests. Le second ne touche pas au code : il change la façon de la construire et de la lancer.</p>
+      <p>Après ma relecture. D'abord la suite complète, une dernière fois :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">./mvnw clean test</code></pre>
+      </figure>
+      <p>Attendu : <code>Tests run: 175, Failures: 0, Errors: 0</code>, <code>BUILD SUCCESS</code>. Puis :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git restore --staged .
+git status --short</code></pre>
+      </figure>
+      <p>IntelliJ ajoute parfois tout seul les nouveaux fichiers à l'index : la première commande l'annule. Attendu, dans <code>git status --short</code> : <code>pom.xml</code>, <code>application.yml</code>, <code>SecurityConfig.java</code>, <code>compose.yaml</code> et la collection modifiés (<code>M</code>) ; <code>.dockerignore</code>, <code>Dockerfile</code> et le dossier <code>ops/</code> nouveaux (<code>??</code>). Rien d'autre : surtout pas <code>.env</code>, ni une sauvegarde <code>.sql</code>.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · le premier commit : le point de santé</figcaption>
+<pre><code class="language-bash">git add pom.xml src/main/resources/application.yml src/main/java/com/maxime/forge/security/SecurityConfig.java src/test/java/com/maxime/forge/ops/HealthEndpointTest.java src/test/postman/forge.postman_collection.json
+git commit -m "feat: ajoute le point de santé /actuator/health"</code></pre>
+      </figure>
+      <figure class="code terminal">
+        <figcaption>Git Bash · le second commit : l'image et Compose</figcaption>
+<pre><code class="language-bash">git add Dockerfile .dockerignore compose.yaml
+git commit -m "build: construit l'image Docker de Forge et la lance avec Docker Compose"
+git push</code></pre>
+      </figure>
+      <p>Le type <code>build</code> des commits conventionnels désigne ce qui touche à la construction et au lancement de l'application, sans changer son code.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="criteres">
+      <h2><span class="num">✓</span> Critères de validation</h2>
+      <div class="progress"><div data-progress-for="m07-e01"></div></div>
+      <p class="progress-label" data-progress-label-for="m07-e01"></p>
+      <ul class="checklist" data-key="m07-e01">
+        <li><input type="checkbox" id="c1" checked><label for="c1"><code>/actuator/health</code>, <code>/liveness</code> et <code>/readiness</code> répondent sans jeton, sans détail ; <code>/actuator/env</code> reste fermé ; <code>./mvnw clean test</code> affiche <strong><code>Tests run: 175</code></strong>, <code>BUILD SUCCESS</code></label></li>
+        <li><input type="checkbox" id="c2" checked><label for="c2">Le <code>.dockerignore</code> exclut les secrets, les sauvegardes et tout ce qui est inutile : le contexte envoyé pèse quelques centaines de ko</label></li>
+        <li><input type="checkbox" id="c3" checked><label for="c3">L'image <code>forge:local</code> est construite en deux étapes : environ 400 Mo, <code>/app</code> ne contient que <code>forge.jar</code> et <code>lib</code>, et elle tourne en <code>uid=10001(forge)</code></label></li>
+        <li><input type="checkbox" id="c4" checked><label for="c4">Après une ligne de Java changée, <code>dependency:go-offline</code> sort du cache, et seule la dernière couche de l'image change</label></li>
+        <li><input type="checkbox" id="c5" checked><label for="c5"><code>docker compose up -d</code> ne lance que la base ; <code>--profile app</code> lance aussi Forge, qui lit ta base</label></li>
+        <li><input type="checkbox" id="c6" checked><label for="c6"><code>docker compose stop app</code> prend environ une seconde, avec le code 143 et <code>Graceful shutdown complete</code></label></li>
+        <li><input type="checkbox" id="c7" checked><label for="c7">Le dossier Postman <code>07.1 · Forge en conteneur</code> passe, avec tes tests, et la collection est exportée</label></li>
+        <li><input type="checkbox" id="c8" checked><label for="c8">Les deux commits sont faits, et poussés sur <code>module-07-mise-en-production</code></label></li>
+        <li><input type="checkbox" id="c9"><label for="c9">(Facultatif) Les deux « casse-le » sont faits, et tout est remis en ordre : forme exec, <code>.dockerignore</code> en place, <code>forge:naif</code> et le cache supprimés</label></li>
+      </ul>
+    </section>
+
+    <section id="commits">
+      <h2><span class="num">⎇</span> Commits proposés</h2>
+      <div class="commit"><code>feat: ajoute le point de santé /actuator/health</code></div>
+      <div class="commit"><code>build: construit l'image Docker de Forge et la lance avec Docker Compose</code></div>
+      <p>Deux commits, parce que ce sont deux changements de nature différente : le premier ajoute un comportement à l'application, avec son test ; le second ne change pas une ligne de Java. Si l'image pose un jour un problème, <code>git revert</code> du second ne touchera pas au point de santé.</p>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-07-mise-en-production/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dockerfile.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

@@ -50,7 +50,7 @@ Les cours et les TP sont des pages HTML, qui partagent le style et les scripts d
 | 4. JPA, Hibernate, Spring Data et migrations Flyway : les entités, les transactions | [Sommaire du module](formation/module-04-jpa-et-flyway/README.md) | ✅ Terminé |
 | 5. L'API REST avec Spring MVC : controllers, DTO, validation, erreurs | [Sommaire du module](formation/module-05-api-rest/README.md) | ✅ Terminé |
 | 6. L'API complète : tests avec Testcontainers, règles métier, statistiques en SQL avancé, comptes et connexion par jeton, données par utilisateur | [Sommaire du module](formation/module-06-api-complete/README.md) | ✅ Terminé |
-| 7. Mise en production : image Docker, CI/CD GitHub Actions, AWS avec CloudFormation | | ⏳ |
+| 7. Mise en production : image Docker, CI/CD GitHub Actions, AWS avec CloudFormation et Terraform | [Sommaire du module](formation/module-07-mise-en-production/README.md) | 🔄 En cours |
 | 🏁 **Jalon 1 (`v0.1.0`) : l'API tourne sur AWS, je saisis mes séances pour de vrai** | | |
 | 8. L'application React Native : saisie en salle, graphiques | | ⏳ |
 | 🏁 **Jalon 2 (`v1.0.0`) : V1 de l'app mobile, utilisée à chaque séance** | | |
@@ -91,7 +91,8 @@ Le document `docs/parcours-approfondi.md` de cette branche décrit ce qui est fa
 | `git rebase -i` + `git bisect` | 6 | Nettoyer l'historique d'une branche avant sa pull request. Et quand un calcul de record devient faux, retrouver automatiquement le commit fautif grâce aux tests |
 | Docker (image de l'API) + GitHub Actions | 7 | Chaque push lance les tests et produit une image prête à déployer |
 | Protection de `main`, checks obligatoires, secrets GitHub, Dependabot | 7 | Plus rien n'arrive en production sans tests verts. Les clés AWS ne sont jamais dans le code. Les dépendances se mettent à jour par pull request |
-| AWS + CloudFormation | 7 | L'app mobile doit joindre l'API depuis la salle : calcul, base RDS, secrets, HTTPS, alertes de budget, tout décrit en infrastructure as code |
+| AWS + CloudFormation | 7 | L'app mobile doit joindre l'API depuis la salle : un serveur, sa base, ses secrets, le HTTPS et les alertes de budget, tout décrit en infrastructure as code |
+| Terraform | 7 | Le même besoin, avec l'outil le plus répandu hors d'AWS : une architecture « vitrine » (ECS Fargate, RDS, équilibreur de charge), montée puis détruite, et les réglages du dépôt GitHub décrits en code |
 | Tags et releases (versionnage sémantique) | Jalons 🏁 | Chaque jalon devient une version (`v0.1.0`, `v1.0.0`, `v2.0.0`) avec ses notes de version : on sait exactement ce qui tourne en production |
 | GitHub Issues + Projects | Après le jalon 1 | Les bugs et les envies notés en salle deviennent un vrai backlog |
 | Monorepo ou deux dépôts | 8 | L'app React Native arrive : où vit son code ? Décision tranchée par un ADR |

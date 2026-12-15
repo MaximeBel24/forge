@@ -1,0 +1,88 @@
+# La CI de Forge : à chaque pull request, et à chaque fusion dans main.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+# Le jeton que GitHub prête au workflow ne peut lire que le code.
+permissions:
+  contents: read
+
+# Un nouveau push sur une pull request annule la vérification en cours, devenue inutile.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Récupère le code
+        uses: actions/checkout@v7
+
+      - name: Installe Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Lance les tests et construit le jar
+        run: ./mvnw --batch-mode verify
+
+      - name: Garde les rapports des tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rapports-de-tests
+          path: target/surefire-reports/
+          retention-days: 7
+
+  image:
+    name: Image Docker
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Récupère le code
+        uses: actions/checkout@v7
+
+      - name: Prépare Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Construit l'image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          tags: forge:local
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Prépare un .env jetable, avec une vraie clé de jetons
+        run: |
+          cp .env.example .env
+          echo "FORGE_JWT_SECRET=$(openssl rand -base64 32)" >> .env
+
+      - name: Lance Forge et sa base
+        run: docker compose --profile app up -d
+
+      - name: Attend que Forge réponde
+        run: |
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://localhost:8090/actuator/health; then
+              exit 0
+            fi
+            echo "Pas encore prête ($i/30)"
+            sleep 2
+          done
+          exit 1
+
+      - name: Montre les journaux de Forge
+        if: failure()
+        run: docker compose --profile app logs app

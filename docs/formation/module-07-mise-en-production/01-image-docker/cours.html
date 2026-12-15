@@ -1,0 +1,1027 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>L'image Docker : Forge dans un conteneur · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 7 › Étape 1 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#pourquoi">1. Pourquoi une image ?</a></li>
+      <li><a href="#naif">2. Le Dockerfile naïf, et tout ce qu'il emporte</a></li>
+      <li><a href="#couches">3. Les couches et le cache</a></li>
+      <li><a href="#etapes">4. Compiler avec le JDK, exécuter avec le JRE</a></li>
+      <li><a href="#jar">5. Le jar Spring Boot, découpé en couches</a></li>
+      <li><a href="#root">6. Un utilisateur sans droits</a></li>
+      <li><a href="#signaux">7. S'arrêter proprement : la forme exec</a></li>
+      <li><a href="#memoire">8. La mémoire de la JVM dans un conteneur</a></li>
+      <li><a href="#secrets">9. Les secrets restent dehors</a></li>
+      <li><a href="#complet">10. Le Dockerfile complet</a></li>
+      <li><a href="#commandes">11. Les commandes Docker utiles</a></li>
+      <li><a href="#sante">12. Le point de santé : Actuator</a></li>
+      <li><a href="#compose">13. L'application à côté de sa base : Compose</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 7 · La mise en production · Étape 1</p>
+      <h1>L'image Docker : Forge dans un conteneur</h1>
+      <p class="lead">Un serveur AWS n'a ni IntelliJ, ni JDK, ni ton fichier <code>.env</code>. Pour qu'il fasse tourner Forge, on lui livre une <strong>image</strong> : un paquet figé qui contient Java, l'application, et la commande pour la lancer. Ce cours construit cette image pas à pas, en partant d'une version naïve qui fonctionne, mais qui pèse lourd, se reconstruit lentement, tourne en <code>root</code>, s'arrête mal, et emporte tes secrets.</p>
+      <div class="meta">
+        <span class="chip accent">Exemples : la bibliothèque (biblio)</span>
+        <span class="chip">Docker 28.2</span>
+        <span class="chip">Compose 2.37</span>
+        <span class="chip">eclipse-temurin 25</span>
+        <span class="chip">Spring Boot 4.1</span>
+      </div>
+    </section>
+
+    <p>Les exemples de ce cours portent sur une petite application de <strong>bibliothèque</strong>, montée pour l'occasion : une API Spring Boot qui liste les livres d'une base PostgreSQL, derrière un mot de passe. Elle a la même forme que Forge, en plus petit. Toutes les sorties, les tailles et les durées ont été mesurées sur cette application, ou sur une copie de Forge, avec Docker Desktop sur Windows.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>La bibliothèque</th><th>Forge</th></tr></thead>
+        <tbody>
+          <tr><td><code>target/biblio-1.0.0.jar</code></td><td><code>target/forge-0.1.0-SNAPSHOT.jar</code></td></tr>
+          <tr><td>le port <code>8080</code></td><td>le port <code>8090</code></td></tr>
+          <tr><td><code>DB_HOST</code>, <code>DB_USER</code>, <code>DB_PASSWORD</code>, <code>DB_NAME</code></td><td><code>POSTGRES_HOST</code>, <code>POSTGRES_USER</code>, <code>POSTGRES_PASSWORD</code>, <code>POSTGRES_DB</code></td></tr>
+          <tr><td>la bibliothécaire : <code>LIBRARIAN_NAME</code>, <code>LIBRARIAN_PASSWORD</code></td><td>l'admin et la clé des jetons : <code>FORGE_ADMIN_USERNAME</code>, <code>FORGE_ADMIN_PASSWORD</code>, <code>FORGE_JWT_SECRET</code></td></tr>
+          <tr><td>pas de Lombok</td><td>Lombok, réglé par <code>lombok.config</code></td></tr>
+          <tr><td>l'utilisateur système <code>biblio</code></td><td>l'utilisateur système <code>forge</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ============================================================ -->
+    <section id="pourquoi">
+      <h2><span class="num">1</span> Pourquoi une image ?</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Un plat cuisiné, mis sous vide avec sa notice. On le réchauffe dans n'importe quelle cuisine, et il a partout le même goût : la cuisine d'arrivée n'a besoin que d'une casserole d'eau chaude. Le sachet, c'est l'<strong>image</strong> : une fois scellé, on n'y touche plus. L'assiette réchauffée, c'est le <strong>conteneur</strong> : on peut en servir plusieurs à partir du même sachet, et jeter l'assiette après le repas sans abîmer les sachets.</p>
+      </div>
+
+      <p>Aujourd'hui, Forge tourne dans IntelliJ : il lui faut le JDK 25, Maven (par <code>mvnw</code>), et ton fichier <code>.env</code>. PostgreSQL, lui, tourne déjà dans un conteneur depuis le module 2 : l'image <code>postgres:18</code> contient PostgreSQL et tout ce dont il a besoin, et tu n'as jamais rien installé. Cette étape fait la même chose pour Forge.</p>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : une image, des conteneurs</div>
+        <p>Une <strong>image</strong>, c'est deux choses :</p>
+        <ul>
+          <li>un <strong>système de fichiers</strong> complet, rangé en <strong>couches</strong> en lecture seule : les fichiers d'un Ubuntu (sans son noyau), Java, puis ton application ;</li>
+          <li>des <strong>métadonnées</strong> : la commande à lancer, les variables d'environnement, l'utilisateur qui la lance, le port qu'elle écoute.</li>
+        </ul>
+        <p>Un <strong>conteneur</strong>, c'est un processus lancé à partir d'une image. Il est isolé : il voit son propre système de fichiers, son propre réseau, et ses propres processus, dont il est le premier (le PID 1). Ce qu'il écrit va dans une couche à lui, posée sur l'image, et disparaît quand on supprime le conteneur. L'image, elle, ne change jamais.</p>
+        <p>Les conteneurs partagent le noyau de la machine. Un conteneur Linux a donc besoin d'un noyau Linux : sur Windows, Docker Desktop fait tourner une petite machine virtuelle Linux (WSL 2), et tes conteneurs tournent dedans. C'est pour ça que <code>docker info</code> annonce 7,4 Go de mémoire et 16 processeurs : ce sont ceux de cette machine virtuelle.</p>
+      </div>
+
+      <p>Le chemin d'une image, dans ce module :</p>
+      <div class="flow" aria-label="Le chemin d'une image">
+        <div class="stage yours"><strong>Dockerfile</strong><span>la recette, que tu écris</span></div>
+        <div class="arrow">→</div>
+        <div class="stage"><strong>docker build</strong><span>sur ta machine, puis dans la CI (étape 2)</span></div>
+        <div class="arrow">→</div>
+        <div class="stage"><strong>Le registre</strong><span>Amazon ECR, qui stocke les images (étape 4)</span></div>
+        <div class="arrow">→</div>
+        <div class="stage"><strong>Le serveur</strong><span>télécharge l'image et la lance (étapes 4 et 5)</span></div>
+      </div>
+      <p>La même image, octet pour octet, passe les tests puis part en production. Ce qui tourne sur le serveur est exactement ce qui a été testé.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Mot</th><th>Ce que c'est</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Dockerfile</strong></td><td>le fichier texte qui décrit l'image, une instruction par ligne, à la racine du projet</td></tr>
+            <tr><td><strong>Contexte de construction</strong></td><td>le dossier que <code>docker build</code> envoie au constructeur : le <code>.</code> à la fin de la commande. Le Dockerfile ne peut copier que des fichiers de ce dossier</td></tr>
+            <tr><td><strong>Tag</strong></td><td>le nom de l'image et sa version, séparés par deux-points : <code>biblio:1</code>, <code>postgres:18</code>. Sans version, Docker prend <code>latest</code></td></tr>
+            <tr><td><strong>Registre</strong></td><td>le service qui stocke les images : Docker Hub, d'où viennent <code>postgres:18</code> et <code>eclipse-temurin:25-jre</code> ; plus tard Amazon ECR</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="naif">
+      <h2><span class="num">2</span> Le Dockerfile naïf, et tout ce qu'il emporte</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Livrer le plat avec la cuisine entière : les casseroles sales, la liste de courses, les épluchures, et le carnet où tu as noté le code de la porte. Le client mangera, mais le colis pèse lourd, et il en sait beaucoup trop.</p>
+      </div>
+
+      <p>Voici le Dockerfile qu'on écrit spontanément : on prend une image avec Java, on y copie tout le projet, on compile, on lance.</p>
+      <figure class="code">
+        <figcaption>Dockerfile · Dockerfile.naif, la bibliothèque</figcaption>
+<pre><code class="language-dockerfile">FROM eclipse-temurin:25-jdk
+WORKDIR /app
+COPY . .
+RUN ./mvnw package -DskipTests
+EXPOSE 8080
+ENTRYPOINT java -jar target/biblio-1.0.0.jar</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Instruction</th><th>Ce qu'elle fait</th></tr></thead>
+          <tbody>
+            <tr><td><code>FROM image</code></td><td>part d'une image existante : ici, Ubuntu avec le JDK 25 d'Eclipse Temurin, téléchargée depuis Docker Hub</td></tr>
+            <tr><td><code>WORKDIR /app</code></td><td>crée le dossier <code>/app</code> s'il n'existe pas, et en fait le dossier courant des instructions suivantes, et du conteneur</td></tr>
+            <tr><td><code>COPY source destination</code></td><td>copie des fichiers du contexte (ta machine) vers l'image. <code>COPY . .</code> copie tout le contexte dans le dossier courant</td></tr>
+            <tr><td><code>RUN commande</code></td><td>exécute une commande <strong>pendant la construction</strong>, dans l'image en cours ; ce qu'elle produit reste dans l'image</td></tr>
+            <tr><td><code>EXPOSE 8080</code></td><td>documente le port qu'écoute l'application. Elle n'ouvre rien : c'est <code>docker run -p</code> qui publie un port</td></tr>
+            <tr><td><code>ENTRYPOINT</code></td><td>la commande lancée <strong>au démarrage du conteneur</strong>, pas pendant la construction</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>On construit l'image avec <code>docker build</code> : <code>-f</code> désigne le Dockerfile (par défaut, <code>Dockerfile</code>), <code>-t</code> lui donne un nom, et le <code>.</code> final est le contexte.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · à la racine de la bibliothèque</figcaption>
+<pre><code class="language-bash">docker build -f Dockerfile.naif -t biblio:naif .</code></pre>
+      </figure>
+      <p>La construction réussit en 20 secondes, et l'application démarre. Mais regardons ce qu'on a construit.</p>
+      <figure class="code terminal">
+        <figcaption>Sortie réelle · la construction (extrait) et la taille</figcaption>
+<pre><code>#6 transferring context: 58.45MB 1.1s done
+…
+ 1 warning found (use docker --debug to expand):
+ - JSONArgsRecommended: JSON arguments recommended for ENTRYPOINT to prevent unintended behavior related to OS signals (line 6)
+
+$ docker images biblio --format '{{.Tag}} {{.Size}}'
+naif 635MB</code></pre>
+      </figure>
+      <p>Pour regarder à l'intérieur, on lance un conteneur jetable (<code>--rm</code>) qui exécute un shell à la place de l'application (<code>--entrypoint sh</code>) :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · ce que contient l'image</figcaption>
+<pre><code class="language-bash">docker run --rm --entrypoint sh biblio:naif -c 'ls -a /app; cat /app/.env; du -sh /root/.m2 /app/target; id'</code></pre>
+      </figure>
+      <figure class="code error">
+        <figcaption>Sortie réelle · les mots de passe sont des valeurs d'essai</figcaption>
+<pre><code>.
+..
+.env
+.git
+.gitattributes
+.gitignore
+.mvn
+Dockerfile.naif
+mvnw
+pom.xml
+src
+target
+DB_USER=biblio
+DB_PASSWORD=secret-de-la-base-biblio
+DB_NAME=biblio
+LIBRARIAN_NAME=claire
+LIBRARIAN_PASSWORD=mot-de-passe-de-claire
+107M	/root/.m2
+56M	/app/target
+uid=0(root) gid=0(root) groups=0(root)</code></pre>
+      </figure>
+      <p>Enfin, on change une seule ligne de Java, et on reconstruit : 18 secondes, et Maven retélécharge <strong>496</strong> fichiers, exactement comme la première fois.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Ce qu'on constate</th><th>Pourquoi c'est un problème</th><th>Réglé à la section</th></tr></thead>
+          <tbody>
+            <tr><td class="bad">le fichier <code>.env</code> est dans l'image, avec les mots de passe</td><td>quiconque récupère l'image lit les secrets, même des années plus tard</td><td><a href="#secrets">9</a></td></tr>
+            <tr><td class="bad">635 Mo : le JDK, le dépôt Maven (107 Mo), <code>target/</code> (56 Mo), <code>.git</code>, les sources</td><td>à chaque déploiement, le serveur télécharge tout ça ; et l'historique Git n'a rien à faire en production</td><td><a href="#etapes">4</a> et <a href="#jar">5</a></td></tr>
+            <tr><td class="bad">une ligne de Java changée : tout se retélécharge</td><td>chaque construction prend le temps de la première</td><td><a href="#couches">3</a></td></tr>
+            <tr><td class="bad"><code>uid=0(root)</code></td><td>si quelqu'un prend la main sur l'application, il est administrateur du conteneur</td><td><a href="#root">6</a></td></tr>
+            <tr><td class="bad">l'avertissement <code>JSONArgsRecommended</code></td><td>l'application ne reçoit pas le signal d'arrêt, et se fait tuer au bout de dix secondes</td><td><a href="#signaux">7</a></td></tr>
+            <tr><td class="bad">aucune limite de mémoire prévue</td><td>la JVM se dimensionne mal dans un conteneur</td><td><a href="#memoire">8</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="couches">
+      <h2><span class="num">3</span> Les couches et le cache</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Une lasagne montée couche par couche. Si tu changes la sauce de la troisième couche, il faut refaire la troisième et toutes celles du dessus ; celles du dessous restent. On met donc tout en bas ce qui ne change jamais, et tout en haut ce qui change à chaque fois.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : une instruction, une couche</div>
+        <p>Chaque <code>COPY</code> et chaque <code>RUN</code> produit une <strong>couche</strong> : la liste des fichiers ajoutés, modifiés ou supprimés par rapport à la couche d'avant. Les autres instructions (<code>WORKDIR</code>, <code>ENV</code>, <code>USER</code>, <code>EXPOSE</code>, <code>ENTRYPOINT</code>) ne changent que les métadonnées : leur couche pèse 0 octet.</p>
+        <p>Docker garde chaque couche construite dans son <strong>cache</strong>. À la construction suivante, il reprend une couche du cache si rien n'a changé :</p>
+        <ul>
+          <li>pour un <code>RUN</code> : le texte de la commande est le même, et la couche d'avant aussi ;</li>
+          <li>pour un <code>COPY</code> : le <strong>contenu</strong> des fichiers copiés est le même, et la couche d'avant aussi.</li>
+        </ul>
+        <p>Dès qu'une couche est reconstruite, toutes les suivantes le sont aussi : elles reposent sur elle. Docker ne sait pas ce que fait <code>./mvnw package</code> ; il sait seulement que la couche du dessous a changé.</p>
+      </div>
+
+      <p>Dans le Dockerfile naïf, <code>COPY . .</code> copie aussi <code>src/</code>. La moindre modification du code change donc cette couche, et le <code>RUN ./mvnw package</code> qui suit repart de zéro, téléchargements compris. Le remède : copier d'abord ce qui décrit les dépendances, les télécharger dans une couche à part, et copier le code ensuite.</p>
+      <figure class="code">
+        <figcaption>Dockerfile · l'ordre qui profite du cache</figcaption>
+<pre><code class="language-dockerfile"># Ce qui ne change que si on touche aux dépendances
+COPY mvnw pom.xml ./
+COPY .mvn .mvn
+RUN ./mvnw --batch-mode --quiet dependency:go-offline
+
+# Ce qui change à chaque commit
+COPY src src
+RUN ./mvnw --batch-mode --quiet package -DskipTests</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Morceau</th><th>Pourquoi</th></tr></thead>
+          <tbody>
+            <tr><td><code>COPY mvnw pom.xml ./</code></td><td>plusieurs sources, une destination : un dossier, qui finit par <code>/</code>. <code>./</code> est le dossier courant (<code>WORKDIR</code>)</td></tr>
+            <tr><td><code>COPY .mvn .mvn</code></td><td>le dossier <code>.mvn/wrapper</code> dit à <code>mvnw</code> quelle version de Maven télécharger. Sans lui, <code>mvnw</code> ne sait pas démarrer</td></tr>
+            <tr><td><code>dependency:go-offline</code></td><td>un objectif du plugin Maven <code>dependency</code> : télécharge les dépendances du <code>pom.xml</code> et les plugins de la construction, sans rien compiler. Ils restent dans <code>/root/.m2</code>, dans cette couche</td></tr>
+            <tr><td><code>--batch-mode</code></td><td>Maven ne pose aucune question, et n'affiche pas ses barres de progression : sans lui, le journal de construction se remplit de lignes <code>Progress (1): 1.1 kB…</code></td></tr>
+            <tr><td><code>--quiet</code></td><td>Maven n'affiche que les erreurs</td></tr>
+            <tr><td><code>-DskipTests</code></td><td>les tests ne tournent pas ici : ceux de Forge démarrent un PostgreSQL avec Testcontainers, et il n'y a pas de Docker à l'intérieur d'une construction Docker. La CI lancera les tests <strong>avant</strong> de construire l'image (étape 2)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Une ligne de Java changée, puis la même construction : les étapes jusqu'à <code>dependency:go-offline</code> sortent du cache, et seules la compilation et la suite sont refaites.</p>
+      <figure class="code terminal">
+        <figcaption>Sortie réelle · la reconstruction après une ligne de Java changée (bibliothèque, extrait)</figcaption>
+<pre><code>#11 [build 3/8] COPY mvnw pom.xml ./
+#11 CACHED
+#12 [build 4/8] COPY .mvn .mvn
+#12 CACHED
+#13 [build 5/8] RUN ./mvnw --batch-mode --quiet dependency:go-offline
+#13 CACHED
+#14 [build 6/8] COPY src src
+#14 DONE 0.1s
+#15 [build 7/8] RUN ./mvnw --batch-mode --quiet package -DskipTests
+#15 DONE 4.8s</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Une ligne de Java changée, puis…</th><th>Durée</th><th>Téléchargements</th></tr></thead>
+          <tbody>
+            <tr><td>le Dockerfile naïf</td><td class="bad">18 s</td><td class="bad">496 fichiers</td></tr>
+            <tr><td>le Dockerfile de ce cours</td><td class="good">8 s</td><td class="good">aucun</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Si tu modifies le <code>pom.xml</code>, la couche de <code>dependency:go-offline</code> est refaite : c'est normal, les dépendances ont pu changer.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="etapes">
+      <h2><span class="num">4</span> Compiler avec le JDK, exécuter avec le JRE</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>On cuisine dans la cuisine du restaurant, avec ses fourneaux et ses casseroles. Au client, on n'envoie que l'assiette.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : plusieurs <code>FROM</code> dans un Dockerfile</div>
+        <p>Chaque <code>FROM</code> commence une nouvelle <strong>étape</strong>, avec sa propre image de départ. Une étape peut recevoir un nom (<code>FROM … AS build</code>), et une étape suivante peut y prendre des fichiers (<code>COPY --from=build</code>). <strong>Seule la dernière étape devient l'image.</strong> Les étapes précédentes restent dans le cache de construction de ta machine, mais n'entrent pas dans l'image : ni Maven, ni <code>/root/.m2</code>, ni les sources, ni <code>target/</code>.</p>
+        <p>Pour compiler, il faut le <strong>JDK</strong> : <code>javac</code>, <code>jar</code>, et tout ce que Maven appelle. Pour exécuter, le <strong>JRE</strong> suffit : la machine virtuelle Java et ses bibliothèques.</p>
+      </div>
+
+      <figure class="code">
+        <figcaption>Dockerfile · le squelette en deux étapes</figcaption>
+<pre><code class="language-dockerfile"># ---------- Étape 1 : compiler, avec le JDK ----------
+FROM eclipse-temurin:25-jdk AS build
+WORKDIR /workspace
+# … télécharger les dépendances, compiler …
+
+# ---------- Étape 2 : exécuter, avec le JRE seul ----------
+FROM eclipse-temurin:25-jre
+WORKDIR /app
+COPY --from=build /workspace/… ./
+# … lancer l'application …</code></pre>
+      </figure>
+      <p>Pendant la construction, Docker lance les deux étapes en parallèle tant qu'elles ne dépendent pas l'une de l'autre : le journal mélange leurs lignes, marquées <code>[build …]</code> et <code>[stage-1 …]</code> (la seconde étape n'a pas de nom). La seconde attend la première au premier <code>COPY --from=build</code>.</p>
+
+      <h3>Quelle image de départ ?</h3>
+      <p><code>eclipse-temurin</code> est l'image officielle d'Eclipse Temurin, la distribution d'OpenJDK du projet Adoptium. Ses étiquettes disent la version de Java et ce qu'elles contiennent :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Image</th><th>Contient</th><th>Taille</th></tr></thead>
+          <tbody>
+            <tr><td><code>eclipse-temurin:25-jdk</code></td><td>Ubuntu 26.04 et le JDK 25 (Java 25.0.5.1)</td><td>416 Mo</td></tr>
+            <tr><td><code>eclipse-temurin:25-jre</code></td><td>Ubuntu 26.04 et le JRE 25</td><td>338 Mo</td></tr>
+            <tr><td><code>eclipse-temurin:25-jre-alpine</code></td><td>Alpine Linux 3.24 et le JRE 25</td><td>232 Mo</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Ce cours prend les images Ubuntu, pour trois raisons :</p>
+      <ul>
+        <li>les deux étapes partent de la même famille de système : ce qui compile dans l'une tourne dans l'autre ;</li>
+        <li>Alpine utilise une autre bibliothèque C (<code>musl</code> au lieu de <code>glibc</code>) : la plupart des applications Java ne voient pas la différence, mais quand elles la voient, c'est difficile à diagnostiquer. 100 Mo de gagnés ne valent pas ce risque ici ;</li>
+        <li><code>25-jdk</code> et <code>25-jre</code> existent pour les processeurs Intel/AMD (<code>linux/amd64</code>) et ARM (<code>linux/arm64</code>). La même recette servira sur un serveur AWS Graviton, à processeur ARM, à l'étape 4.</li>
+      </ul>
+      <p>L'image JRE Ubuntu ne contient ni <code>curl</code> ni <code>wget</code>. On ne pourra donc pas y écrire un contrôle de santé du genre <code>curl localhost:8080/actuator/health</code> : ce sont Compose, le proxy HTTPS ou AWS qui interrogeront l'application de l'extérieur (<a href="#sante">section 12</a>).</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="jar">
+      <h2><span class="num">5</span> Le jar Spring Boot, découpé en couches</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Les produits secs (la farine, les pâtes) se rachètent une fois par trimestre ; le pain frais, tous les jours. Le livreur qui ne rapporte que ce qui manque fait un trajet léger. S'il livrait tout le placard à chaque fois parce qu'il manque une baguette, il ferait le même trajet chargé tous les matins.</p>
+      </div>
+
+      <p>Le jar que construit le plugin Spring Boot est un <strong>jar exécutable</strong> : 58 Mo, qui contiennent ton code (quelques kilo-octets) et les 83 jars de tes dépendances. Si l'image le copie d'un bloc, ses 58 Mo forment une seule couche, qui change à chaque commit. Chaque déploiement renverrait donc les 58 Mo au registre, et le serveur les retéléchargerait.</p>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : <code>jarmode=tools extract --layers</code></div>
+        <p>Le jar Spring Boot sait se découper lui-même. Lancé avec la propriété système <code>-Djarmode=tools</code>, il ne démarre pas l'application : il devient un outil, avec ses commandes. <code>list-layers</code> affiche les couches qu'il propose, de la plus stable à la plus changeante :</p>
+<pre><code>$ java -Djarmode=tools -jar target/biblio-1.0.0.jar list-layers
+dependencies
+spring-boot-loader
+snapshot-dependencies
+application</code></pre>
+        <p><code>extract</code> sort le contenu du jar dans des dossiers, un par couche :</p>
+<pre><code class="language-bash">java -Djarmode=tools -jar target/biblio-1.0.0.jar extract --layers --application-filename biblio.jar --destination extracted</code></pre>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Option</th><th>Ce qu'elle fait</th></tr></thead>
+          <tbody>
+            <tr><td><code>extract</code></td><td>sort ton application en un petit jar, et ses dépendances en jars séparés, dans <code>lib/</code></td></tr>
+            <tr><td><code>--layers</code></td><td>range le résultat dans un dossier par couche, plutôt que dans un seul</td></tr>
+            <tr><td><code>--application-filename biblio.jar</code></td><td>le nom du petit jar de ton application. Par défaut, celui du gros jar : <code>biblio-1.0.0.jar</code>. Un nom fixe évite de changer l'<code>ENTRYPOINT</code> à chaque version</td></tr>
+            <tr><td><code>--destination extracted</code></td><td>le dossier où tout est sorti. Par défaut, un dossier au nom du jar</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure class="code terminal">
+        <figcaption>Sortie réelle · les quatre dossiers, pour la bibliothèque</figcaption>
+<pre><code>dependencies/          : 83 fichiers, 56M — dependencies/lib/angus-activation-2.0.3.jar, …
+spring-boot-loader/    : 0 fichier
+snapshot-dependencies/ : 0 fichier
+application/           : 1 fichier, 8.0K — application/biblio.jar</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Couche</th><th>Contient</th><th>Change quand</th></tr></thead>
+          <tbody>
+            <tr><td><code>dependencies</code></td><td><code>lib/</code> : les jars des dépendances en version stable</td><td>tu modifies le <code>pom.xml</code></td></tr>
+            <tr><td><code>spring-boot-loader</code></td><td>le lanceur de Spring Boot, qui sait lire un jar dans un jar. Vide ici : après <code>extract</code>, on n'en a plus besoin</td><td>jamais, ici</td></tr>
+            <tr><td><code>snapshot-dependencies</code></td><td>les dépendances en version <code>-SNAPSHOT</code>, encore en développement. Vide : la bibliothèque et Forge n'en ont pas (le <code>-SNAPSHOT</code> de Forge est sa propre version, pas celle d'une dépendance)</td><td>à chaque nouvelle version de ces dépendances</td></tr>
+            <tr><td><code>application</code></td><td>le petit jar de ton code et de tes ressources (<code>application.yml</code>, les migrations)</td><td>à chaque commit</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Le petit jar se lance avec un simple <code>java -jar</code> : son manifeste, le fichier <code>META-INF/MANIFEST.MF</code>, désigne ta classe principale, et liste les jars de <code>lib/</code> à charger avec elle.</p>
+      <figure class="code terminal">
+        <figcaption>Sortie réelle · le manifeste de application/biblio.jar (extrait)</figcaption>
+<pre><code>Main-Class: fr.biblio.BiblioApplication
+Class-Path: lib/HdrHistogram-2.2.2.jar lib/HikariCP-7.0.2.jar lib/angus-…</code></pre>
+      </figure>
+      <p>Dans la seconde étape du Dockerfile, on copie les quatre dossiers <strong>dans cet ordre</strong>, un <code>COPY</code> chacun : chaque dossier devient une couche, de la plus stable à la plus changeante. La barre oblique finale de la source copie le <strong>contenu</strong> du dossier : <code>lib/</code> et <code>biblio.jar</code> arrivent directement dans <code>/app</code>.</p>
+      <figure class="code">
+        <figcaption>Dockerfile · seconde étape, les quatre couches</figcaption>
+<pre><code class="language-dockerfile">COPY --from=build /workspace/extracted/dependencies/ ./
+COPY --from=build /workspace/extracted/spring-boot-loader/ ./
+COPY --from=build /workspace/extracted/snapshot-dependencies/ ./
+COPY --from=build /workspace/extracted/application/ ./</code></pre>
+      </figure>
+      <p>La preuve, avec deux images construites avant et après une ligne de Java changée. Chaque couche a une empreinte (un <code>sha256</code>), calculée sur son contenu ; <code>docker image inspect</code> les liste. Voici les quatre dernières, les 12 premiers caractères :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Couche</th><th><code>biblio:1</code></th><th><code>biblio:2</code></th><th>Taille</th></tr></thead>
+          <tbody>
+            <tr><td><code>dependencies</code></td><td><code>fb4fbc16edeb</code></td><td class="good"><code>fb4fbc16edeb</code> : la même</td><td>58,1 Mo</td></tr>
+            <tr><td><code>spring-boot-loader</code></td><td><code>68842279e770</code></td><td class="good"><code>68842279e770</code></td><td>0</td></tr>
+            <tr><td><code>snapshot-dependencies</code></td><td><code>68842279e770</code></td><td class="good"><code>68842279e770</code></td><td>0</td></tr>
+            <tr><td><code>application</code></td><td><code>ea7b0593935d</code></td><td class="bad"><code>231f231d91a5</code> : nouvelle</td><td>7,93 ko</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Les deux couches vides ont la même empreinte : une couche vide est toujours la même. Pousser <code>biblio:2</code> dans un registre qui a déjà <code>biblio:1</code> n'envoie que la couche de 7,93 ko, et deux petits fichiers qui décrivent l'image. Remarque aussi que le <code>COPY --from=build …/dependencies/</code> est sorti du cache alors que l'étape <code>build</code> a été refaite : Docker a comparé le <strong>contenu</strong> des fichiers copiés, et les jars n'avaient pas changé.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="root">
+      <h2><span class="num">6</span> Un utilisateur sans droits</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Le commis n'a pas la clé du coffre ni celle du bureau. S'il se fait berner par un faux livreur, le voleur repart avec ce qu'il y avait sur le plan de travail, pas avec la caisse.</p>
+      </div>
+
+      <p>Sauf indication contraire, un conteneur tourne en <code>root</code>, l'administrateur : on l'a vu avec <code>uid=0(root)</code>. Si une faille de l'application, ou d'une de ses 83 dépendances, permet d'y exécuter des commandes, elles s'exécutent en administrateur du conteneur : modifier l'application, installer des outils, et profiter de la moindre faille du noyau pour en sortir.</p>
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : <code>useradd</code>, puis <code>USER</code></div>
+        <p>On crée un utilisateur dans l'image, puis l'instruction <code>USER</code> dit à Docker de lancer les instructions suivantes, et le conteneur, sous son nom.</p>
+<pre><code class="language-dockerfile">RUN useradd --system --no-create-home --uid 10001 biblio
+…
+COPY --from=build /workspace/extracted/application/ ./
+USER biblio</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Morceau</th><th>Pourquoi</th></tr></thead>
+          <tbody>
+            <tr><td><code>useradd</code></td><td>la commande Linux qui crée un utilisateur ; elle est présente dans l'image Ubuntu</td></tr>
+            <tr><td><code>--system</code></td><td>un compte de service, sans mot de passe, qui ne sert qu'à faire tourner un programme. Son groupe, du même nom, est créé avec lui</td></tr>
+            <tr><td><code>--no-create-home</code></td><td>pas de dossier <code>/home/biblio</code> : l'application n'en a pas besoin</td></tr>
+            <tr><td><code>--uid 10001</code></td><td>un numéro fixe, et assez grand pour ne correspondre à aucun utilisateur réel de la machine hôte, si on monte un jour un dossier de l'hôte dans le conteneur</td></tr>
+            <tr><td><code>USER biblio</code>, <strong>après</strong> les <code>COPY</code></td><td>les fichiers copiés appartiennent à <code>root</code>, et sont lisibles par tous : l'application peut les lire, pas les modifier</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure class="code terminal">
+        <figcaption>Sortie réelle · dans le conteneur de la bibliothèque, puis dans celui de Forge</figcaption>
+<pre><code>$ docker compose exec app id
+uid=10001(biblio) gid=999(biblio) groups=999(biblio)
+
+$ docker exec biblio-app-app-1 sh -c 'touch /app/notes.txt'
+touch: cannot touch '/app/notes.txt': Permission denied
+
+$ ls -ld /app /app/lib /app/forge.jar
+drwxr-xr-x 1 root root  4096 Dec  9 13:40 /app
+-rw-r--r-- 1 root root 80000 Feb  1  1980 /app/forge.jar
+drwxr-xr-x 2 root root  4096 Dec  9 13:40 /app/lib</code></pre>
+      </figure>
+      <p>Le groupe a reçu le numéro 999 : les groupes système sont numérotés en partant du haut de leur plage, et c'était le premier libre.</p>
+      <p>Une application qui doit écrire des fichiers a besoin d'un dossier à elle. Forge n'écrit que dans <code>records.log</code>, et seulement avec <code>forge.notification.type: file</code>. En conteneur, on garde <code>console</code> : tout part sur la sortie standard, que <code>docker logs</code> affiche.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="signaux">
+      <h2><span class="num">7</span> S'arrêter proprement : la forme exec</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Le patron annonce la fermeture : « on finit les assiettes en cours, on éteint les feux, on range ». Si le message passe par un intermédiaire qui le garde pour lui, le cuisinier continue à cuisiner, jusqu'à ce que le patron coupe le gaz au compteur, en pleine cuisson.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : PID 1 et les signaux</div>
+        <p><code>docker stop</code> envoie au <strong>premier processus</strong> du conteneur, le PID 1, le signal <code>SIGTERM</code> : « arrête-toi proprement ». Il attend 10 secondes. Si le conteneur tourne encore, il envoie <code>SIGKILL</code> : le noyau tue le processus, sans lui laisser le temps de rien.</p>
+        <p>À la réception de <code>SIGTERM</code>, Spring Boot fait un <strong>arrêt gracieux</strong> (c'est son réglage par défaut) : Tomcat n'accepte plus de nouvelles requêtes, finit celles en cours, puis Spring ferme le pool de connexions à la base et s'arrête.</p>
+        <p>Le code de sortie d'un processus tué par un signal vaut 128 + le numéro du signal : <strong>143</strong> pour <code>SIGTERM</code> (15), <strong>137</strong> pour <code>SIGKILL</code> (9).</p>
+      </div>
+
+      <p><code>ENTRYPOINT</code> s'écrit de deux façons, qui ne lancent pas la même chose :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Forme</th><th>Écriture</th><th>Ce que Docker lance</th></tr></thead>
+          <tbody>
+            <tr><td><strong>exec</strong></td><td><code>ENTRYPOINT ["java", "-jar", "biblio.jar"]</code></td><td>Java directement : Java est le PID 1, et reçoit <code>SIGTERM</code></td></tr>
+            <tr><td><strong>shell</strong></td><td><code>ENTRYPOINT java -jar biblio.jar</code></td><td><code>/bin/sh -c "java -jar biblio.jar"</code> : le shell est le PID 1, et Java son enfant</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Avec la forme shell, <code>SIGTERM</code> arrive au shell, qui ne le transmet pas à Java. Et un PID 1 sous Linux ignore les signaux pour lesquels il n'a rien prévu : le shell ne s'arrête pas non plus. Au bout de 10 secondes, <code>SIGKILL</code> coupe tout, au milieu des requêtes en cours.</p>
+      <figure class="code terminal">
+        <figcaption>Sortie réelle · forme shell, les processus vus de l'intérieur du conteneur</figcaption>
+<pre><code>$ docker exec b-shell ps -o pid,user,args
+  PID USER     COMMAND
+    1 biblio   /bin/sh -c java -jar biblio.jar
+    8 biblio   java -jar biblio.jar</code></pre>
+      </figure>
+      <p>Deux conteneurs de la bibliothèque, le même code, l'une ou l'autre forme, puis <code>docker stop</code> sur chacun :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Forme</th><th>Durée de <code>docker stop</code></th><th>Code de sortie</th><th>Dernière ligne du journal</th></tr></thead>
+          <tbody>
+            <tr><td>exec</td><td class="good">1 s</td><td class="good">143</td><td class="good"><code>HikariPool-1 - Shutdown completed.</code></td></tr>
+            <tr><td>shell</td><td class="bad">11 s</td><td class="bad">137</td><td class="bad"><code>Started BiblioApplication in 5.393 seconds</code> : rien après, l'arrêt n'a jamais commencé</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Le code de sortie se lit avec <code>docker inspect b-exec --format '{{.State.ExitCode}}'</code>. Docker prévient d'ailleurs dès la construction, avec l'avertissement <code>JSONArgsRecommended</code> vu à la section 2 : la forme exec s'écrit en tableau JSON.</p>
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Les guillemets droits</div>
+        <p>La forme exec est du JSON : des guillemets droits <code>"</code>, des virgules, des crochets. Avec des guillemets typographiques (<code>« »</code>, <code>“ ”</code>) ou des apostrophes, Docker ne la reconnaît pas comme du JSON, et la traite… comme une forme shell.</p>
+      </div>
+      <p>La forme exec ne passe par aucun shell : <code>$VARIABLE</code> n'y est pas remplacée par sa valeur. Pour passer des options à Java, on utilise donc une variable que la JVM lit elle-même (section suivante), plutôt que <code>java $JAVA_OPTS -jar …</code>.</p>
+      <p>L'image de départ a déjà son propre <code>ENTRYPOINT</code> : un script, <code>/__cacert_entrypoint.sh</code>, qui ajoute des certificats si on lui en fournit. Le nôtre le remplace : on n'en a pas besoin.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="memoire">
+      <h2><span class="num">8</span> La mémoire de la JVM dans un conteneur</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>On a dit au cuisinier : « prends un quart du frigo ». Dans la chambre froide du restaurant, c'est beaucoup. Dans le petit frigo du food truck, il manque de place, alors que les trois autres quarts restent vides.</p>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : <code>MaxRAMPercentage</code></div>
+        <p>La JVM fixe au démarrage la taille maximale de son <strong>tas</strong> (le <em>heap</em>), là où vivent tes objets. Dans un conteneur, elle lit la limite de mémoire du conteneur (le réglage <code>UseContainerSupport</code>, actif par défaut), et en prend <strong>25 %</strong> : c'est la valeur par défaut de <code>MaxRAMPercentage</code>. Prévu pour une machine partagée entre plusieurs programmes, ce quart est trop prudent dans un conteneur qui ne fait tourner que Java.</p>
+      </div>
+      <p>Mesuré avec l'option <code>-XX:+PrintFlagsFinal</code>, qui affiche tous les réglages de la JVM, dans des conteneurs limités par <code>--memory</code> :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · le tas maximal, dans un conteneur limité à 1 Go</figcaption>
+<pre><code class="language-bash">docker run --rm --memory=1g -e JAVA_TOOL_OPTIONS="" --entrypoint java biblio:1 -XX:+PrintFlagsFinal -version | grep -E " MaxHeapSize | MaxRAMPercentage "</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Limite du conteneur</th><th>Par défaut (25 %)</th><th>Avec <code>-XX:MaxRAMPercentage=75</code></th></tr></thead>
+          <tbody>
+            <tr><td>1 Go</td><td class="bad">256 Mo</td><td class="good">768 Mo</td></tr>
+            <tr><td>2 Go</td><td class="bad">512 Mo</td><td class="good">1 536 Mo</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Pourquoi 75 % et pas 100 % : le tas n'est pas toute la mémoire de Java. Les classes chargées (le <em>metaspace</em>), la pile de chaque thread, le code compilé à la volée et les tampons réseau vivent à côté. Le quart restant leur est réservé. Quelques secondes après son démarrage, Forge occupait déjà 508 Mo au total, et PostgreSQL 60 Mo (<code>docker stats</code>).</p>
+      <p>Sans limite, la JVM prend comme référence toute la mémoire que voit Docker : celle de la machine virtuelle de Docker Desktop sur ta machine, celle du serveur en production. Le serveur de l'étape 4 fera tourner l'application et PostgreSQL côte à côte : on y donnera une limite à chacun.</p>
+
+      <h3>La variable <code>JAVA_TOOL_OPTIONS</code></h3>
+      <figure class="code">
+        <figcaption>Dockerfile</figcaption>
+<pre><code class="language-dockerfile">ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"</code></pre>
+      </figure>
+      <p><code>ENV</code> fixe une variable d'environnement dans l'image : elle existera dans chaque conteneur. La JVM lit elle-même <code>JAVA_TOOL_OPTIONS</code> au démarrage, quelle que soit la commande qui l'a lancée, et l'annonce dans la toute première ligne du journal :</p>
+      <figure class="code terminal">
+        <figcaption>Sortie réelle · première ligne du journal de la bibliothèque</figcaption>
+<pre><code>Picked up JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75</code></pre>
+      </figure>
+      <p>Avantage sur une option écrite dans l'<code>ENTRYPOINT</code> : on peut la changer au lancement, sans reconstruire l'image, avec <code>docker run -e JAVA_TOOL_OPTIONS="…"</code> ou dans <code>compose.yaml</code>. C'est ce que fait la commande de mesure ci-dessus, avec une valeur vide.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="secrets">
+      <h2><span class="num">9</span> Les secrets restent dehors</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Le code du coffre n'est pas imprimé dans le livre de recettes : tous ceux qui ont le livre le liraient, et on ne peut plus rappeler un livre imprimé. Le code se donne de vive voix, à celui qui ouvre ce soir.</p>
+      </div>
+
+      <p>Une image se copie, se pousse dans un registre, se garde des années. Tout ce qu'elle contient doit pouvoir être lu par quiconque la récupère. Deux protections, l'une derrière l'autre.</p>
+
+      <h3>1. Le <code>.dockerignore</code> : ce que le contexte n'emporte pas</h3>
+      <p><code>docker build</code> commence par envoyer le contexte au constructeur. Dans le Dockerfile naïf, cet envoi pesait 58,45 Mo, à cause du jar de <code>target/</code>. Le fichier <code>.dockerignore</code>, à la racine du contexte, liste ce qui n'est jamais envoyé : même un <code>COPY . .</code> ne pourra pas le copier.</p>
+      <figure class="code">
+        <figcaption>.dockerignore · la bibliothèque</figcaption>
+<pre><code># Les secrets
+.env
+
+# Ce que Maven reconstruit de toute façon
+target/
+
+# L'historique et les réglages de l'éditeur
+.git/
+.idea/
+*.iml</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Syntaxe</th><th>Sens</th></tr></thead>
+          <tbody>
+            <tr><td>une ligne, un motif</td><td>relatif à la racine du contexte : <code>.env</code> ne vise que le <code>.env</code> de la racine</td></tr>
+            <tr><td><code>#</code></td><td>un commentaire</td></tr>
+            <tr><td><code>*</code></td><td>n'importe quelle suite de caractères dans un nom : <code>*.iml</code></td></tr>
+            <tr><td><code>**</code></td><td>n'importe quel nombre de dossiers : <code>**/*.log</code> vise les <code>.log</code> de tous les dossiers</td></tr>
+            <tr><td><code>!</code></td><td>une exception à une ligne précédente : <code>!.env.example</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>La syntaxe ressemble à celle du <code>.gitignore</code>, mais ce n'est pas le même fichier : Docker ne lit pas le <code>.gitignore</code>.</p>
+
+      <h3>2. Des <code>COPY</code> explicites</h3>
+      <p>Le Dockerfile de ce cours ne copie que ce qu'il nomme : <code>mvnw</code>, <code>pom.xml</code>, <code>.mvn</code>, <code>src</code>. Même sans <code>.dockerignore</code>, le <code>.env</code> n'entrerait pas dans l'image. Mais un jour, quelqu'un écrira <code>COPY . .</code> pour aller plus vite : le <code>.dockerignore</code> est le filet.</p>
+      <p>Et si l'application lit d'elle-même un fichier posé à côté d'elle, une fuite peut passer inaperçue : elle démarre sans qu'on lui passe le moindre secret, puisqu'elle a trouvé les tiens. Forge fait exactement ça, avec <code>spring.config.import</code> : le « casse-le » du TP te le fait voir.</p>
+
+      <h3>Jamais de secret dans <code>ENV</code></h3>
+      <p><code>ENV</code> écrit la variable dans les métadonnées de l'image. Docker le signale à la construction, et n'importe qui peut la relire :</p>
+      <figure class="code error">
+        <figcaption>Sortie réelle · avec ENV DB_PASSWORD=… dans le Dockerfile</figcaption>
+<pre><code> - SecretsUsedInArgOrEnv: Do not use ARG or ENV instructions for sensitive data (ENV "DB_PASSWORD") (line 25)
+
+$ docker history biblio:envsecret --no-trunc --format '{{.CreatedBy}}' | grep DB_PASSWORD
+ENV DB_PASSWORD=secret-de-la-base-biblio
+
+$ docker inspect biblio:envsecret --format '{{range .Config.Env}}{{println .}}{{end}}'
+PATH=/opt/java/openjdk/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+JAVA_HOME=/opt/java/openjdk
+…
+DB_PASSWORD=secret-de-la-base-biblio
+JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75</code></pre>
+      </figure>
+      <p><code>docker history</code> affiche l'instruction qui a créé chaque couche : supprimer la variable dans une instruction suivante ne l'efface pas de l'historique.</p>
+
+      <h3>Les secrets se donnent au lancement</h3>
+      <p>Les secrets se passent au conteneur quand on le lance : <code>docker run -e DB_PASSWORD=…</code>, <code>docker run --env-file .env</code>, ou la clé <code>environment</code> de Compose (<a href="#compose">section 13</a>). Ils ne sont alors que dans ce conteneur-là.</p>
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Visible pour qui contrôle Docker</div>
+        <p>Une variable passée au lancement reste lisible par <code>docker inspect</code> sur le conteneur : vérifié, le mot de passe de la base de la bibliothèque y apparaît en clair. Quiconque peut lancer des commandes Docker sur une machine a les secrets de ses conteneurs. Sur le serveur, seul l'administrateur aura accès à Docker, et les secrets viendront d'AWS Systems Manager Parameter Store, chiffrés (étape 4).</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="complet">
+      <h2><span class="num">10</span> Le Dockerfile complet</h2>
+
+      <p>Toutes les pièces assemblées, pour la bibliothèque. Les commentaires font partie du fichier : garde-les dans le tien, ils expliquent chaque choix au prochain lecteur.</p>
+      <figure class="code">
+        <figcaption>Dockerfile · la bibliothèque, à la racine du projet</figcaption>
+<pre><code class="language-dockerfile"># syntax=docker/dockerfile:1
+
+# ---------- Étape 1 : compiler, avec le JDK ----------
+FROM eclipse-temurin:25-jdk AS build
+WORKDIR /workspace
+
+# Les dépendances d'abord : cette couche ne change que si le pom.xml change.
+COPY mvnw pom.xml ./
+COPY .mvn .mvn
+RUN ./mvnw --batch-mode --quiet dependency:go-offline
+
+# Le code ensuite : il change à chaque commit.
+COPY src src
+RUN ./mvnw --batch-mode --quiet package -DskipTests
+
+# Le jar découpé en quatre dossiers, du plus stable au plus changeant.
+RUN java -Djarmode=tools -jar target/biblio-1.0.0.jar extract --layers --application-filename biblio.jar --destination extracted
+
+# ---------- Étape 2 : exécuter, avec le JRE seul ----------
+FROM eclipse-temurin:25-jre
+
+# Un utilisateur sans droits, pour ne pas tourner en root.
+RUN useradd --system --no-create-home --uid 10001 biblio
+WORKDIR /app
+
+# Une couche par dossier : une nouvelle version ne change que la dernière.
+COPY --from=build /workspace/extracted/dependencies/ ./
+COPY --from=build /workspace/extracted/spring-boot-loader/ ./
+COPY --from=build /workspace/extracted/snapshot-dependencies/ ./
+COPY --from=build /workspace/extracted/application/ ./
+
+USER biblio
+EXPOSE 8080
+
+# Le tas peut prendre 75 % de la mémoire du conteneur, au lieu de 25 %.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
+
+# La forme exec : Java est le PID 1, il reçoit SIGTERM et s'arrête proprement.
+ENTRYPOINT ["java", "-jar", "biblio.jar"]</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Ligne</th><th>Pourquoi</th><th>Section</th></tr></thead>
+          <tbody>
+            <tr><td><code># syntax=docker/dockerfile:1</code></td><td>un commentaire spécial, obligatoirement la première ligne : il demande la dernière version 1.x de la syntaxe des Dockerfile, quelle que soit la version de Docker installée</td><td></td></tr>
+            <tr><td><code>FROM eclipse-temurin:25-jdk AS build</code></td><td>l'étape qui compile, nommée <code>build</code></td><td><a href="#etapes">4</a></td></tr>
+            <tr><td><code>WORKDIR /workspace</code></td><td>le dossier de travail de l'étape de compilation</td><td><a href="#naif">2</a></td></tr>
+            <tr><td><code>COPY mvnw pom.xml ./</code>, <code>COPY .mvn .mvn</code>, <code>dependency:go-offline</code></td><td>les dépendances dans une couche à part, gardée en cache</td><td><a href="#couches">3</a></td></tr>
+            <tr><td><code>COPY src src</code>, <code>package -DskipTests</code></td><td>compiler, sans les tests</td><td><a href="#couches">3</a></td></tr>
+            <tr><td><code>extract --layers …</code></td><td>le jar découpé en couches</td><td><a href="#jar">5</a></td></tr>
+            <tr><td><code>FROM eclipse-temurin:25-jre</code></td><td>l'étape qui devient l'image</td><td><a href="#etapes">4</a></td></tr>
+            <tr><td><code>useradd …</code>, <code>USER biblio</code></td><td>pas de <code>root</code></td><td><a href="#root">6</a></td></tr>
+            <tr><td>les quatre <code>COPY --from=build</code></td><td>une couche par dossier, dans l'ordre</td><td><a href="#jar">5</a></td></tr>
+            <tr><td><code>EXPOSE 8080</code></td><td>documente le port</td><td><a href="#naif">2</a></td></tr>
+            <tr><td><code>ENV JAVA_TOOL_OPTIONS=…</code></td><td>la mémoire de la JVM</td><td><a href="#memoire">8</a></td></tr>
+            <tr><td><code>ENTRYPOINT ["java", "-jar", "biblio.jar"]</code></td><td>la forme exec, et le nom fixe du petit jar</td><td><a href="#signaux">7</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>La première construction prend 28 secondes, dont 19 pour <code>dependency:go-offline</code>. Le journal montre les deux étapes construites en parallèle :</p>
+      <figure class="code terminal">
+        <figcaption>Sortie réelle · docker build -t biblio:1 . (extrait)</figcaption>
+<pre><code>#12 [build 3/8] COPY mvnw pom.xml ./
+#12 DONE 0.1s
+#13 [build 4/8] COPY .mvn .mvn
+#13 DONE 0.1s
+#11 [stage-1 2/7] RUN useradd --system --no-create-home --uid 10001 biblio
+#11 DONE 0.4s
+#14 [build 5/8] RUN ./mvnw --batch-mode --quiet dependency:go-offline
+#14 DONE 19.3s
+#16 [build 6/8] COPY src src
+#16 DONE 0.2s
+#17 [build 7/8] RUN ./mvnw --batch-mode --quiet package -DskipTests
+#17 DONE 4.4s
+#18 [build 8/8] RUN java -Djarmode=tools -jar target/biblio-1.0.0.jar extract --layers --application-filename biblio.jar --destination extracted
+#18 DONE 1.0s
+#19 [stage-1 4/7] COPY --from=build /workspace/extracted/dependencies/ ./
+#19 DONE 0.3s
+…
+#22 [stage-1 7/7] COPY --from=build /workspace/extracted/application/ ./
+#22 DONE 0.2s
+#23 naming to docker.io/library/biblio:1 0.0s done</code></pre>
+      </figure>
+      <p><code>docker history</code> liste les couches de l'image, de la plus récente à la plus ancienne :</p>
+      <figure class="code terminal">
+        <figcaption>Sortie réelle · docker history biblio:1 --format '{{.Size}}\t{{.CreatedBy}}' (le haut)</figcaption>
+<pre><code>0B      ENTRYPOINT ["java" "-jar" "biblio.jar"]
+0B      ENV JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75
+0B      EXPOSE 8080/tcp
+0B      USER biblio
+7.93kB  COPY /workspace/extracted/application/ ./ # …
+0B      COPY /workspace/extracted/snapshot-dependenc…
+0B      COPY /workspace/extracted/spring-boot-loader…
+58.1MB  COPY /workspace/extracted/dependencies/ ./ #…
+0B      WORKDIR /app</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Mesuré sur la bibliothèque</th><th>Dockerfile naïf</th><th>Dockerfile complet</th></tr></thead>
+          <tbody>
+            <tr><td>taille de l'image</td><td class="bad">635 Mo</td><td class="good">396 Mo</td></tr>
+            <tr><td>contenu de <code>/app</code></td><td class="bad">tout le projet, <code>.env</code> et <code>.git</code> compris</td><td class="good"><code>biblio.jar</code> et <code>lib/</code> (83 jars)</td></tr>
+            <tr><td>utilisateur</td><td class="bad"><code>uid=0(root)</code></td><td class="good"><code>uid=10001(biblio)</code></td></tr>
+            <tr><td>reconstruction après une ligne de Java</td><td class="bad">18 s, 496 téléchargements</td><td class="good">8 s, aucun</td></tr>
+            <tr><td>ce qu'une nouvelle version envoie au registre</td><td class="bad">la couche de <code>COPY . .</code> et celle de la compilation</td><td class="good">7,93 ko</td></tr>
+            <tr><td><code>docker stop</code></td><td class="bad">11 s, code 137</td><td class="good">1 s, code 143</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Les 396 Mo sont surtout ceux de l'image JRE (338 Mo) : l'application et ses dépendances n'en ajoutent que 58.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="commandes">
+      <h2><span class="num">11</span> Les commandes Docker utiles</h2>
+      <p>Toutes ces commandes se tapent dans Git Bash. Un conteneur se désigne par son nom, ou par le début de son identifiant.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Commande</th><th>Ce qu'elle fait</th></tr></thead>
+          <tbody>
+            <tr><td><code>docker build -t nom:tag .</code></td><td>construit l'image décrite par <code>./Dockerfile</code>, avec le dossier courant comme contexte. <code>-f autre.Dockerfile</code> pour un autre fichier</td></tr>
+            <tr><td><code>docker images nom</code></td><td>liste les images de ce nom, avec leur tag, leur identifiant et leur taille</td></tr>
+            <tr><td><code>docker history nom:tag</code></td><td>les couches de l'image, et l'instruction qui a créé chacune</td></tr>
+            <tr><td><code>docker run --rm -d -p 8080:8080 --name essai nom:tag</code></td><td>lance un conteneur : <code>-d</code> en arrière-plan, <code>-p hôte:conteneur</code> publie un port, <code>--name</code> le nomme, <code>--rm</code> le supprime à son arrêt</td></tr>
+            <tr><td><code>docker run … -e NOM=valeur</code>, <code>--env-file .env</code></td><td>passe des variables d'environnement au conteneur</td></tr>
+            <tr><td><code>docker run --rm --entrypoint sh nom:tag -c 'commande'</code></td><td>remplace l'<code>ENTRYPOINT</code> par un shell, pour regarder dans l'image</td></tr>
+            <tr><td><code>docker ps</code>, <code>docker ps -a</code></td><td>les conteneurs qui tournent ; <code>-a</code> ajoute ceux qui sont arrêtés</td></tr>
+            <tr><td><code>docker logs -f essai</code></td><td>la sortie de l'application ; <code>-f</code> la suit en direct (<kbd>Ctrl</kbd>+<kbd>C</kbd> pour sortir, le conteneur continue)</td></tr>
+            <tr><td><code>docker exec essai commande</code></td><td>lance une commande de plus dans un conteneur qui tourne</td></tr>
+            <tr><td><code>docker top essai</code></td><td>ses processus, vus de la machine hôte</td></tr>
+            <tr><td><code>docker stats --no-stream</code></td><td>la mémoire et le processeur de chaque conteneur, à l'instant</td></tr>
+            <tr><td><code>docker stop essai</code></td><td><code>SIGTERM</code>, puis <code>SIGKILL</code> au bout de 10 s</td></tr>
+            <tr><td><code>docker inspect essai --format '{{.State.ExitCode}}'</code></td><td>un détail du conteneur ou de l'image, ici le code de sortie</td></tr>
+            <tr><td><code>docker rm essai</code>, <code>docker image rm nom:tag</code></td><td>supprime un conteneur arrêté, une image</td></tr>
+            <tr><td><code>docker system df</code></td><td>la place prise par les images, les conteneurs, les volumes et le cache</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure class="code terminal">
+        <figcaption>Sortie réelle · docker images biblio</figcaption>
+<pre><code>REPOSITORY   TAG       IMAGE ID       CREATED         SIZE
+biblio       2         9dc0c1f49ac4   2 minutes ago   396MB
+biblio       1         a939c3351e5c   2 minutes ago   396MB
+biblio       local     a939c3351e5c   2 minutes ago   396MB
+biblio       naif2     756daf9c3340   3 minutes ago   635MB
+biblio       naif      7284bb94c00f   3 minutes ago   635MB</code></pre>
+      </figure>
+      <p><code>biblio:1</code> et <code>biblio:local</code> ont le même identifiant : c'est la même image, sous deux noms. Un tag n'est qu'une étiquette.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="sante">
+      <h2><span class="num">12</span> Le point de santé : Actuator</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>Le serveur passe la tête par la porte de la cuisine : « ça va ? ». « Oui » lui suffit pour continuer à prendre des commandes. Il n'a pas besoin de l'état des stocks, et le client de la table 4 ne doit surtout pas l'entendre.</p>
+      </div>
+
+      <p>Une fois l'application dans un conteneur, d'autres programmes doivent savoir si elle va bien : Compose, le proxy HTTPS de l'étape 4, l'équilibreur de charge d'AWS à l'étape 7. Ils ne vont pas se connecter avec un jeton : il leur faut une adresse ouverte, qui répond « oui » ou « non ».</p>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : Spring Boot Actuator</div>
+        <p>Actuator est le module de Spring Boot qui expose l'état de l'application : sa santé, ses métriques, sa configuration… Chacune de ces informations est un <strong>endpoint</strong>, sous <code>/actuator</code>. Seul <code>health</code> nous intéresse, et lui seul sera exposé.</p>
+        <p>L'endpoint <code>health</code> additionne des <strong>indicateurs</strong>, que Spring Boot crée selon ce qu'il trouve : la base de données (il lance une requête de test), l'espace disque, et d'autres. Si tous sont <code>UP</code>, la réponse est <code>UP</code>, avec un statut HTTP <code>200</code>. Si un seul est <code>DOWN</code>, la réponse est <code>DOWN</code>, avec un <code>503</code>.</p>
+      </div>
+
+      <h3>L'installer</h3>
+      <figure class="code">
+        <figcaption>XML · pom.xml, dans &lt;dependencies&gt;</figcaption>
+<pre><code class="language-xml">&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-starter-actuator&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+      </figure>
+      <figure class="code">
+        <figcaption>YAML · application.yml, à la racine du fichier (au même niveau que spring: et server:)</figcaption>
+<pre><code class="language-yaml">management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Propriété</th><th>Ce qu'elle fait</th></tr></thead>
+          <tbody>
+            <tr><td><code>management.endpoints.web.exposure.include: health</code></td><td>la liste des endpoints joignables par HTTP. C'est déjà la valeur par défaut : on l'écrit pour que la règle se lise, et qu'un ajout se remarque à la relecture. Avec <code>"*"</code>, tout serait exposé : la configuration, les variables d'environnement, la liste des beans…</td></tr>
+            <tr><td><code>management.endpoint.health.probes.enabled: true</code></td><td>ajoute deux groupes : <code>/actuator/health/liveness</code> et <code>/actuator/health/readiness</code>. Spring Boot ne les active tout seul que sur Kubernetes</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Par défaut, la réponse ne détaille rien (le réglage <code>show-details</code> vaut <code>never</code>) : ni le nom de la base, ni sa version, ni l'espace disque. C'est ce qu'on veut sur une adresse ouverte à tous.</p>
+      <figure class="code terminal">
+        <figcaption>Sortie réelle · GET /actuator/health, sans compte</figcaption>
+<pre><code>{"groups":["liveness","readiness"],"status":"UP"}</code></pre>
+      </figure>
+
+      <h3>Liveness et readiness</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Adresse</th><th>La question</th><th>Si la réponse est non</th></tr></thead>
+          <tbody>
+            <tr><td><code>/actuator/health/liveness</code></td><td>« le processus est-il encore en état de marche ? »</td><td>on le redémarre</td></tr>
+            <tr><td><code>/actuator/health/readiness</code></td><td>« peut-il recevoir des requêtes, maintenant ? »</td><td>on ne lui en envoie plus, le temps qu'il se remette ; on ne le redémarre pas</td></tr>
+            <tr><td><code>/actuator/health</code></td><td>tous les indicateurs, base comprise</td><td>quelque chose ne va pas, quelque part</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>La bibliothèque tourne, et on arrête sa base :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Adresse</th><th>Base en marche</th><th>Base arrêtée</th></tr></thead>
+          <tbody>
+            <tr><td><code>/actuator/health</code></td><td class="good"><code>200</code> <code>UP</code></td><td class="bad"><code>503</code> <code>{"groups":["liveness","readiness"],"status":"DOWN"}</code></td></tr>
+            <tr><td><code>/actuator/health/liveness</code></td><td class="good"><code>200</code> <code>UP</code></td><td class="good"><code>200</code> <code>{"status":"UP"}</code></td></tr>
+            <tr><td><code>/actuator/health/readiness</code></td><td class="good"><code>200</code> <code>UP</code></td><td class="good"><code>200</code> <code>{"status":"UP"}</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>La base relancée, <code>/actuator/health</code> est revenu à <code>UP</code> tout seul, en quelques secondes : le pool de connexions s'est reconnecté.</p>
+      <p>La liveness reste <code>UP</code>, et c'est voulu : redémarrer l'application ne réparerait pas la base, et ferait juste tourner l'application en boucle. Par défaut, la readiness ne regarde que l'état interne de l'application (son démarrage est-il fini ?), pas la base. On décidera à l'étape 4, puis à l'étape 7, ce que chaque contrôleur doit interroger.</p>
+
+      <h3>L'ouvrir sans jeton</h3>
+      <p>Derrière Spring Security, <code>/actuator/health</code> tombe sous <code>anyRequest().authenticated()</code> : sans règle, il répond <code>401</code>. On l'ouvre explicitement, en lecture seule :</p>
+      <figure class="code">
+        <figcaption>Java · SecurityConfig de la bibliothèque, dans authorizeHttpRequests</figcaption>
+<pre><code class="language-java">.authorizeHttpRequests(auth -&gt; auth
+        .requestMatchers(HttpMethod.GET, "/actuator/health/**").permitAll()
+        .anyRequest().authenticated())</code></pre>
+      </figure>
+      <p>Le motif <code>/actuator/health/**</code> couvre <code>/actuator/health</code> lui-même, et tout ce qui est en dessous : <code>/actuator/health/liveness</code>, <code>/actuator/health/readiness</code>. Vérifié par un test : les trois adresses répondent <code>200</code> sans jeton avec cette seule ligne. Les autres endpoints restent fermés de deux façons : sans jeton, la sécurité répond <code>401</code> avant tout ; avec un jeton, ils répondent <code>404</code>, parce qu'ils ne sont pas exposés.</p>
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Pas de jeton du tout, pas un jeton périmé</div>
+        <p>Un <code>permitAll</code> n'empêche pas Spring Security de vérifier un jeton s'il y en a un. Une requête qui envoie un en-tête <code>Authorization: Bearer …</code> avec un jeton périmé reçoit un <code>401</code>, même ici. Les contrôleurs de santé n'envoient pas d'en-tête ; dans Postman, ces requêtes seront donc en <strong>No Auth</strong>.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="compose">
+      <h2><span class="num">13</span> L'application à côté de sa base : Compose</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 L'image</div>
+        <p>La fiche de service, affichée en cuisine : qui arrive en premier (le chef de partie qui allume les fourneaux), qui attend qu'il soit prêt pour commencer, et le nom par lequel chacun appelle l'autre.</p>
+      </div>
+
+      <p>Depuis le module 2, <code>compose.yaml</code> décrit un service, <code>db</code>. On y ajoute l'application, qui se construit à partir du Dockerfile. Voici celui de la bibliothèque, complet :</p>
+      <figure class="code">
+        <figcaption>YAML · compose.yaml de la bibliothèque</figcaption>
+<pre><code class="language-yaml">services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    ports:
+      - "5432:5432"
+    volumes:
+      - biblio-data:/var/lib/postgresql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    image: biblio:local
+    profiles: [ "app" ]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+      LIBRARIAN_NAME: ${LIBRARIAN_NAME}
+      LIBRARIAN_PASSWORD: ${LIBRARIAN_PASSWORD}
+    ports:
+      - "8080:8080"
+
+volumes:
+  biblio-data:</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Clé du service <code>app</code></th><th>Ce qu'elle fait</th></tr></thead>
+          <tbody>
+            <tr><td><code>build: .</code></td><td>l'image se construit à partir du <code>Dockerfile</code> du dossier courant, qui sert aussi de contexte</td></tr>
+            <tr><td><code>image: biblio:local</code></td><td>le nom donné à l'image construite. Sans elle, Compose l'appellerait <code>biblio-app-app</code> (le nom du dossier, puis celui du service)</td></tr>
+            <tr><td><code>profiles: [ "app" ]</code></td><td>le service ne démarre que si on demande ce profil. <code>docker compose up -d</code> lance donc toujours la base seule, comme avant, pour développer dans IntelliJ</td></tr>
+            <tr><td><code>depends_on</code> + <code>condition: service_healthy</code></td><td>Compose attend que le <code>healthcheck</code> de la base réussisse avant de lancer l'application. Sans la condition, il attendrait seulement que le conteneur de la base soit <strong>lancé</strong>, pas que PostgreSQL accepte les connexions</td></tr>
+            <tr><td><code>environment</code></td><td>les variables passées au conteneur. <code>${DB_USER}</code> est remplacé par Compose, au lancement, par la valeur du fichier <code>.env</code> du dossier. Le conteneur reçoit la valeur, pas le fichier</td></tr>
+            <tr><td><code>DB_HOST: db</code></td><td>l'adresse de la base, vue depuis le conteneur de l'application (ci-dessous)</td></tr>
+            <tr><td><code>ports: "8080:8080"</code></td><td>le port 8080 de ta machine mène au port 8080 du conteneur. À gauche l'hôte, à droite le conteneur</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>On aurait pu écrire <code>env_file: .env</code>, qui passe toutes les variables du fichier d'un coup. La liste explicite a deux avantages : elle documente ce dont l'application a besoin, et elle ne transmet que ça.</p>
+
+      <h3>Le réseau de Compose : <code>db</code>, pas <code>localhost</code></h3>
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : un réseau par projet, un nom par service</div>
+        <p>Compose crée un réseau pour le projet (<code>biblio-app_default</code>, du nom du dossier), et y branche chaque service. Sur ce réseau, chaque service est joignable par son nom : depuis l'application, <code>db</code> désigne le conteneur de la base, sur son port interne 5432.</p>
+        <p>Dans un conteneur, <code>localhost</code> désigne le conteneur lui-même. L'application de la bibliothèque prend <code>localhost</code> par défaut (<code>${DB_HOST:localhost}</code>, pratique dans IntelliJ) : sans <code>DB_HOST</code>, elle cherche PostgreSQL dans son propre conteneur, où il n'y en a pas.</p>
+      </div>
+      <figure class="code error">
+        <figcaption>Sortie réelle · le conteneur lancé sans DB_HOST (extrait)</figcaption>
+<pre><code>Caused by: org.postgresql.util.PSQLException: Connection to localhost:5432 refused. Check that the hostname and port are correct and that the postmaster is accepting TCP/IP connections.
+…
+Caused by: java.net.ConnectException: Connection refused (connect failed)</code></pre>
+      </figure>
+      <p>Forge, dans le même cas, s'arrête au bout de 4 secondes, avec le code de sortie 1. Le <code>ports: "5432:5432"</code> de la base n'y change rien : il ouvre le port sur <strong>ta machine</strong>, pour IntelliJ et psql, pas dans le conteneur de l'application.</p>
+
+      <h3>Lancer, regarder, arrêter</h3>
+      <figure class="code terminal">
+        <figcaption>Sortie réelle · sans profil, puis avec le profil app</figcaption>
+<pre><code>$ docker compose up -d
+ Container biblio-app-db-1  Created
+ Container biblio-app-db-1  Starting
+ Container biblio-app-db-1  Started
+
+$ docker compose --profile app up -d --build
+…
+ Container biblio-app-db-1  Waiting
+ Container biblio-app-db-1  Healthy
+ Container biblio-app-app-1  Starting
+ Container biblio-app-app-1  Started
+
+$ docker compose ps --format '{{.Service}}: {{.Status}}'
+app: Up 7 seconds
+db: Up 13 seconds (healthy)</code></pre>
+      </figure>
+      <p><code>Waiting</code>, puis <code>Healthy</code> : c'est <code>depends_on</code> qui attend la base. L'option <code>--build</code> reconstruit l'image avant de lancer : sans elle, Compose ne construit l'image que si elle n'existe pas encore, et relancerait l'ancienne version de ton code.</p>
+      <figure class="code terminal">
+        <figcaption>Sortie réelle · docker compose logs app (les lignes importantes)</figcaption>
+<pre><code>app-1  | Picked up JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+app-1  | … Starting BiblioApplication v1.0.0 using Java 25.0.5.1 with PID 1 (/app/biblio.jar started by biblio in /app)
+app-1  | … Successfully applied 1 migration to schema "public", now at version v1 (execution time 00:00.007s)
+app-1  | … Tomcat started on port 8080 (http) with context path '/'
+app-1  | … Started BiblioApplication in 4.392 seconds (process running for 4.544)</code></pre>
+      </figure>
+      <p>Tout ce qu'on a construit se lit dans la deuxième ligne : <code>PID 1</code> (la forme exec), <code>/app/biblio.jar</code> (le petit jar), <code>started by biblio</code> (pas <code>root</code>).</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Commande</th><th>Ce qu'elle fait</th></tr></thead>
+          <tbody>
+            <tr><td><code>docker compose --profile app up -d --build</code></td><td>reconstruit l'image de l'application, et lance la base puis l'application</td></tr>
+            <tr><td><code>docker compose ps</code></td><td>les conteneurs du projet, et leur état</td></tr>
+            <tr><td><code>docker compose logs -f app</code></td><td>le journal de l'application, en direct</td></tr>
+            <tr><td><code>docker compose exec app id</code></td><td>une commande dans le conteneur de l'application</td></tr>
+            <tr><td><code>docker compose stop app</code>, <code>start app</code></td><td>arrête, relance un service, sans supprimer son conteneur</td></tr>
+            <tr><td><code>docker compose --profile app down</code></td><td>arrête et <strong>supprime</strong> les conteneurs et le réseau du projet. Les volumes, donc les données, restent</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout danger">
+        <div class="callout-title">⛔ Jamais <code>down -v</code> sur ta vraie base</div>
+        <p><code>docker compose down -v</code> supprime aussi les volumes : toute la base part avec. C'est utile sur un projet jetable, jamais sur celui de Forge.</p>
+      </div>
+
+      <h3>Le piège du port déjà pris</h3>
+      <p>Sur Windows, si un programme écoute déjà sur un port, Docker peut lancer un conteneur sur le même port <strong>sans aucune erreur</strong>. Vérifié avec un petit serveur Windows sur le port 18091, puis un conteneur publié sur ce même port : <code>docker run</code> a réussi, et c'est le programme Windows qui répondait à <code>localhost:18091</code>, pas le conteneur.</p>
+      <p>Pour Forge, ça veut dire : <strong>arrête Forge dans IntelliJ avant de lancer le conteneur</strong>. Sinon, Postman parle à la version d'IntelliJ, et tu crois tester le conteneur.</p>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn primary" href="tp.html">Aller au TP →</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-07-mise-en-production/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dockerfile.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

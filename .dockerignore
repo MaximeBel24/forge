@@ -1,0 +1,20 @@
+# mots de passe et la clé des jetons
+.env
+
+# sauvegardes
+*-backup.sql
+
+# fichier écrit par Forge sur la machine
+records.log
+
+# reconstruit par maven dans l'image
+target/
+
+# historique, réglages IntelliJ
+.git/
+.idea/
+*.iml
+
+# formations et scripts SQL
+docs/
+db/
