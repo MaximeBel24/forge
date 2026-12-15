@@ -1,0 +1,44 @@
+# La CI de Forge : à chaque pull request, et à chaque fusion dans main.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+# Le jeton que GitHub prête au workflow ne peut lire que le code.
+permissions:
+  contents: read
+
+# Un nouveau push sur une pull request annule la vérification en cours, devenue inutile.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Récupère le code
+        uses: actions/checkout@v7
+
+      - name: Installe Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Lance les tests et construit le jar
+        run: ./mvnw --batch-mode verify
+
+      - name: Garde les rapports des tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rapports-de-tests
+          path: target/surefire-reports/
+          retention-days: 7
