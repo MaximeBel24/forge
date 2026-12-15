@@ -64,7 +64,7 @@
 
     <div class="callout warn">
       <div class="callout-title">⚠️ Les écrans de GitHub</div>
-      <p>Les commandes et les journaux de ce TP ont été mesurés sur une copie de Forge, avec les mêmes fichiers. Les écrans du site de GitHub, eux, sont décrits d'après sa documentation : si un libellé ou un emplacement diffère chez toi, dis-le-moi, je corrige le TP.</p>
+      <p>Les commandes et les journaux de ce TP ont été mesurés sur une copie de Forge, avec les mêmes fichiers. Les écrans du site de GitHub, eux, sont décrits d'après sa documentation : si un libellé ou un emplacement diffère chez toi, dis-le-moi, je corrige le TP. Vérifié ensuite sur tes propres runs du 15 décembre, par l'API publique de GitHub : les noms des checks, les étapes, leurs durées et la règle <code>Protection de main</code> sont conformes à ce TP.</p>
     </div>
 
     <p>Les modèles sont dans le cours, sur la bibliothèque. Ce qui change pour Forge :</p>
@@ -245,7 +245,7 @@ git push</code></pre>
         <li>Titre : <code>Module 7 : l'image Docker et la CI</code>.</li>
         <li>La petite flèche à droite du bouton vert <strong>Create pull request</strong> › <strong>Create draft pull request</strong> › clique le bouton.</li>
       </ol>
-      <p>En bas de la pull request, le check <code>CI / Tests (pull_request)</code> apparaît, en cours. Clique sur <strong>Details</strong> pour suivre le job en direct. Le premier run est le plus lent : le JDK et toutes les dépendances Maven sont téléchargés, puis gardés en cache pour les suivants.</p>
+      <p>En bas de la pull request, le check <code>CI / Tests (pull_request)</code> apparaît, en cours. Clique sur <strong>Details</strong> pour suivre le job en direct. Sur ta pull request, l'étape des tests a pris 54 s au premier run, puis 62 s et 52 s aux suivants (mesuré par l'API de GitHub). Le cache de Maven (<code>cache: maven</code>) évite de retélécharger les dépendances, mais les machines de GitHub les téléchargent vite : l'essentiel du temps, ce sont les 175 tests eux-mêmes, et le PostgreSQL que Testcontainers démarre pour eux.</p>
       <p>Une fois le check vert, note dans le journal :</p>
       <div class="table-wrap">
         <table>
@@ -355,7 +355,7 @@ git push</code></pre>
           </tbody>
         </table>
       </div>
-      <p>Puis relance le run tel quel : en haut à droite de la page du run, <strong>Re-run jobs</strong> › <strong>Re-run all jobs</strong>. Dans l'étape <strong>Construit l'image</strong> du nouveau run, les couches sont marquées <code>CACHED</code>, <code>dependency:go-offline</code> compris, et l'étape est nettement plus courte. Note les deux durées.</p>
+      <p>Puis relance le run tel quel : en haut à droite de la page du run, <strong>Re-run jobs</strong> › <strong>Re-run all jobs</strong>. Dans l'étape <strong>Construit l'image</strong> du nouveau run, les couches sont marquées <code>CACHED</code>, <code>dependency:go-offline</code> compris, et l'étape est nettement plus courte. Note les deux durées. Sur ta pull request : 73 s au premier run, 8 s après la relance ; le job <code>Image Docker</code> entier est passé de 106 s à 48 s.</p>
       <p class="question">❓ Le cache vient d'un run précédent, sur une autre machine. Où était-il rangé entre les deux ? Et pourquoi la couche de <code>dependency:go-offline</code> ressortirait-elle du cache après un changement dans <code>src/</code>, mais pas après un changement dans le <code>pom.xml</code> ? (<a href="cours.html#image">cours, section 7</a>, et l'<a href="../01-image-docker/cours.html#couches">étape 1, section 3</a>)</p>
     </section>
 
