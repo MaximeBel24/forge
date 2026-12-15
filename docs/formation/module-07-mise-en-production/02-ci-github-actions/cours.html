@@ -1,0 +1,914 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>La CI avec GitHub Actions · Cours</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 7 › Étape 2 › <strong>Cours</strong></nav>
+  <div class="actions">
+    <a class="btn primary" href="tp.html">Aller au TP →</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#pourquoi">1. Pourquoi une CI ?</a></li>
+      <li><a href="#yaml">2. Le YAML, juste ce qu'il faut</a></li>
+      <li><a href="#vocabulaire">3. Le vocabulaire de GitHub Actions</a></li>
+      <li><a href="#declencheurs">4. Quand le workflow se lance</a></li>
+      <li><a href="#tests">5. Le job des tests</a></li>
+      <li><a href="#expressions">6. Les expressions, les conditions, la concurrence</a></li>
+      <li><a href="#image">7. Le job de l'image</a></li>
+      <li><a href="#complet">8. Le workflow complet</a></li>
+      <li><a href="#droits">9. Les droits du workflow</a></li>
+      <li><a href="#lire">10. Lire une exécution sur GitHub</a></li>
+      <li><a href="#proteger">11. Protéger main</a></li>
+      <li><a href="#dependabot">12. Dependabot</a></li>
+      <li><a href="#public">13. Rendre un dépôt public sans rien laisser fuir</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 7 · La mise en production · Étape 2</p>
+      <h1>La CI avec GitHub Actions</h1>
+      <p class="lead">Aujourd'hui, les tests de Forge tournent quand tu penses à les lancer, sur ta machine, avec ce qu'elle a d'installé. Une <strong>intégration continue</strong> (CI) les lance à chaque pull request, sur une machine neuve que GitHub prête pour l'occasion. Elle construit aussi l'image, et vérifie qu'elle démarre. Une règle sur <code>main</code> refuse ensuite toute fusion tant que ces vérifications ne sont pas vertes, et Dependabot propose les mises à jour des dépendances, vérifiées par la même CI.</p>
+      <div class="meta">
+        <span class="chip accent">Exemples : la bibliothèque (biblio)</span>
+        <span class="chip">GitHub Actions</span>
+        <span class="chip">actions/checkout v7</span>
+        <span class="chip">actions/setup-java v6</span>
+        <span class="chip">docker/build-push-action v7</span>
+        <span class="chip">Dependabot</span>
+      </div>
+    </section>
+
+    <p>Les exemples portent sur la même petite application de <strong>bibliothèque</strong> qu'à l'étape 1, à qui on a ajouté trois tests d'intégration avec Testcontainers. Les commandes du workflow ont été lancées une par une sur ma machine, avec un petit exécuteur qui lit le fichier YAML et lance ses étapes comme le ferait GitHub : les sorties de ces commandes sont mesurées. Les écrans de GitHub, eux, sont décrits d'après sa documentation : tu les verras pour de vrai dans le TP.</p>
+
+    <!-- ============================================================ -->
+    <section id="pourquoi">
+      <h2><span class="num">1</span> Pourquoi une CI ?</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 La CI</div>
+        <p>Dans une cuisine de restaurant, chaque assiette passe par le <strong>passe</strong> avant de partir en salle : le chef la regarde, la goûte, et la renvoie si quelque chose cloche. Le cuisinier qui l'a préparée est sûr de lui, mais le contrôle a lieu quand même, à chaque assiette, au même endroit, avec les mêmes critères. La CI, c'est le passe : chaque changement y passe avant d'entrer dans <code>main</code>, quel que soit celui qui l'a écrit, et quelle que soit sa confiance.</p>
+      </div>
+
+      <p>« Chez moi, ça marche » cache trois choses que ta machine ne voit pas :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Ce qui manque à ta machine</th><th>Exemple</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Un état neuf</strong></td><td>un fichier oublié dans <code>git add</code> existe sur ton disque : la compilation passe chez toi, mais pas chez quelqu'un qui clone le dépôt</td></tr>
+            <tr><td><strong>Un autre système</strong></td><td>Windows ignore le droit d'exécution des fichiers, Linux non : un <code>mvnw</code> que Git n'a jamais marqué exécutable fonctionne chez toi et casse sur un serveur Linux (<a href="#tests">section 5</a>)</td></tr>
+            <tr><td><strong>La régularité</strong></td><td>tu lances les tests quand tu y penses. La CI les lance à chaque fois, même pour une modification d'une ligne « qui ne peut rien casser »</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La technique : intégration continue, livraison continue</div>
+        <p>L'<strong>intégration continue</strong> (CI, <em>continuous integration</em>) : chaque changement proposé est compilé et testé automatiquement, sur une machine neutre, avant d'être fusionné. Le résultat s'affiche dans la pull request, en vert ou en rouge.</p>
+        <p>La <strong>livraison continue</strong> (CD, <em>continuous delivery</em> ou <em>deployment</em>) : chaque fusion dans <code>main</code> produit une version prête à partir en production, et la déploie. C'est l'étape 5 de ce module.</p>
+        <p><strong>GitHub Actions</strong> est le service de CI/CD intégré à GitHub. Les machines qui exécutent les vérifications sont gratuites, sans limite de minutes, pour les dépôts publics. Pour un dépôt privé, l'offre gratuite inclut 12 $ de calcul par mois, soit environ 2 000 minutes sur Linux.</p>
+      </div>
+
+      <p>Le chemin d'un changement, à partir de cette étape :</p>
+      <div class="flow" aria-label="Le chemin d'un changement">
+        <div class="stage yours"><strong>git push</strong><span>sur la branche de travail</span></div>
+        <div class="arrow">→</div>
+        <div class="stage"><strong>La pull request</strong><span>propose de fusionner la branche dans <code>main</code></span></div>
+        <div class="arrow">→</div>
+        <div class="stage"><strong>La CI</strong><span>une machine neuve teste, construit l'image, la démarre</span></div>
+        <div class="arrow">→</div>
+        <div class="stage"><strong>La règle de <code>main</code></strong><span>le bouton de fusion reste bloqué tant que la CI n'est pas verte</span></div>
+        <div class="arrow">→</div>
+        <div class="stage"><strong>La fusion</strong><span>et, à l'étape 5, le déploiement</span></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="yaml">
+      <h2><span class="num">2</span> Le YAML, juste ce qu'il faut</h2>
+
+      <p>Les workflows et la configuration de Dependabot s'écrivent en <strong>YAML</strong>, le format de <code>compose.yaml</code> et de <code>application.yml</code>. Tu l'as déjà lu ; voici ses règles, toutes, pour l'écrire sans surprise.</p>
+
+      <figure class="code">
+        <figcaption>Les trois formes du YAML</figcaption>
+<pre><code class="language-yaml"># Un commentaire va jusqu'au bout de la ligne.
+
+# Une table (clé: valeur). L'espace après les deux-points est obligatoire.
+name: CI
+timeout-minutes: 15
+
+# Une table dans une table : l'indentation dit qui contient quoi.
+with:
+  distribution: temurin
+  java-version: '25'
+
+# Une liste : un tiret et un espace par élément.
+steps:
+  - name: Récupère le code
+    uses: actions/checkout@v7
+  - name: Lance les tests
+    run: ./mvnw --batch-mode verify
+
+# La même liste, écrite sur une ligne, entre crochets.
+branches: [ main ]
+
+# Un texte sur plusieurs lignes : la barre verticale garde les retours à la ligne.
+run: |
+  cp .env.example .env
+  docker compose --profile app up -d</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Règle</th><th>Ce qui arrive si on l'oublie</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Des espaces, jamais de tabulations</strong>, et toujours le même nombre (deux) par niveau</td><td>le fichier est refusé. IntelliJ et VS Code mettent des espaces dans les <code>.yml</code> : garde-les</td></tr>
+            <tr><td>L'élément d'une liste commence par <code>- </code> ; ses clés suivantes s'alignent sur la première, après le tiret</td><td><code>uses</code> mal aligné devient une clé d'un autre élément, ou une erreur</td></tr>
+            <tr><td>Un nombre qui doit rester un texte se met entre guillemets : <code>'25'</code>, <code>"07:00"</code></td><td><code>java-version: 3.10</code> serait lu comme le nombre <code>3.1</code>. Pour <code>25</code>, les deux marchent, mais les guillemets évitent d'y penser</td></tr>
+            <tr><td>Un texte qui commence par un caractère spécial (<code>*</code>, <code>{</code>, <code>[</code>, <code>&amp;</code>, <code>!</code>…) se met entre guillemets</td><td><code>patterns: [ * ]</code> est refusé ; <code>patterns: [ "*" ]</code> est accepté</td></tr>
+            <tr><td><code>|</code> pour un texte de plusieurs lignes, chaque ligne indentée sous la clé</td><td>sans <code>|</code>, les lignes suivantes sont lues comme de nouvelles clés</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="vocabulaire">
+      <h2><span class="num">3</span> Le vocabulaire de GitHub Actions</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 Le workflow</div>
+        <p>Une fiche de service affichée en cuisine : « à chaque commande (l'<strong>événement</strong>), le poste froid prépare l'entrée et le poste chaud le plat (deux <strong>jobs</strong>, en parallèle, ou l'un après l'autre si le plat attend l'entrée) ; chaque poste suit ses étapes dans l'ordre (les <strong>étapes</strong>) ». Chaque poste est installé dans une cuisine louée pour l'occasion, propre et vide (le <strong>runner</strong>), et rendue après le service. Certaines étapes sont des préparations toutes faites, achetées chez un fournisseur (les <strong>actions</strong>).</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Mot</th><th>Ce que c'est</th><th>Dans le fichier</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Workflow</strong></td><td>un fichier YAML qui décrit une automatisation. GitHub lit tous ceux du dossier <code>.github/workflows/</code></td><td>le fichier entier, nommé par <code>name:</code></td></tr>
+            <tr><td><strong>Événement</strong></td><td>ce qui déclenche le workflow : une pull request, un push, un clic</td><td><code>on:</code></td></tr>
+            <tr><td><strong>Job</strong></td><td>une suite d'étapes, exécutée sur <strong>une</strong> machine. Les jobs d'un workflow tournent en parallèle, sauf si l'un attend l'autre</td><td>sous <code>jobs:</code>, un par clé (<code>tests:</code>, <code>image:</code>)</td></tr>
+            <tr><td><strong>Étape</strong> (<em>step</em>)</td><td>une commande, ou une action. Les étapes d'un job s'exécutent dans l'ordre, et le job s'arrête à la première qui échoue</td><td>la liste <code>steps:</code></td></tr>
+            <tr><td><strong>Runner</strong></td><td>la machine qui exécute un job : chez GitHub, une machine virtuelle neuve, détruite à la fin du job</td><td><code>runs-on: ubuntu-24.04</code></td></tr>
+            <tr><td><strong>Action</strong></td><td>une étape toute faite, publiée dans un dépôt GitHub, qu'on règle avec des paramètres</td><td><code>uses: actions/checkout@v7</code>, réglée par <code>with:</code></td></tr>
+            <tr><td><strong>Commande</strong></td><td>une ou plusieurs lignes de shell, lancées par <code>bash</code> sur le runner</td><td><code>run: ./mvnw --batch-mode verify</code></td></tr>
+            <tr><td><strong>Check</strong></td><td>le résultat d'un job, affiché sur le commit et dans la pull request : vert, rouge, ou en cours</td><td>il porte le <code>name:</code> du job</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Le plus petit workflow utile, pour biblio :</p>
+      <figure class="code">
+        <figcaption>.github/workflows/ci.yml · un seul job, trois étapes</figcaption>
+<pre><code class="language-yaml">name: CI                              # le nom du workflow, dans l'onglet Actions
+
+on:
+  pull_request:                       # l'événement : une pull request ouverte ou mise à jour
+
+jobs:
+  tests:                              # l'identifiant du job (sans espace ni accent)
+    name: Tests                       # son nom affiché : c'est aussi le nom du check
+    runs-on: ubuntu-24.04             # la machine : un Ubuntu 24.04 neuf
+    steps:
+      - name: Récupère le code
+        uses: actions/checkout@v7     # une action : clone le dépôt sur le runner
+      - name: Installe Java 25
+        uses: actions/setup-java@v6
+        with:                         # les paramètres de l'action
+          distribution: temurin
+          java-version: '25'
+      - name: Lance les tests
+        run: ./mvnw --batch-mode verify   # une commande, lancée par bash</code></pre>
+      </figure>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ Le runner : une machine neuve à chaque job</div>
+        <p>Pour chaque job, GitHub démarre une machine virtuelle neuve (2 à 4 processeurs, quelques Go de mémoire), lance les étapes, puis la détruit. Rien ne survit d'un job à l'autre : ni les fichiers, ni les images Docker. C'est pour ça que chaque job commence par <code>actions/checkout</code>, et c'est ce qui rend la CI honnête : elle part toujours de zéro.</p>
+        <p>L'image <code>ubuntu-24.04</code> de GitHub contient déjà beaucoup d'outils : Git, Docker et Docker Compose, <code>curl</code>, <code>openssl</code>, plusieurs JDK. Testcontainers y fonctionne donc sans rien installer. Le JDK 25 n'est pas forcément celui par défaut : <code>actions/setup-java</code> installe la version demandée et la met dans le <code>PATH</code>.</p>
+        <p><code>ubuntu-latest</code> désigne la dernière version d'Ubuntu proposée par GitHub, et change de sens quand GitHub en adopte une nouvelle. <code>ubuntu-24.04</code> ne bouge pas : un changement de système se fait alors par un commit, et se teste comme le reste.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="declencheurs">
+      <h2><span class="num">4</span> Quand le workflow se lance</h2>
+
+      <figure class="code">
+        <figcaption>Les trois déclencheurs de la CI de biblio</figcaption>
+<pre><code class="language-yaml">on:
+  pull_request:          # une pull request est ouverte, ou reçoit un nouveau commit
+  push:
+    branches: [ main ]   # un commit arrive sur main : en pratique, une fusion
+  workflow_dispatch:     # un bouton « Run workflow » dans l'onglet Actions</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Déclencheur</th><th>Ce qu'il teste</th><th>Pourquoi on le garde</th></tr></thead>
+          <tbody>
+            <tr><td><code>pull_request</code></td><td>pas exactement ta branche : le <strong>résultat de sa fusion</strong> avec <code>main</code>, que GitHub prépare dans une référence à part (<code>refs/pull/7/merge</code> pour la pull request 7)</td><td>c'est ce check que la règle de <code>main</code> exige (<a href="#proteger">section 11</a>). Il voit aussi les conflits invisibles : ta branche et <code>main</code> passent chacune leurs tests, mais pas ensemble</td></tr>
+            <tr><td><code>push</code> sur <code>main</code></td><td>l'état de <code>main</code> juste après une fusion</td><td>une deuxième vérification, sur le code tel qu'il est vraiment ; à l'étape 5, c'est ce run qui déploiera</td></tr>
+            <tr><td><code>workflow_dispatch</code></td><td>la branche que tu choisis dans le menu</td><td>relancer la CI à la main, sans faux commit</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Pourquoi pas <code>push</code> sur toutes les branches ? Parce qu'une branche avec une pull request ouverte lancerait la CI deux fois par push : une fois pour le push, une fois pour la pull request. Et parce que le check qui compte est celui de la pull request.</p>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ La pull request en brouillon</div>
+        <p>Pour que la CI tourne pendant que tu travailles, ouvre la pull request <strong>dès le premier commit</strong>, en <strong>brouillon</strong> (<em>draft</em>). Un brouillon ne peut pas être fusionné, et ne demande de relecture à personne : il dit « en cours, ne pas fusionner ». Chaque push sur la branche relance la CI, dont le résultat s'affiche dans la pull request.</p>
+        <p>Sans <code>gh</code>, tout se fait sur le site de GitHub : après un push, GitHub affiche un bandeau <strong>Compare &amp; pull request</strong> en haut du dépôt. Sinon, onglet <strong>Pull requests</strong> › <strong>New pull request</strong>, <em>base</em> : <code>main</code>, <em>compare</em> : ta branche. Le bouton vert <strong>Create pull request</strong> a une petite flèche : elle propose <strong>Create draft pull request</strong>. Quand le travail est fini, le bouton <strong>Ready for review</strong>, en bas de la pull request, retire le brouillon.</p>
+      </div>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Le workflow vient de la pull request elle-même</div>
+        <p>Pour un événement <code>pull_request</code>, GitHub lit le workflow dans la référence de fusion : un <code>ci.yml</code> ajouté par la pull request tourne donc <strong>sur cette pull request</strong>, avant même d'être dans <code>main</code>. Ce n'est pas le cas de Dependabot, qui ne lit sa configuration que sur la branche par défaut (<a href="#dependabot">section 12</a>).</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="tests">
+      <h2><span class="num">5</span> Le job des tests</h2>
+
+      <figure class="code">
+        <figcaption>Le job tests de biblio</figcaption>
+<pre><code class="language-yaml">  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Récupère le code
+        uses: actions/checkout@v7
+
+      - name: Installe Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Lance les tests et construit le jar
+        run: ./mvnw --batch-mode verify
+
+      - name: Garde les rapports des tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rapports-de-tests
+          path: target/surefire-reports/
+          retention-days: 7</code></pre>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Ligne</th><th>Ce qu'elle fait</th></tr></thead>
+          <tbody>
+            <tr><td><code>timeout-minutes: 15</code></td><td>un job bloqué (un test qui attend une base qui ne viendra jamais) est tué au bout de 15 minutes. Sans elle, GitHub attend jusqu'à 6 heures</td></tr>
+            <tr><td><code>actions/checkout@v7</code></td><td>clone le dépôt, à la référence de l'événement, dans le dossier de travail du runner</td></tr>
+            <tr><td><code>actions/setup-java@v6</code></td><td>télécharge le JDK Temurin 25, règle <code>JAVA_HOME</code> et le <code>PATH</code></td></tr>
+            <tr><td><code>cache: maven</code></td><td>garde le dossier <code>~/.m2/repository</code> d'un run à l'autre, avec pour clé une empreinte des <code>pom.xml</code>. Tant que le <code>pom.xml</code> ne change pas, les dépendances ne sont pas retéléchargées</td></tr>
+            <tr><td><code>./mvnw --batch-mode verify</code></td><td>compile, lance tous les tests, puis construit le jar. <code>--batch-mode</code> retire les couleurs et les barres de téléchargement : un journal propre, lisible par une machine</td></tr>
+            <tr><td><code>if: failure()</code> + <code>upload-artifact</code></td><td>seulement si une étape précédente a échoué : garde les rapports détaillés des tests en <strong>artefact</strong>, un fichier zip téléchargeable depuis la page du run, effacé au bout de 7 jours</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ <code>verify</code> plutôt que <code>test</code></div>
+        <p>Les phases de Maven s'enchaînent : <code>compile</code> → <code>test</code> → <code>package</code> → <code>verify</code>. Demander <code>verify</code>, c'est demander tout ce qui précède : les tests, <strong>puis</strong> le jar, que <code>spring-boot:repackage</code> transforme en jar exécutable. La CI vérifie donc aussi que l'application s'emballe, ce que <code>test</code> seul ne fait pas. Et c'est dans la phase <code>verify</code> que se brancheraient des tests d'intégration lancés par le plugin <code>failsafe</code>, si on en ajoutait un jour.</p>
+      </div>
+
+      <p>Les mêmes commandes, sur biblio : le journal de Maven en mode batch, tel qu'il apparaît dans le journal du job. Seules les lignes utiles sont gardées :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>./mvnw --batch-mode verify · mesuré sur biblio (extraits)</figcaption>
+<pre><code>[INFO] Building biblio 1.0.0
+[INFO] --- compiler:3.15.0:compile (default-compile) @ biblio ---
+[INFO] --- surefire:3.5.6:test (default-test) @ biblio ---           ← les tests
+[INFO] Running fr.biblio.BookApiTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.62 s -- in fr.biblio.BookApiTest
+[INFO] Results:
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- jar:3.5.1:jar (default-jar) @ biblio ---                  ← le jar
+[INFO] --- spring-boot:4.1.2:repackage (repackage) @ biblio ---      ← rendu exécutable
+[INFO] BUILD SUCCESS
+[INFO] Total time:  18.247 s</code></pre>
+      </figure>
+
+      <h3>Lire un échec</h3>
+      <p>Une étape échoue quand sa commande se termine avec un code différent de 0. Maven sort avec le code 1 au premier test rouge : l'étape échoue, le job s'arrête, le check passe au rouge. Le journal dit tout, à condition de chercher au bon endroit : <strong>en bas</strong>, dans le bloc <code>Failures:</code>. Ici, un test de biblio attend un titre qui n'existe pas :</p>
+      <figure class="code error" data-no-copy>
+        <figcaption>Un test rouge · mesuré sur biblio (extraits)</figcaption>
+<pre><code>[ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 9.298 s &lt;&lt;&lt; FAILURE! -- in fr.biblio.BookApiTest
+[ERROR] fr.biblio.BookApiTest.librarianSeesTheTitlesInOrder -- Time elapsed: 0.873 s &lt;&lt;&lt; FAILURE!
+[ERROR] Failures:
+[ERROR]   BookApiTest.librarianSeesTheTitlesInOrder:45 JSON path "$[0]" expected:&lt;Dune, tome 2&gt; but was:&lt;Dune&gt;
+[ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0
+[ERROR] BUILD FAILURE
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.6:test (default-test) on project biblio: There are test failures.</code></pre>
+      </figure>
+      <p>La ligne utile est <code>BookApiTest.librarianSeesTheTitlesInOrder:45</code> : la classe, le test, la ligne, puis l'attendu et l'obtenu. Pour le détail complet (la pile d'appels, les journaux de Spring pendant le test), l'étape <code>if: failure()</code> a gardé le dossier <code>target/surefire-reports/</code> : un fichier <code>.txt</code> et un <code>.xml</code> par classe de test.</p>
+
+      <h3>Le piège du <code>mvnw</code> non exécutable</h3>
+      <p>Sur Linux, un fichier ne se lance que s'il porte le droit d'exécution. Git enregistre ce droit pour chaque fichier (mode <code>100755</code> exécutable, <code>100644</code> sinon), et le restitue au clonage. Windows, lui, n'a pas cette notion : un <code>mvnw</code> créé ou recopié sous Windows peut entrer dans Git en <code>100644</code> sans que rien ne se voie chez toi. C'était le cas de biblio :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Git Bash · le mode de mvnw, tel que Git l'a enregistré</figcaption>
+<pre><code>$ git ls-files -s mvnw
+100644 bd8896bf2217b46faa0291585e01ac1a3441a958 0	mvnw       ← pas exécutable</code></pre>
+      </figure>
+      <p>Le même dépôt, extrait sur une machine Linux, et l'étape lancée comme le fait le runner (<code>bash -e</code> sur un script qui contient la commande) :</p>
+      <figure class="code error" data-no-copy>
+        <figcaption>Mesuré dans un conteneur Linux, sur un export de biblio</figcaption>
+<pre><code>-rw-rw-r-- 1 root root 11790 Dec 15 02:00 mvnw                 ← aucun x
+/tmp/etape.sh: line 1: ./mvnw: Permission denied
+code de sortie : 126</code></pre>
+      </figure>
+      <p>Sur GitHub, le chemin du script change, mais le message et le code 126 (« trouvé, mais pas exécutable ») sont les mêmes. La correction se fait dans Git, sans toucher au contenu du fichier :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · rendre mvnw exécutable aux yeux de Git</figcaption>
+<pre><code class="language-bash">git update-index --chmod=+x mvnw
+git commit -m "build: rend mvnw exécutable"
+git ls-files -s mvnw</code></pre>
+      </figure>
+      <p>Après le commit, <code>git ls-files -s mvnw</code> affiche <code>100755</code>. Les fins de ligne posent le même genre de piège : un <code>mvnw</code> en CRLF échoue sous Linux, parce que <code>sh</code> lit <code>sh\r</code> comme nom d'interpréteur. La ligne <code>/mvnw text eol=lf</code> du <code>.gitattributes</code> l'écarte, en forçant LF pour ce fichier.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="expressions">
+      <h2><span class="num">6</span> Les expressions, les conditions, la concurrence</h2>
+
+      <p>Entre <code>${{ </code> et <code> }}</code>, GitHub calcule une <strong>expression</strong> avant de lancer quoi que ce soit. Elle lit des <strong>contextes</strong>, des objets que GitHub remplit pour chaque run :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Expression</th><th>Sa valeur</th></tr></thead>
+          <tbody>
+            <tr><td><code>${{ github.event_name }}</code></td><td>l'événement : <code>pull_request</code>, <code>push</code>, <code>workflow_dispatch</code></td></tr>
+            <tr><td><code>${{ github.ref }}</code></td><td>la référence testée : <code>refs/pull/7/merge</code> pour la pull request 7, <code>refs/heads/main</code> pour un push sur <code>main</code></td></tr>
+            <tr><td><code>${{ github.sha }}</code></td><td>l'identifiant du commit testé</td></tr>
+            <tr><td><code>${{ github.event_name == 'pull_request' }}</code></td><td><code>true</code> ou <code>false</code>. Dans une expression, les textes s'écrivent entre apostrophes</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Les conditions : <code>if</code></h3>
+      <p>Une étape sans <code>if</code> ne s'exécute que si toutes les précédentes ont réussi. <code>if</code> change cette règle, avec quatre fonctions :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Condition</th><th>L'étape s'exécute…</th><th>Usage</th></tr></thead>
+          <tbody>
+            <tr><td><code>if: success()</code></td><td>si tout a réussi jusque-là (c'est le comportement par défaut)</td><td>rien à écrire</td></tr>
+            <tr><td><code>if: failure()</code></td><td>seulement si une étape précédente a échoué</td><td>garder les rapports, afficher des journaux</td></tr>
+            <tr><td><code>if: always()</code></td><td>dans tous les cas, même si le run a été annulé</td><td>un nettoyage obligatoire</td></tr>
+            <tr><td><code>if: cancelled()</code></td><td>seulement si le run a été annulé</td><td>rare</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Dans un <code>if</code>, les <code>${{ }}</code> sont facultatifs : <code>if: failure()</code> suffit.</p>
+
+      <h3>La concurrence</h3>
+      <p>Trois push en cinq minutes sur une pull request lancent trois runs. Seul le dernier compte : les deux premiers testent un code déjà remplacé. Le bloc <code>concurrency</code> range les runs dans des groupes, et annule le run en cours d'un groupe quand un nouveau arrive :</p>
+      <figure class="code">
+        <figcaption>Annuler les vérifications devenues inutiles, mais seulement sur les pull requests</figcaption>
+<pre><code class="language-yaml">concurrency:
+  group: ci-${{ github.ref }}                                   # un groupe par pull request, un pour main
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}</code></pre>
+      </figure>
+      <p>Le groupe vaut <code>ci-refs/pull/7/merge</code> pour la pull request 7 : ses runs s'annulent entre eux, sans toucher à ceux des autres pull requests. Sur <code>main</code>, <code>cancel-in-progress</code> vaut <code>false</code> : un run en cours n'est jamais annulé, il finit, puis le suivant démarre. Ça comptera à l'étape 5, quand ce run déploiera : on n'interrompt pas un déploiement au milieu.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="image">
+      <h2><span class="num">7</span> Le job de l'image</h2>
+
+      <p>Les tests passent : le code est bon. Mais l'image ? Le Dockerfile peut casser sans qu'aucun test ne le voie : un fichier oublié dans un <code>COPY</code>, un nom de jar qui change avec la version du <code>pom.xml</code>, une variable d'environnement manquante. Le second job construit l'image, puis la démarre pour de vrai à côté d'une base, et attend qu'elle réponde. C'est un <strong>test de démarrage</strong> (on dit aussi <em>smoke test</em> : on allume, on regarde si ça fume).</p>
+
+      <figure class="code">
+        <figcaption>Le job image de biblio</figcaption>
+<pre><code class="language-yaml">  image:
+    name: Image Docker
+    needs: tests                     # attend que le job tests ait réussi
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Récupère le code
+        uses: actions/checkout@v7
+
+      - name: Prépare Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Construit l'image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          tags: biblio:local
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Prépare un .env jetable
+        run: cp .env.example .env
+
+      - name: Lance biblio et sa base
+        run: docker compose --profile app up -d
+
+      - name: Attend que biblio réponde
+        run: |
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://localhost:8080/actuator/health; then
+              exit 0
+            fi
+            echo "Pas encore prête ($i/30)"
+            sleep 2
+          done
+          exit 1
+
+      - name: Montre les journaux de biblio
+        if: failure()
+        run: docker compose --profile app logs app</code></pre>
+      </figure>
+
+      <h3><code>needs</code> : un job après l'autre</h3>
+      <p>Sans <code>needs</code>, les deux jobs démarreraient en même temps, sur deux machines. Avec <code>needs: tests</code>, le job <code>image</code> attend que <code>tests</code> réussisse ; si <code>tests</code> échoue, <code>image</code> est <strong>sauté</strong> (<em>skipped</em>), et n'occupe aucune machine. Construire l'image d'un code dont les tests échouent ne servirait à rien.</p>
+
+      <h3>Construire l'image avec Buildx et son cache</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Ligne</th><th>Ce qu'elle fait</th></tr></thead>
+          <tbody>
+            <tr><td><code>docker/setup-buildx-action@v4</code></td><td>prépare <strong>Buildx</strong>, le constructeur de Docker (BuildKit, celui qui affiche les <code>#12 [build 7/8]</code> de l'étape 1), réglé pour pouvoir exporter son cache</td></tr>
+            <tr><td><code>docker/build-push-action@v7</code></td><td>l'équivalent de <code>docker build</code>. Malgré son nom, il ne pousse l'image nulle part tant qu'on ne lui demande pas <code>push: true</code> : ce sera l'étape 4, vers Amazon ECR</td></tr>
+            <tr><td><code>context: .</code></td><td>construit à partir du dossier cloné par <code>checkout</code>, avec son <code>.dockerignore</code>. Sans cette ligne, l'action reconstruirait le contexte en reclonant le dépôt elle-même</td></tr>
+            <tr><td><code>tags: biblio:local</code></td><td>le nom de l'image : celui que <code>compose.yaml</code> attend</td></tr>
+            <tr><td><code>load: true</code></td><td>range l'image construite dans le Docker du runner, pour que <code>docker compose</code> la trouve. Sans elle, l'image resterait dans Buildx, invisible</td></tr>
+            <tr><td><code>cache-from</code> / <code>cache-to: type=gha</code></td><td>range les couches dans le cache de GitHub Actions, et les réutilise au run suivant. <code>mode=max</code> garde aussi les couches de l'étape <code>build</code> (dont <code>dependency:go-offline</code>), pas seulement celles de l'image finale</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Le runner étant neuf, sans ce cache chaque run reconstruirait tout, téléchargement des dépendances compris. Avec lui, on retrouve le comportement de l'étape 1 : tant que le <code>pom.xml</code> ne change pas, la couche des dépendances est marquée <code>CACHED</code>. L'action écrit aussi un <strong>résumé</strong> de la construction en bas de la page du run (durée, part du cache), et garde un fichier <code>.dockerbuild</code> en artefact, pour rejouer la construction dans Docker Desktop.</p>
+
+      <h3>Le <code>.env</code> jetable</h3>
+      <p><code>compose.yaml</code> lit ses variables dans <code>.env</code>, qui n'est pas dans Git. Le runner n'en a donc pas : on en fabrique un, à partir de <code>.env.example</code>, qui est dans Git. Ses valeurs <code>change-me</code> suffisent : la base de la CI vit quelques minutes, sur une machine que personne d'autre ne voit, et part à la poubelle avec elle.</p>
+      <p>Si une variable doit avoir une vraie valeur pour que l'application démarre, on la génère, et on l'ajoute <strong>à la fin</strong> du fichier. Quand une clé apparaît deux fois dans un <code>.env</code>, Compose garde la <strong>dernière</strong> (mesuré : <code>LIBRARIAN_PASSWORD</code> ajoutée à la fin d'une copie de <code>.env.example</code> remplace la valeur du modèle dans <code>docker compose config</code>) :</p>
+      <figure class="code">
+        <figcaption>Une vraie valeur, générée sur le runner, et jamais affichée</figcaption>
+<pre><code class="language-bash">cp .env.example .env
+echo "UNE_CLE=$(openssl rand -base64 32)" &gt;&gt; .env</code></pre>
+      </figure>
+      <p><code>$( … )</code> exécute la commande et met sa sortie à la place ; <code>&gt;&gt;</code> ajoute à la fin du fichier, là où <code>&gt;</code> l'écraserait. Bonus : la CI vérifie au passage que <code>.env.example</code> est complet. Une variable ajoutée à <code>compose.yaml</code> et oubliée dans le modèle fera échouer le démarrage.</p>
+
+      <h3>Attendre que l'application réponde</h3>
+      <p><code>docker compose up -d</code> rend la main dès que le conteneur de l'application est <strong>lancé</strong>, pas quand Spring a fini de démarrer. La boucle interroge le point de santé toutes les deux secondes, trente fois au plus :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Morceau</th><th>Ce qu'il fait</th></tr></thead>
+          <tbody>
+            <tr><td><code>for i in $(seq 1 30); do … done</code></td><td>répète le bloc avec <code>i</code> = 1, 2, … 30</td></tr>
+            <tr><td><code>curl --fail --silent URL</code></td><td><code>--silent</code> : n'affiche que la réponse ; <code>--fail</code> : sort en erreur si le statut HTTP est 400 ou plus. Sans <code>--fail</code>, un <code>503 DOWN</code> serait un succès pour <code>curl</code></td></tr>
+            <tr><td><code>if …; then exit 0; fi</code></td><td>la première réponse <code>200</code> termine l'étape, en succès</td></tr>
+            <tr><td><code>exit 1</code>, après la boucle</td><td>trente échecs : l'étape échoue, et le check avec</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Le job <code>image</code> de biblio, lancé étape par étape sur ma machine (sur d'autres ports, pour ne pas gêner ceux déjà pris) :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Le job image · mesuré sur biblio (les lignes Creating / Created sont retirées)</figcaption>
+<pre><code>▶ Prépare un .env jetable
+$ cp .env.example .env
+
+▶ Lance biblio et sa base
+$ docker compose --profile app up -d
+ Container biblio-ci-db-1  Started
+ Container biblio-ci-db-1  Waiting
+ Container biblio-ci-db-1  Healthy          ← depends_on + service_healthy
+ Container biblio-ci-app-1  Started
+
+▶ Attend que biblio réponde
+Pas encore prête (1/30)
+Pas encore prête (2/30)
+Pas encore prête (3/30)
+{"groups":["liveness","readiness"],"status":"UP"}      ← environ 6 secondes après le lancement
+
+▷ Montre les journaux de biblio (sautée : if: failure())</code></pre>
+      </figure>
+      <p>Et quand l'application ne démarre pas ? Même job, avec une erreur glissée exprès dans la configuration : <code>DB_HOST: localhost</code> au lieu de <code>db</code>, le piège de l'étape 1. La boucle va au bout, l'étape échoue, et l'étape <code>if: failure()</code> affiche les journaux, qui disent pourquoi :</p>
+      <figure class="code error" data-no-copy>
+        <figcaption>Le job image, quand l'application ne démarre pas · mesuré sur biblio (extraits)</figcaption>
+<pre><code>Pas encore prête (29/30)
+Pas encore prête (30/30)
+◀ code 1                                   ← l'étape échoue, le check passe au rouge
+
+▶ Montre les journaux de biblio
+app-1  | Picked up JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+app-1  | … ERROR 1 --- [biblio] [main] o.s.boot.SpringApplication : Application run failed
+app-1  | Caused by: org.postgresql.util.PSQLException: Connection to localhost:5432 refused. Check that the hostname and port are correct and that the postmaster is accepting TCP/IP connections.</code></pre>
+      </figure>
+      <p>Sans la dernière étape, le journal du run s'arrêterait sur <code>Pas encore prête (30/30)</code>, sans un mot sur la cause : les journaux de l'application sont dans le conteneur, pas dans la sortie de <code>curl</code>.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="complet">
+      <h2><span class="num">8</span> Le workflow complet</h2>
+      <figure class="code">
+        <figcaption>.github/workflows/ci.yml · biblio</figcaption>
+<pre><code class="language-yaml"># La CI de biblio : à chaque pull request, et à chaque fusion dans main.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+# Le jeton que GitHub prête au workflow ne peut que lire le code.
+permissions:
+  contents: read
+
+# Un nouveau push sur une pull request annule la vérification en cours, devenue inutile.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Récupère le code
+        uses: actions/checkout@v7
+
+      - name: Installe Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Lance les tests et construit le jar
+        run: ./mvnw --batch-mode verify
+
+      - name: Garde les rapports des tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rapports-de-tests
+          path: target/surefire-reports/
+          retention-days: 7
+
+  image:
+    name: Image Docker
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Récupère le code
+        uses: actions/checkout@v7
+
+      - name: Prépare Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Construit l'image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          tags: biblio:local
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Prépare un .env jetable
+        run: cp .env.example .env
+
+      - name: Lance biblio et sa base
+        run: docker compose --profile app up -d
+
+      - name: Attend que biblio réponde
+        run: |
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://localhost:8080/actuator/health; then
+              exit 0
+            fi
+            echo "Pas encore prête ($i/30)"
+            sleep 2
+          done
+          exit 1
+
+      - name: Montre les journaux de biblio
+        if: failure()
+        run: docker compose --profile app logs app</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Bloc</th><th>Pourquoi</th><th>Section</th></tr></thead>
+          <tbody>
+            <tr><td><code>on:</code></td><td>les pull requests, les fusions dans <code>main</code>, et un bouton</td><td><a href="#declencheurs">4</a></td></tr>
+            <tr><td><code>permissions:</code></td><td>le moins de droits possible</td><td><a href="#droits">9</a></td></tr>
+            <tr><td><code>concurrency:</code></td><td>pas de vérification inutile sur une pull request</td><td><a href="#expressions">6</a></td></tr>
+            <tr><td>le job <code>tests</code></td><td>les tests et le jar, rapports gardés en cas d'échec</td><td><a href="#tests">5</a></td></tr>
+            <tr><td>le job <code>image</code></td><td>l'image construite avec cache, puis démarrée à côté de sa base</td><td><a href="#image">7</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Le nom de fichier est libre, mais il doit être dans <code>.github/workflows/</code> et finir par <code>.yml</code> ou <code>.yaml</code>. Les noms des étapes sont libres aussi : ils servent à lire le journal, autant qu'ils disent ce que fait l'étape.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="droits">
+      <h2><span class="num">9</span> Les droits du workflow</h2>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ Le jeton <code>GITHUB_TOKEN</code></div>
+        <p>À chaque run, GitHub prête au workflow un jeton, <code>GITHUB_TOKEN</code>, valable jusqu'à la fin du job. Les actions s'en servent pour parler à GitHub : <code>checkout</code> pour cloner, d'autres pour commenter une pull request ou publier une version. Ses droits se règlent par le bloc <code>permissions</code>. Dès qu'il est présent, tout ce qu'il ne cite pas est refusé :</p>
+<pre><code class="language-yaml">permissions:
+  contents: read      # lire le code ; rien d'autre</code></pre>
+        <p>La CI n'a besoin que de lire. Si une action venait à être compromise, elle ne pourrait ni pousser un commit, ni modifier une pull request. C'est le même principe que l'utilisateur sans droits de l'image : le strict minimum, écrit noir sur blanc.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Question</th><th>Réponse, pour cette étape</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Des secrets ?</strong></td><td>aucun. Les secrets GitHub (<em>Settings › Secrets and variables › Actions</em>) arriveront avec AWS. Et même là, on n'y rangera aucune clé AWS : GitHub Actions obtiendra un accès temporaire par OIDC (étape 3)</td></tr>
+            <tr><td><strong>Qui peut lancer la CI ?</strong></td><td>toi, et Dependabot. Sur un dépôt public, n'importe qui peut aussi proposer une pull request depuis sa copie (un <em>fork</em>) : GitHub ne lui donne alors ni secret, ni jeton en écriture, et peut exiger ton accord avant de lancer la CI d'un nouveau contributeur (réglage dans <em>Settings › Actions</em>)</td></tr>
+            <tr><td><strong>Pourquoi <code>@v7</code> ?</strong></td><td>une action est du code écrit par d'autres, qui tourne avec ton jeton. <code>@v7</code> désigne la dernière version 7 publiée par son auteur : elle reçoit les corrections, sans changement cassant. Un cran plus prudent : épingler l'identifiant complet d'un commit de l'action (<code>@</code> suivi de ses 40 caractères), qui ne peut plus changer. On garde les versions majeures, pour des actions publiées par GitHub et Docker, et Dependabot les tiendra à jour (<a href="#dependabot">section 12</a>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="lire">
+      <h2><span class="num">10</span> Lire une exécution sur GitHub</h2>
+      <p>Une fois le workflow poussé, tout se lit sur le site de GitHub. Ce que tu vas y trouver, et où :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Où</th><th>Ce qu'on y voit</th></tr></thead>
+          <tbody>
+            <tr><td><strong>La pull request</strong>, en bas, au-dessus du bouton de fusion</td><td>la liste des checks : <code>CI / Tests (pull_request)</code>, <code>CI / Image Docker (pull_request)</code>, chacun avec une pastille (en cours, vert, rouge, sauté) et un lien <strong>Details</strong> vers son journal</td></tr>
+            <tr><td><strong>L'onglet Actions</strong> du dépôt</td><td>tous les runs, du plus récent au plus ancien, filtrables par workflow, branche, événement. Un run porte le titre du commit ou de la pull request</td></tr>
+            <tr><td><strong>La page d'un run</strong></td><td>le graphe des jobs (ici <code>Tests</code> → <code>Image Docker</code>, reliés par <code>needs</code>), la durée, les <strong>annotations</strong> (erreurs et avertissements remontés par les étapes), les <strong>artefacts</strong> à télécharger, et le résumé de la construction de l'image</td></tr>
+            <tr><td><strong>La page d'un job</strong></td><td>une ligne par étape, dépliable, avec son journal complet et sa durée. Les étapes actions (<code>Set up job</code>, <code>Post …</code>) encadrent les tiennes</td></tr>
+            <tr><td><strong>Re-run jobs</strong>, en haut à droite d'un run</td><td>relancer tout le run, ou seulement les jobs en échec : utile quand l'échec vient du réseau, pas du code</td></tr>
+            <tr><td><strong>Run workflow</strong>, dans l'onglet Actions, sur la page du workflow</td><td>le bouton de <code>workflow_dispatch</code> : choisir une branche et lancer</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout ok">
+        <div class="callout-title">✅ La méthode, devant un check rouge</div>
+        <ol>
+          <li>Ouvre <strong>Details</strong> : GitHub déplie l'étape qui a échoué.</li>
+          <li>Lis le journal <strong>par le bas</strong> : la dernière erreur est presque toujours la cause, le reste en découle.</li>
+          <li>Pour Maven, cherche le bloc <code>Failures:</code> ; pour l'image, les journaux de l'application, affichés par l'étape <code>if: failure()</code>.</li>
+          <li>Reproduis chez toi la même commande : <code>./mvnw --batch-mode verify</code>, ou <code>docker compose --profile app up -d --build</code>.</li>
+          <li>Corrige, pousse : la CI repart toute seule.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="proteger">
+      <h2><span class="num">11</span> Protéger <code>main</code></h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 La règle</div>
+        <p>Une CI sans règle, c'est un passe que les cuisiniers peuvent contourner « juste pour cette fois ». La règle, c'est la porte de la salle qui ne s'ouvre que depuis le passe : aucune assiette ne sort sans y être passée, pas même celle du chef.</p>
+      </div>
+
+      <p>Un <strong>ruleset</strong> (un « ensemble de règles ») s'applique à des branches choisies, et refuse ce qu'il interdit, quelle que soit la façon de s'y prendre : un <code>git push</code>, un bouton sur le site, une API. Pour <code>main</code>, quatre règles suffisent :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Règle (libellé de GitHub)</th><th>Ce qu'elle interdit</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Restrict deletions</strong></td><td>supprimer la branche <code>main</code></td></tr>
+            <tr><td><strong>Block force pushes</strong></td><td>réécrire l'historique de <code>main</code> par <code>git push --force</code></td></tr>
+            <tr><td><strong>Require a pull request before merging</strong></td><td>pousser directement sur <code>main</code> : tout passe par une pull request. Le nombre d'approbations exigées reste à <code>0</code> : tu travailles seul, et GitHub ne te laisse pas approuver ta propre pull request</td></tr>
+            <tr><td><strong>Require status checks to pass</strong>, avec les checks <code>Tests</code> et <code>Image Docker</code></td><td>fusionner une pull request dont l'un de ces checks n'est pas vert</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Le chemin, dans les réglages du dépôt : <strong>Settings</strong> › <strong>Rules</strong> › <strong>Rulesets</strong> › <strong>New ruleset</strong> › <strong>New branch ruleset</strong>. Les champs, dans l'ordre de la page :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Champ</th><th>Pour biblio</th><th>Pourquoi</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Ruleset Name</strong></td><td><code>Protection de main</code></td><td>un nom pour toi</td></tr>
+            <tr><td><strong>Enforcement status</strong></td><td><strong>Active</strong></td><td>⚠️ il vaut <strong>Disabled</strong> à la création : un ruleset laissé ainsi existe, mais ne protège rien</td></tr>
+            <tr><td><strong>Bypass list</strong></td><td>vide</td><td>personne n'y échappe, toi compris</td></tr>
+            <tr><td><strong>Target branches</strong> › <strong>Add target</strong></td><td><strong>Include default branch</strong></td><td>la branche par défaut, c'est <code>main</code> ; la règle la suivrait si elle changeait de nom</td></tr>
+            <tr><td><strong>Branch rules</strong></td><td>les quatre règles du tableau précédent</td><td><strong>Restrict deletions</strong> et <strong>Block force pushes</strong> sont cochées d'avance</td></tr>
+            <tr><td><strong>Add checks</strong>, sous <strong>Require status checks to pass</strong></td><td><code>Tests</code>, puis <code>Image Docker</code></td><td>les <code>name:</code> des deux jobs, à l'identique. GitHub propose les checks qu'il a vus passer récemment : c'est pour ça qu'on crée la règle <strong>après</strong> le premier run</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ « Require branches to be up to date before merging »</div>
+        <p>Sous <strong>Require status checks to pass</strong>, cette case ajoute une exigence : la branche doit contenir le dernier état de <code>main</code> avant de fusionner (une règle « stricte »). Sans elle (une règle « souple »), le check de la pull request a testé la fusion avec <code>main</code> <strong>tel qu'il était au moment du run</strong> ; si <code>main</code> a bougé depuis, la combinaison finale n'a pas été testée.</p>
+        <p>Pour biblio, on la laisse décochée : un seul développeur, et des pull requests de Dependabot qui feraient bouger <code>main</code> chaque semaine, en obligeant à mettre à jour chaque branche à la main. Le risque restant est couvert par le run <code>push</code> sur <code>main</code>, qui teste l'état réel juste après chaque fusion.</p>
+      </div>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Public, ou payant</div>
+        <p>D'après la documentation de GitHub, les rulesets (et l'ancienne protection de branche) ne s'appliquent, avec l'offre gratuite, qu'aux dépôts <strong>publics</strong>. Sur un dépôt privé, il faut un compte GitHub Pro ou une organisation payante. C'est la raison de la <a href="#public">section 13</a>.</p>
+      </div>
+
+      <p>Une fois la règle active, la pull request affiche le mot <strong>Required</strong> à côté des deux checks, et le bouton de fusion reste grisé tant qu'ils ne sont pas verts. Un <code>git push</code> direct sur <code>main</code> est refusé par le serveur, avec une erreur <code>GH013</code> (« Repository rule violations »).</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="dependabot">
+      <h2><span class="num">12</span> Dependabot</h2>
+
+      <div class="callout analogy">
+        <div class="callout-title">🍳 Dependabot</div>
+        <p>Le commis qui fait le tour de la réserve chaque lundi : « la crème a une nouvelle date, le fournisseur de farine a changé sa recette ». Il ne remplace rien de lui-même : il prépare la commande, et c'est toi qui la valides, après l'avoir goûtée. Ici, la commande est une pull request, et la dégustation, c'est la CI.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Fonction</th><th>Ce qu'elle fait</th><th>Où on la règle</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Dependabot alerts</strong></td><td>une alerte quand une dépendance du projet a une faille connue, publiée dans la base de failles de GitHub</td><td><strong>Settings</strong> › <strong>Advanced Security</strong>, bouton <strong>Enable</strong></td></tr>
+            <tr><td><strong>Dependabot security updates</strong></td><td>une pull request qui monte la dépendance vulnérable jusqu'à la version corrigée</td><td>même page, bouton <strong>Enable</strong></td></tr>
+            <tr><td><strong>Dependabot version updates</strong></td><td>des pull requests régulières pour <strong>toutes</strong> les dépendances en retard, failles ou pas</td><td>le fichier <code>.github/dependabot.yml</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="code">
+        <figcaption>.github/dependabot.yml · biblio</figcaption>
+<pre><code class="language-yaml"># Dependabot : chaque lundi matin, des pull requests pour les dépendances en retard.
+version: 2
+updates:
+  # Les dépendances du pom.xml
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Europe/Paris
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      dependances-maven:
+        patterns: [ "*" ]
+        update-types: [ minor, patch ]
+
+  # Les actions des workflows, dans .github/workflows
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Europe/Paris
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: [ "*" ]</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Clé</th><th>Ce qu'elle règle</th></tr></thead>
+          <tbody>
+            <tr><td><code>version: 2</code></td><td>la version du format de ce fichier ; toujours 2</td></tr>
+            <tr><td><code>package-ecosystem</code></td><td>le gestionnaire de dépendances : <code>maven</code> lit le <code>pom.xml</code> ; <code>github-actions</code> lit les <code>uses:</code> des workflows</td></tr>
+            <tr><td><code>directory: /</code></td><td>où chercher : la racine du dépôt pour le <code>pom.xml</code>. Pour <code>github-actions</code>, <code>/</code> veut dire « les workflows de ce dépôt »</td></tr>
+            <tr><td><code>schedule</code></td><td>quand chercher : chaque lundi à 7 h, heure de Paris</td></tr>
+            <tr><td><code>commit-message</code></td><td>le début du message de commit et du titre de la pull request : <code>build(deps): …</code> pour Maven (<code>include: scope</code> ajoute la portée, <code>(deps)</code>), <code>ci: …</code> pour les actions. Tes commits conventionnels restent cohérents</td></tr>
+            <tr><td><code>groups</code></td><td>regroupe plusieurs mises à jour dans <strong>une</strong> pull request. Pour Maven : toutes les mises à jour mineures et correctives ensemble ; une version majeure arrive seule, dans sa propre pull request, parce qu'elle peut casser quelque chose et mérite qu'on la regarde à part</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout tech">
+        <div class="callout-title">⚙️ Ce que Dependabot fait sans qu'on le lui dise</div>
+        <ul>
+          <li>Il ne lit <code>dependabot.yml</code> que sur la <strong>branche par défaut</strong> (<code>main</code>). Le fichier ne fait rien tant que la pull request qui l'ajoute n'est pas fusionnée.</li>
+          <li>Il attend 3 jours après la sortie d'une version avant de la proposer (le <em>cooldown</em> par défaut) : une version publiée par erreur est souvent retirée avant.</li>
+          <li>Par défaut, il ne garde jamais plus de 5 pull requests de mise à jour ouvertes à la fois.</li>
+          <li>Ses pull requests lancent la CI comme les tiennes, avec un jeton en lecture seule et sans secret. La règle de <code>main</code> s'applique à elles aussi : une mise à jour qui casse un test ne peut pas être fusionnée.</li>
+          <li>Quand <code>main</code> change, il met à jour ses propres pull requests s'il y a un conflit. Un commentaire <code>@dependabot rebase</code> le lui demande à la main.</li>
+        </ul>
+      </div>
+
+      <h3>Pourquoi pas les images Docker ?</h3>
+      <p>Dependabot sait aussi suivre les <code>FROM</code> d'un Dockerfile (<code>package-ecosystem: docker</code>) et les <code>image:</code> de <code>compose.yaml</code> (<code>docker-compose</code>). On ne l'active pas, pour deux raisons :</p>
+      <ul>
+        <li><strong>Les correctifs arrivent déjà tout seuls.</strong> <code>eclipse-temurin:25-jre</code> et <code>postgres:18</code> sont des tags « flottants » : leurs mainteneurs les republient à chaque correctif (<code>postgres:18</code> a été republié le 26 novembre 2026, <code>eclipse-temurin:25-jdk</code> le 11 décembre). Chaque construction de la CI récupère la dernière version publiée sous ce tag.</li>
+        <li><strong>Une version majeure n'est pas une mise à jour, c'est une migration.</strong> Sur Docker Hub, <code>postgres:19</code> et <code>eclipse-temurin:27-jdk</code> existent déjà. Dependabot proposerait donc de passer à PostgreSQL 19, et à Java 27, une version qui n'est pas « LTS » (support long). Java 25 l'est ; on y reste.</li>
+      </ul>
+      <p>La première raison suffirait, la seconde est la plus dangereuse. Un volume créé par <code>postgres:18</code>, puis rouvert par <code>postgres:19</code> :</p>
+      <figure class="code error" data-no-copy>
+        <figcaption>Mesuré avec un volume jetable : deux séances écrites avec postgres:18, puis postgres:19 sur le même volume</figcaption>
+<pre><code>postgres 18 : 2 séances
+… postgres:19 : Exited (1)
+Error: in 18+, these Docker images are configured to store database data in a
+       format which is compatible with "pg_ctlcluster" (specifically, using
+       major-version-specific directory names).  …
+       Counter to that, there appears to be PostgreSQL data in:
+         /var/lib/postgresql/18/docker
+       This is usually the result of upgrading the Docker image without
+       upgrading the underlying database using "pg_upgrade" (which requires both
+       versions).</code></pre>
+      </figure>
+      <p>La base refuse de démarrer : les fichiers de données d'une version majeure ne se lisent pas avec la suivante. Changer de version majeure de PostgreSQL demande une sauvegarde et une restauration (ou <code>pg_upgrade</code>) ; ce sera un chantier à part, s'il vient un jour, pas une pull request du lundi.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="public">
+      <h2><span class="num">13</span> Rendre un dépôt public sans rien laisser fuir</h2>
+      <p>Un dépôt public, c'est tout son <strong>historique</strong> qui devient public, pas seulement la dernière version des fichiers : chaque commit, chaque fichier qui a existé un jour, et les métadonnées des commits. D'après la documentation de GitHub, les journaux des runs d'Actions le deviennent aussi. Avant de basculer, on vérifie trois choses :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Ce qu'on vérifie</th><th>Comment</th><th>Pour biblio</th></tr></thead>
+          <tbody>
+            <tr><td>Aucun fichier de secrets n'a jamais été commité</td><td><code>git log --all --oneline -- .env</code> : la liste des commits qui ont touché <code>.env</code></td><td>aucune ligne</td></tr>
+            <tr><td>Aucune valeur secrète n'apparaît dans aucun fichier, à aucun commit</td><td>la commande ci-dessous</td><td><code>0</code></td></tr>
+            <tr><td>Les adresses e-mail des commits</td><td><code>git log --all --format='%ae' | sort | uniq -c</code></td><td>celles que tu acceptes de montrer</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure class="code terminal">
+        <figcaption>Git Bash · chercher les valeurs de .env dans tout l'historique, sans les afficher</figcaption>
+<pre><code class="language-bash">sed -n 's/^[A-Z_]*=\(.\{8,\}\)$/\1/p' .env | tr -d '\r' | git grep -l -F -f - $(git rev-list --all) | wc -l</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Morceau</th><th>Ce qu'il fait</th></tr></thead>
+          <tbody>
+            <tr><td><code>sed -n 's/^[A-Z_]*=\(.\{8,\}\)$/\1/p' .env</code></td><td>garde les valeurs de <code>.env</code> d'au moins 8 caractères (les mots de passe, la clé), sans les noms. Les valeurs courtes, comme <code>forge</code>, ne sont pas des secrets, et seraient trouvées partout</td></tr>
+            <tr><td><code>tr -d '\r'</code></td><td>retire le retour chariot des fins de ligne Windows, qui ferait rater la recherche</td></tr>
+            <tr><td><code>git grep -l -F -f -</code></td><td>cherche ces valeurs, telles quelles (<code>-F</code>), lues sur l'entrée (<code>-f -</code>), et n'affiche que les noms des fichiers trouvés (<code>-l</code>)</td></tr>
+            <tr><td><code>$(git rev-list --all)</code></td><td>dans tous les commits de toutes les branches, pas seulement le dernier</td></tr>
+            <tr><td><code>| wc -l</code></td><td>compte les fichiers trouvés : on attend <code>0</code>, et rien ne s'affiche à l'écran</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout danger">
+        <div class="callout-title">🛑 Si la commande ne donne pas 0</div>
+        <p>Ne rends pas le dépôt public. Un secret qui a été commité un jour doit être considéré comme connu : on le <strong>change</strong> (nouveau mot de passe, nouvelle clé) avant tout. Réécrire l'historique pour l'effacer ne suffit pas, il a pu être copié. Préviens-moi : on regarde ensemble.</p>
+      </div>
+
+      <h3>Les adresses e-mail</h3>
+      <p>Chaque commit porte l'adresse configurée par <code>git config user.email</code> au moment où il a été créé. Une fois le dépôt public, n'importe qui peut la lire avec <code>git log</code>. GitHub propose une adresse de remplacement, qui ne reçoit aucun courrier : <code>ID+identifiant@users.noreply.github.com</code>, où <code>ID</code> est le numéro de ton compte. Elle relie quand même tes commits à ton compte, pour ton profil et tes contributions.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Où</th><th>Quoi</th></tr></thead>
+          <tbody>
+            <tr><td>Sur GitHub : ta photo de profil › <strong>Settings</strong> › section <strong>Access</strong> › <strong>Emails</strong></td><td>coche <strong>Keep my email addresses private</strong> : les commits faits sur le site (fusions, modifications en ligne) prennent l'adresse noreply. La page l'affiche, à copier</td></tr>
+            <tr><td>Dans Git Bash</td><td><code>git config --global user.email "ton-adresse-noreply"</code> : tes <strong>prochains</strong> commits, dans tous tes dépôts, la prennent. Sans <code>--global</code>, le réglage ne vaut que pour le dépôt courant</td></tr>
+            <tr><td>Sur la même page <strong>Emails</strong> (facultatif)</td><td><strong>Block command line pushes that expose my email</strong> : GitHub refuse un push dont le dernier commit porte ton adresse privée. À n'activer qu'<strong>après</strong> le <code>git config</code>, sinon ton prochain push est refusé</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Les commits déjà faits gardent leur adresse : changer la configuration ne réécrit pas l'historique.</p>
+
+      <h3>Basculer</h3>
+      <p>Sur le dépôt : <strong>Settings</strong> › tout en bas, la zone <strong>Danger Zone</strong> › <strong>Change repository visibility</strong> › <strong>Change visibility</strong>. Choisis <strong>Make public</strong>, confirme que c'est bien le bon dépôt, clique <strong>I have read and understand these effects</strong>, puis <strong>Make this repository public</strong>. Il peut aussi te redemander ton mot de passe ou ton code à deux facteurs.</p>
+      <div class="callout tech">
+        <div class="callout-title">⚙️ Ce que le dépôt gagne en devenant public</div>
+        <ul>
+          <li>les rulesets (<a href="#proteger">section 11</a>) ;</li>
+          <li>des minutes d'Actions sans limite, sur les runners standard ;</li>
+          <li>d'après la documentation, les fonctions « Advanced Security » de GitHub, dont l'analyse des secrets poussés : GitHub repère les clés connues (AWS, GitHub, Stripe…) et bloque le push qui en contient une.</li>
+        </ul>
+        <p>Rendre un dépôt de nouveau privé est possible, mais efface ses étoiles et ses observateurs ; et ce qui a été public a pu être copié entre-temps.</p>
+      </div>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="../01-image-docker/cours.html">← Étape 1 : l'image Docker</a>
+      <a class="btn primary" href="tp.html">Le TP de cette étape →</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>

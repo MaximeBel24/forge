@@ -46,7 +46,7 @@
       <h1>L'image Docker : Forge dans un conteneur</h1>
       <p class="lead">Forge reçoit un point de santé, ouvert sans jeton. Puis tu écris son <code>.dockerignore</code> et son <code>Dockerfile</code>, tu construis l'image, et tu la lances à côté de ta base avec Docker Compose. À la fin, Postman parle à Forge dans son conteneur, et plus à IntelliJ.</p>
       <div class="meta">
-        <span class="chip accent">🔄 En cours</span>
+        <span class="chip accent">✅ Terminé</span>
         <span class="chip">Branche module-07-mise-en-production</span>
         <span class="chip">Cible : 175 tests</span>
       </div>
@@ -555,14 +555,14 @@ git push</code></pre>
       <div class="progress"><div data-progress-for="m07-e01"></div></div>
       <p class="progress-label" data-progress-label-for="m07-e01"></p>
       <ul class="checklist" data-key="m07-e01">
-        <li><input type="checkbox" id="c1"><label for="c1"><code>/actuator/health</code>, <code>/liveness</code> et <code>/readiness</code> répondent sans jeton, sans détail ; <code>/actuator/env</code> reste fermé ; <code>./mvnw clean test</code> affiche <strong><code>Tests run: 175</code></strong>, <code>BUILD SUCCESS</code></label></li>
-        <li><input type="checkbox" id="c2"><label for="c2">Le <code>.dockerignore</code> exclut les secrets, les sauvegardes et tout ce qui est inutile : le contexte envoyé pèse quelques centaines de ko</label></li>
-        <li><input type="checkbox" id="c3"><label for="c3">L'image <code>forge:local</code> est construite en deux étapes : environ 400 Mo, <code>/app</code> ne contient que <code>forge.jar</code> et <code>lib</code>, et elle tourne en <code>uid=10001(forge)</code></label></li>
-        <li><input type="checkbox" id="c4"><label for="c4">Après une ligne de Java changée, <code>dependency:go-offline</code> sort du cache, et seule la dernière couche de l'image change</label></li>
-        <li><input type="checkbox" id="c5"><label for="c5"><code>docker compose up -d</code> ne lance que la base ; <code>--profile app</code> lance aussi Forge, qui lit ta base</label></li>
-        <li><input type="checkbox" id="c6"><label for="c6"><code>docker compose stop app</code> prend environ une seconde, avec le code 143 et <code>Graceful shutdown complete</code></label></li>
-        <li><input type="checkbox" id="c7"><label for="c7">Le dossier Postman <code>07.1 · Forge en conteneur</code> passe, avec tes tests, et la collection est exportée</label></li>
-        <li><input type="checkbox" id="c8"><label for="c8">Les deux commits sont faits, et poussés sur <code>module-07-mise-en-production</code></label></li>
+        <li><input type="checkbox" id="c1" checked><label for="c1"><code>/actuator/health</code>, <code>/liveness</code> et <code>/readiness</code> répondent sans jeton, sans détail ; <code>/actuator/env</code> reste fermé ; <code>./mvnw clean test</code> affiche <strong><code>Tests run: 175</code></strong>, <code>BUILD SUCCESS</code></label></li>
+        <li><input type="checkbox" id="c2" checked><label for="c2">Le <code>.dockerignore</code> exclut les secrets, les sauvegardes et tout ce qui est inutile : le contexte envoyé pèse quelques centaines de ko</label></li>
+        <li><input type="checkbox" id="c3" checked><label for="c3">L'image <code>forge:local</code> est construite en deux étapes : environ 400 Mo, <code>/app</code> ne contient que <code>forge.jar</code> et <code>lib</code>, et elle tourne en <code>uid=10001(forge)</code></label></li>
+        <li><input type="checkbox" id="c4" checked><label for="c4">Après une ligne de Java changée, <code>dependency:go-offline</code> sort du cache, et seule la dernière couche de l'image change</label></li>
+        <li><input type="checkbox" id="c5" checked><label for="c5"><code>docker compose up -d</code> ne lance que la base ; <code>--profile app</code> lance aussi Forge, qui lit ta base</label></li>
+        <li><input type="checkbox" id="c6" checked><label for="c6"><code>docker compose stop app</code> prend environ une seconde, avec le code 143 et <code>Graceful shutdown complete</code></label></li>
+        <li><input type="checkbox" id="c7" checked><label for="c7">Le dossier Postman <code>07.1 · Forge en conteneur</code> passe, avec tes tests, et la collection est exportée</label></li>
+        <li><input type="checkbox" id="c8" checked><label for="c8">Les deux commits sont faits, et poussés sur <code>module-07-mise-en-production</code></label></li>
         <li><input type="checkbox" id="c9"><label for="c9">(Facultatif) Les deux « casse-le » sont faits, et tout est remis en ordre : forme exec, <code>.dockerignore</code> en place, <code>forge:naif</code> et le cache supprimés</label></li>
       </ul>
     </section>

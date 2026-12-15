@@ -1,7 +1,7 @@
 # Module 7 : la mise en production
 
 > **Objectif** : faire tourner Forge sur AWS, joignable en HTTPS depuis la salle, et y saisir tes séances pour de vrai. Chaque push lance les tests, construit une image et la déploie. Toute l'infrastructure est décrite en code : CloudFormation pour celle qui tourne au quotidien, Terraform pour une architecture « vitrine », montée pour la démonstration puis détruite.
-> **État** : ⏳ en cours, étape 1.
+> **État** : ⏳ en cours, étape 2.
 
 ## Objectifs pédagogiques
 
@@ -20,8 +20,8 @@
 
 | Étape | Cours | TP | État |
 |---|---|---|---|
-| 1. L'image Docker : un Dockerfile en deux étapes, les couches et le cache, un utilisateur sans droits, l'arrêt propre, la mémoire de la JVM, les secrets hors de l'image, le point de santé Actuator, Forge dans Docker Compose | [Cours](01-image-docker/cours.html) | [TP](01-image-docker/tp.html) | 🔄 |
-| 2. La CI avec GitHub Actions : les tests à chaque push et à chaque pull request, l'image construite, la protection de `main`, Dependabot | | | ⏳ |
+| 1. L'image Docker : un Dockerfile en deux étapes, les couches et le cache, un utilisateur sans droits, l'arrêt propre, la mémoire de la JVM, les secrets hors de l'image, le point de santé Actuator, Forge dans Docker Compose | [Cours](01-image-docker/cours.html) | [TP](01-image-docker/tp.html) | ✅ (casse-le facultatifs) |
+| 2. La CI avec GitHub Actions : les tests et l'image vérifiés à chaque pull request, un dépôt public, la protection de `main`, Dependabot | [Cours](02-ci-github-actions/cours.html) | [TP](02-ci-github-actions/tp.html) | 🔄 |
 | 3. Le socle AWS en CloudFormation : les alertes de budget, l'accès à AWS sans clé pour GitHub Actions (OIDC), le cadre de travail sur le compte | | | ⏳ |
 | 4. Forge sur AWS, en CloudFormation : une machine EC2, Docker Compose, le HTTPS avec Caddy, les secrets dans Parameter Store, le registre d'images ECR | | | ⏳ |
 | 5. Le déploiement continu : chaque fusion dans `main` part en production, les sauvegardes de la base, et la version `v0.1.0` | | | ⏳ |
@@ -29,7 +29,7 @@
 | 6. Terraform : la langue, le plan et l'état ; les réglages du dépôt GitHub décrits en code | | | ⏳ |
 | 7. L'architecture « vitrine » en Terraform : ECS Fargate, RDS et un équilibreur de charge, montée, mesurée, puis détruite | | | ⏳ |
 
-Tout le travail se fait sur la branche `module-07-mise-en-production`. Le module se termine par une pull request, et par le tag `v0.1.0` au jalon 1. Les choix d'architecture et d'outils sont expliqués dans l'[ADR 0006](../../decisions/0006-mise-en-production-sur-aws.md).
+Tout le travail se fait sur la branche `module-07-mise-en-production`. À partir de l'étape 2, chaque étape se termine par une pull request fusionnée dans `main`, une fois la CI verte ; la branche est gardée pour l'étape suivante. Le tag `v0.1.0` marque le jalon 1. Les choix d'architecture et d'outils sont expliqués dans l'[ADR 0006](../../decisions/0006-mise-en-production-sur-aws.md).
 
 **À propos d'AWS** : à partir de l'étape 3, ce module crée des ressources payantes sur ton compte. Les alertes de budget (10, 20 et 30 $) sont posées **avant** toute autre ressource, et chaque TP dit ce qu'il crée, ce que ça coûte, et comment le supprimer.
 
@@ -59,3 +59,21 @@ Tout le travail se fait sur la branche `module-07-mise-en-production`. Le module
 | Docker Compose | décrit plusieurs conteneurs, leurs variables, leurs ports et leurs volumes, dans `compose.yaml` |
 | Profil Compose | un service qui ne démarre que si on le demande : `docker compose --profile app up` |
 | `depends_on` + `service_healthy` | Compose attend que la base réponde à son contrôle de santé avant de lancer l'application |
+| CI (intégration continue) | chaque changement proposé est compilé et testé automatiquement, sur une machine neutre, avant d'être fusionné |
+| CD (livraison continue) | chaque fusion dans `main` produit une version prête, et la déploie |
+| GitHub Actions | le service de CI/CD de GitHub ; ses workflows sont des fichiers YAML dans `.github/workflows/` |
+| Workflow / événement | une automatisation, et ce qui la déclenche (`on:`) : une pull request, un push sur `main`, un clic |
+| Job / étape | une suite d'étapes exécutée sur une même machine / une commande (`run:`) ou une action (`uses:`) |
+| Runner | la machine qui exécute un job : chez GitHub, une machine virtuelle neuve, détruite à la fin du job |
+| Action | une étape toute faite, publiée sur GitHub, réglée par `with:` : `actions/checkout@v7` |
+| Check | le résultat d'un job sur un commit, affiché dans la pull request : vert, rouge, en cours, sauté |
+| Artefact | un fichier gardé par un run, téléchargeable depuis sa page : les rapports de tests en cas d'échec |
+| `needs` | un job attend qu'un autre ait réussi ; sinon, il est sauté |
+| `GITHUB_TOKEN` / `permissions` | le jeton prêté au workflow pour parler à GitHub / ses droits, réduits au minimum (`contents: read`) |
+| `concurrency` | range les runs en groupes ; un nouveau run peut annuler celui en cours du même groupe |
+| Pull request en brouillon | une pull request ouverte tôt pour faire tourner la CI, qui ne peut pas être fusionnée |
+| Test de démarrage (*smoke test*) | on lance l'application pour de vrai et on attend qu'elle réponde `UP` |
+| Ruleset | des règles posées sur des branches : pas de suppression, pas de `--force`, une pull request et des checks verts obligatoires |
+| Dependabot | propose en pull request les mises à jour des dépendances (`dependabot.yml`), et les corrections de failles connues |
+| Tag flottant | un tag d'image que son mainteneur republie à chaque correctif : `postgres:18`, `eclipse-temurin:25-jre` |
+| Adresse `noreply` | l'adresse fournie par GitHub pour signer ses commits sans montrer son adresse personnelle |

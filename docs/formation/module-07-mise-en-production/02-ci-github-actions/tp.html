@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>La CI avec GitHub Actions · TP</title>
+  <script>try { var t = localStorage.getItem("forge-docs-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="../../../assets/forge-docs.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../../../index.html"><span>▲</span> Forge · Formation</a>
+  <nav class="crumbs">Module 7 › Étape 2 › <strong>TP</strong></nav>
+  <div class="actions">
+    <a class="btn" href="cours.html">← Le cours</a>
+    <button class="btn" type="button" data-theme-toggle aria-label="Changer de thème">◐</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="toc">
+    <p class="toc-title">Sommaire</p>
+    <ol>
+      <li><a href="#t1">1. Le point de départ : un dépôt public</a></li>
+      <li><a href="#t2">2. Le job des tests</a></li>
+      <li><a href="#t3">3. Le job de l'image</a></li>
+      <li><a href="#t4">4. La règle qui protège main</a></li>
+      <li><a href="#t5">5. Dependabot</a></li>
+      <li><a href="#casse">🔨 Casse-le exprès (facultatif)</a></li>
+      <li><a href="#t6">6. Fusionner dans main</a></li>
+      <li><a href="#criteres">Critères de validation</a></li>
+      <li><a href="#commits">Commits proposés</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+
+    <section class="hero">
+      <p class="eyebrow">Module 7 · Étape 2 · Travaux pratiques</p>
+      <h1>La CI avec GitHub Actions : Forge vérifiée à chaque pull request</h1>
+      <p class="lead">Ton dépôt devient public, après vérification de son historique. Puis tu écris le workflow de Forge, en deux temps : les tests, puis l'image, démarrée pour de vrai à côté d'une base. Une règle bloque ensuite toute fusion dans <code>main</code> tant que ces deux vérifications ne sont pas vertes, et Dependabot entre en service. L'étape se termine par la première pull request fusionnée du module.</p>
+      <div class="meta">
+        <span class="chip accent">🔄 En cours</span>
+        <span class="chip">Branche module-07-mise-en-production</span>
+        <span class="chip">Cible : 2 checks verts, main protégée</span>
+      </div>
+    </section>
+
+    <div class="callout rule">
+      <div class="callout-title">🎯 Le déroulé de l'étape</div>
+      <ol>
+        <li><strong>Section 1 :</strong> ton adresse de commit, l'historique vérifié, le commit des supports, puis le dépôt passe en public.</li>
+        <li><strong>Sections 2 et 3 :</strong> le fichier <code>ci.yml</code>, que tu écris à partir du cours. D'abord le job des tests, avec une pull request en brouillon ouverte dès le premier push ; puis le job de l'image.</li>
+        <li><strong>Section 4 :</strong> la règle qui protège <code>main</code>. Puis <strong>préviens-moi</strong> : ton dépôt étant public, je peux lire tes runs et ta règle sans aucun accès, et je compare avec ce que dit ce TP.</li>
+        <li><strong>Section 5 :</strong> le fichier de Dependabot.</li>
+        <li><strong>Section 6 :</strong> la pull request est fusionnée. À partir de maintenant, chaque étape du module se termine ainsi.</li>
+      </ol>
+    </div>
+
+    <div class="callout warn">
+      <div class="callout-title">⚠️ Les écrans de GitHub</div>
+      <p>Les commandes et les journaux de ce TP ont été mesurés sur une copie de Forge, avec les mêmes fichiers. Les écrans du site de GitHub, eux, sont décrits d'après sa documentation : si un libellé ou un emplacement diffère chez toi, dis-le-moi, je corrige le TP.</p>
+    </div>
+
+    <p>Les modèles sont dans le cours, sur la bibliothèque. Ce qui change pour Forge :</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Dans le cours (bibliothèque)</th><th>Dans Forge</th></tr></thead>
+        <tbody>
+          <tr><td>l'image <code>biblio:local</code></td><td><code>forge:local</code></td></tr>
+          <tr><td><code>http://localhost:8080/actuator/health</code></td><td><code>http://localhost:8090/actuator/health</code></td></tr>
+          <tr><td><code>cp .env.example .env</code></td><td>la même ligne, <strong>plus</strong> une vraie clé de jetons ajoutée à la fin (section 3)</td></tr>
+          <tr><td>« biblio » dans les noms des étapes</td><td>« Forge »</td></tr>
+          <tr><td>un <code>mvnw</code> à rendre exécutable</td><td>rien à faire : celui de Forge l'est déjà (section 1)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t1">
+      <h3><span class="step">1</span> Le point de départ : un dépôt public</h3>
+      <div class="files">
+        <span class="chip">GitHub · Settings</span>
+        <span class="chip">git config</span>
+      </div>
+      <p><strong>Pourquoi :</strong> la règle qui protégera <code>main</code> n'existe, avec l'offre gratuite de GitHub, que sur un dépôt public (<a href="cours.html#proteger">cours, section 11</a>). Avant de rendre public tout l'historique, on vérifie qu'il ne contient aucun secret, et que tes prochains commits ne porteront plus ton adresse personnelle.</p>
+
+      <h4>a. Ton adresse de commit</h4>
+      <ol>
+        <li>Sur GitHub : ta photo de profil, en haut à droite › <strong>Settings</strong> › dans la barre de gauche, section <strong>Access</strong> › <strong>Emails</strong>.</li>
+        <li>Coche <strong>Keep my email addresses private</strong>, si ce n'est pas déjà fait. C'est probablement le cas : les fusions de tes pull requests, faites sur le site, portent déjà une adresse <code>noreply</code>.</li>
+        <li>Juste sous la case, la page affiche ton adresse, de la forme <code>12345678+ton-identifiant@users.noreply.github.com</code>. Copie-la <strong>en entier</strong>, avec les chiffres et le <code>+</code> du début : ces chiffres sont le numéro de ton compte, et c'est grâce à eux que GitHub relie tes commits à ton compte, même si tu changes un jour d'identifiant (<a href="cours.html#public">cours, section 13</a>).</li>
+      </ol>
+      <p>Puis, dans Git Bash, en collant ton adresse entre les guillemets :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · tes prochains commits, dans tous tes dépôts</figcaption>
+<pre><code class="language-bash">git config --global user.email "colle-ici-ton-adresse-noreply"
+git config user.email</code></pre>
+      </figure>
+      <p>Attendu : la deuxième commande affiche ton adresse <code>noreply</code>. <code>--global</code> vaut pour tous tes dépôts ; si tu préfères garder ton adresse ailleurs, lance la première commande <strong>sans</strong> <code>--global</code>, dans le dossier de Forge. Facultatif, ensuite : cocher <strong>Block command line pushes that expose my email</strong> sur la même page.</p>
+
+      <h4>b. L'historique, avant de le montrer</h4>
+      <p>Trois commandes, à la racine du projet :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · trois vérifications, dans tout l'historique</figcaption>
+<pre><code class="language-bash">git log --all --oneline -- .env '*-backup.sql' | wc -l
+sed -n 's/^[A-Z_]*=\(.\{8,\}\)$/\1/p' .env | tr -d '\r' | git grep -l -F -f - $(git rev-list --all) | wc -l
+git log --all --format='%ae' | sort | uniq -c</code></pre>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Commande</th><th>Ce qu'elle vérifie</th><th>Attendu</th></tr></thead>
+          <tbody>
+            <tr><td>la première</td><td>le nombre de commits qui ont touché <code>.env</code> ou une sauvegarde <code>.sql</code></td><td><code>0</code></td></tr>
+            <tr><td>la deuxième</td><td>le nombre de fichiers, dans tous les commits, qui contiennent l'une des valeurs secrètes de ton <code>.env</code> (expliquée ligne à ligne dans le <a href="cours.html#public">cours, section 13</a>). Rien ne s'affiche à part le compte</td><td><code>0</code></td></tr>
+            <tr><td>la troisième</td><td>les adresses e-mail de tous les commits, avec leur nombre</td><td>deux lignes : ton adresse personnelle (83 commits, mesuré sur ton dépôt), et ton adresse <code>noreply</code> (5 : les fusions faites sur le site)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Sur une copie de ton dépôt, les deux premières affichent <code>0</code>. Si la deuxième affiche autre chose, arrête-toi là, et préviens-moi (<a href="cours.html#public">cours, section 13</a>). L'adresse personnelle de la troisième restera visible dans les anciens commits : c'est le choix que tu as fait.</p>
+      <p>Vérifie aussi que <code>mvnw</code> est bien exécutable aux yeux de Git (<a href="cours.html#tests">cours, section 5</a>) :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git ls-files -s mvnw</code></pre>
+      </figure>
+      <p>Attendu : une ligne qui commence par <code>100755</code>.</p>
+
+      <h4>c. Le commit des supports</h4>
+      <p>Les supports de cette étape (ce TP, le cours, le <code>README.md</code> à la racine du projet, et les pages de la formation mises à jour) sont dans ton projet, pas encore commités. Ce commit-là porte déjà ta nouvelle adresse :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git restore --staged .
+git status --short</code></pre>
+      </figure>
+      <p>Attendu : <code>README.md</code> et le dossier <code>docs/formation/module-07-mise-en-production/02-ci-github-actions/</code> nouveaux (<code>??</code>), et quatre fichiers de <code>docs/</code> modifiés (<code>M</code>) : <code>index.html</code>, <code>assets/search-index.js</code>, le <code>README.md</code> du module 7 et le <code>tp.html</code> de l'étape 1. Rien d'autre.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git add README.md docs
+git commit -m "docs(module-07): valide l'étape 1 et ajoute le cours et le TP de l'étape 2"
+git push
+git log -1 --format='%ae'</code></pre>
+      </figure>
+      <p>Attendu, pour la dernière commande : ton adresse <code>noreply</code>.</p>
+
+      <h4>d. Le dépôt en public</h4>
+      <ol>
+        <li>Sur la page du dépôt <code>forge</code> : <strong>Settings</strong> (l'onglet le plus à droite, sous le nom du dépôt).</li>
+        <li>Tout en bas, la zone <strong>Danger Zone</strong> › <strong>Change repository visibility</strong> › <strong>Change visibility</strong>.</li>
+        <li><strong>Make public</strong>, confirme que c'est bien <code>forge</code>, clique <strong>I have read and understand these effects</strong>, puis <strong>Make this repository public</strong>. GitHub peut te redemander ton mot de passe ou ton code à deux facteurs.</li>
+      </ol>
+      <p>Vérifie : ouvre l'adresse du dépôt dans une fenêtre de navigation privée, sans être connecté. La page s'affiche, avec le <code>README.md</code> en dessous des fichiers.</p>
+
+      <h4>e. Les alertes de sécurité</h4>
+      <p>Toujours dans <strong>Settings</strong>, barre de gauche, section <strong>Security and quality</strong> › <strong>Advanced Security</strong> :</p>
+      <ul>
+        <li><strong>Dependabot alerts</strong> : <strong>Enable</strong> (s'il ne l'est pas déjà) ;</li>
+        <li><strong>Dependabot security updates</strong> : <strong>Enable</strong>.</li>
+      </ul>
+      <p>La première prévient quand une dépendance de Forge a une faille connue ; la seconde propose la correction en pull request (<a href="cours.html#dependabot">cours, section 12</a>).</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t2">
+      <h3><span class="step">2</span> Le job des tests</h3>
+      <div class="files"><span class="chip">.github/workflows/ci.yml</span></div>
+      <p><strong>Pourquoi :</strong> les 175 tests de Forge tournent à chaque pull request, sur une machine Linux neuve, sans ta base, sans ton <code>.env</code>, sans rien de ce qui traîne sur ton disque.</p>
+      <p>Dans IntelliJ, clic droit sur la racine du projet › <strong>New</strong> › <strong>Directory</strong> : <code>.github/workflows</code> (la barre oblique crée les deux dossiers d'un coup). Puis, dans <code>workflows</code>, un fichier <code>ci.yml</code>.</p>
+      <p>Écris le début du workflow du <a href="cours.html#complet">cours (section 8)</a>, <strong>jusqu'à la fin du job <code>tests</code></strong>, sans le job <code>image</code> : le commentaire d'en-tête (pour Forge), <code>name</code>, <code>on</code>, <code>permissions</code>, <code>concurrency</code>, puis <code>jobs:</code> avec le seul job <code>tests</code>. Il n'y a rien à adapter dans ce morceau : les noms <code>CI</code> et <code>Tests</code> restent tels quels, la règle de la section 4 les attendra. Tape-le plutôt que de le copier, en relisant le tableau de chaque section du cours : c'est la façon la plus sûre de retenir pourquoi chaque ligne est là.</p>
+      <details class="solution">
+        <summary>Solution : ci.yml, avec le job des tests</summary>
+<pre><code class="language-yaml"># La CI de Forge : à chaque pull request, et à chaque fusion dans main.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+# Le jeton que GitHub prête au workflow ne peut que lire le code.
+permissions:
+  contents: read
+
+# Un nouveau push sur une pull request annule la vérification en cours, devenue inutile.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Récupère le code
+        uses: actions/checkout@v7
+
+      - name: Installe Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Lance les tests et construit le jar
+        run: ./mvnw --batch-mode verify
+
+      - name: Garde les rapports des tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rapports-de-tests
+          path: target/surefire-reports/
+          retention-days: 7</code></pre>
+      </details>
+      <p>Lance la même commande que la CI, une fois, chez toi : si elle échoue ici, elle échouera là-bas.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · la commande du job, sur ta machine</figcaption>
+<pre><code class="language-bash">./mvnw --batch-mode verify</code></pre>
+      </figure>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Mesuré sur une copie de Forge, avec le workflow ci-dessus (extraits)</figcaption>
+<pre><code>[INFO] Tests run: 175, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building jar: …\target\forge-0.1.0-SNAPSHOT.jar
+[INFO] BUILD SUCCESS
+[INFO] Total time:  42.144 s</code></pre>
+      </figure>
+      <p>Puis le commit, et le push :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git restore --staged .
+git add .github/workflows/ci.yml
+git commit -m "ci: lance les tests à chaque pull request"
+git push</code></pre>
+      </figure>
+      <p>Rien ne se lance encore : le workflow ne réagit qu'aux pull requests et aux pushs sur <code>main</code>. Ouvre la pull request, en brouillon :</p>
+      <ol>
+        <li>Sur la page du dépôt, onglet <strong>Pull requests</strong> › <strong>New pull request</strong> (ou le bandeau jaune <strong>Compare &amp; pull request</strong>, s'il est affiché).</li>
+        <li><em>base</em> : <code>main</code> ; <em>compare</em> : <code>module-07-mise-en-production</code>. GitHub liste les commits du module : les docs, le point de santé, l'image, et la CI.</li>
+        <li>Titre : <code>Module 7 : l'image Docker et la CI</code>.</li>
+        <li>La petite flèche à droite du bouton vert <strong>Create pull request</strong> › <strong>Create draft pull request</strong> › clique le bouton.</li>
+      </ol>
+      <p>En bas de la pull request, le check <code>CI / Tests (pull_request)</code> apparaît, en cours. Clique sur <strong>Details</strong> pour suivre le job en direct. Le premier run est le plus lent : le JDK et toutes les dépendances Maven sont téléchargés, puis gardés en cache pour les suivants.</p>
+      <p>Une fois le check vert, note dans le journal :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Quoi</th><th>Où</th></tr></thead>
+          <tbody>
+            <tr><td><code>Tests run: 175, Failures: 0</code> et <code>BUILD SUCCESS</code></td><td>l'étape <strong>Lance les tests et construit le jar</strong>, tout en bas</td></tr>
+            <tr><td>les conteneurs de Testcontainers</td><td>la même étape, plus haut : les lignes de <code>tc.postgres:18</code> qui démarre, sur le Docker du runner</td></tr>
+            <tr><td>la durée de chaque étape</td><td>à droite de chaque ligne d'étape, et en haut du job pour le total</td></tr>
+            <tr><td>l'étape sautée</td><td><strong>Garde les rapports des tests</strong>, grisée : son <code>if: failure()</code> était faux</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="question">❓ Le job tourne sur Linux, sans ton <code>.env</code>. Pourquoi les tests n'en ont-ils pas besoin ? (<a href="../../module-06-api-complete/01-testcontainers/cours.html">module 6, étape 1</a>, et le fichier <code>application-test.yml</code>)</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t3">
+      <h3><span class="step">3</span> Le job de l'image</h3>
+      <div class="files"><span class="chip">.github/workflows/ci.yml</span></div>
+      <p><strong>Pourquoi :</strong> les tests ne voient ni le <code>Dockerfile</code>, ni <code>compose.yaml</code>, ni la configuration lue au démarrage. Ce job construit l'image comme le fera la production, et la démarre à côté d'une base neuve.</p>
+      <p>Ajoute le job <code>image</code> du <a href="cours.html#image">cours (section 7)</a> à la suite du job <code>tests</code>, au même niveau d'indentation (deux espaces sous <code>jobs:</code>), en appliquant le tableau du début de ce TP. Une différence demande réflexion : l'étape du <code>.env</code>.</p>
+      <div class="callout tech">
+        <div class="callout-title">⚙️ Pourquoi Forge a besoin d'une vraie clé</div>
+        <p>Dans <code>.env.example</code>, <code>FORGE_JWT_SECRET</code> est vide. Forge refuse de démarrer avec une clé vide : c'est voulu, depuis le module 6. Mesuré sur une copie, avec seulement <code>cp .env.example .env</code> : le conteneur s'arrête (<code>app: Exited (1)</code>), et ses journaux disent <code>La clé FORGE_JWT_SECRET est vide : génère une clé avec « openssl rand -base64 32 » et mets-la dans .env</code>.</p>
+        <p>L'étape doit donc faire deux choses : copier le modèle, puis ajouter à la fin une clé générée par <code>openssl rand -base64 32</code> (<a href="cours.html#image">cours, section 7, « Le .env jetable »</a>). Donne-lui un nom qui le dit : <code>Prépare un .env jetable, avec une vraie clé de jetons</code>. Les autres valeurs de <code>.env.example</code> (<code>change-me</code>, et le mot de passe admin de plus de 12 caractères) suffisent.</p>
+      </div>
+      <details class="solution">
+        <summary>Solution : le job image de Forge</summary>
+<pre><code class="language-yaml">  image:
+    name: Image Docker
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Récupère le code
+        uses: actions/checkout@v7
+
+      - name: Prépare Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Construit l'image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          tags: forge:local
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Prépare un .env jetable, avec une vraie clé de jetons
+        run: |
+          cp .env.example .env
+          echo "FORGE_JWT_SECRET=$(openssl rand -base64 32)" &gt;&gt; .env
+
+      - name: Lance Forge et sa base
+        run: docker compose --profile app up -d
+
+      - name: Attend que Forge réponde
+        run: |
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://localhost:8090/actuator/health; then
+              exit 0
+            fi
+            echo "Pas encore prête ($i/30)"
+            sleep 2
+          done
+          exit 1
+
+      - name: Montre les journaux de Forge
+        if: failure()
+        run: docker compose --profile app logs app</code></pre>
+      </details>
+      <p>Le job, lancé étape par étape sur une copie de Forge (sur d'autres ports, pour ne pas gêner ta stack) :</p>
+      <figure class="code terminal" data-no-copy>
+        <figcaption>Mesuré sur une copie de Forge (les lignes Creating / Created sont retirées)</figcaption>
+<pre><code>▶ Lance Forge et sa base
+$ docker compose --profile app up -d
+ Container proto-m7e2-db-1  Started
+ Container proto-m7e2-db-1  Waiting
+ Container proto-m7e2-db-1  Healthy
+ Container proto-m7e2-app-1  Started
+
+▶ Attend que Forge réponde
+Pas encore prête (1/30)
+Pas encore prête (2/30)
+Pas encore prête (3/30)
+{"groups":["liveness","readiness"],"status":"UP"}
+
+▷ Montre les journaux de Forge (sautée : if: failure())</code></pre>
+      </figure>
+      <p>Les journaux de Forge, à ce moment-là, montrent les 7 migrations appliquées sur la base neuve, puis <code>Compte administrateur « admin » créé.</code> : le compte du modèle.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git add .github/workflows/ci.yml
+git commit -m "ci: construit l'image et vérifie qu'elle démarre"
+git push</code></pre>
+      </figure>
+      <p>Le push relance la CI sur la pull request. Cette fois, deux checks : <code>Tests</code>, puis <code>Image Docker</code>, qui attend le premier. Ouvre la page du run (lien <strong>Details</strong>, puis <strong>Summary</strong> en haut à gauche) et note :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Quoi</th><th>Où</th></tr></thead>
+          <tbody>
+            <tr><td>le graphe <code>Tests</code> → <code>Image Docker</code></td><td>la page <strong>Summary</strong> du run</td></tr>
+            <tr><td><code>{"groups":["liveness","readiness"],"status":"UP"}</code></td><td>le job <code>Image Docker</code>, étape <strong>Attend que Forge réponde</strong></td></tr>
+            <tr><td>le résumé de la construction, et l'artefact <code>.dockerbuild</code></td><td>la page <strong>Summary</strong>, sous le graphe</td></tr>
+            <tr><td>la durée de l'étape <strong>Construit l'image</strong></td><td>le job <code>Image Docker</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Puis relance le run tel quel : en haut à droite de la page du run, <strong>Re-run jobs</strong> › <strong>Re-run all jobs</strong>. Dans l'étape <strong>Construit l'image</strong> du nouveau run, les couches sont marquées <code>CACHED</code>, <code>dependency:go-offline</code> compris, et l'étape est nettement plus courte. Note les deux durées.</p>
+      <p class="question">❓ Le cache vient d'un run précédent, sur une autre machine. Où était-il rangé entre les deux ? Et pourquoi la couche de <code>dependency:go-offline</code> ressortirait-elle du cache après un changement dans <code>src/</code>, mais pas après un changement dans le <code>pom.xml</code> ? (<a href="cours.html#image">cours, section 7</a>, et l'<a href="../01-image-docker/cours.html#couches">étape 1, section 3</a>)</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t4">
+      <h3><span class="step">4</span> La règle qui protège <code>main</code></h3>
+      <div class="files"><span class="chip">GitHub · Settings › Rules</span></div>
+      <p><strong>Pourquoi :</strong> sans règle, la CI informe, mais n'empêche rien. Avec elle, une pull request rouge ne peut pas être fusionnée, et personne ne pousse directement sur <code>main</code>, toi compris.</p>
+      <p>Les deux checks ont tourné au moins une fois : GitHub les connaît. Sur le dépôt : <strong>Settings</strong> › <strong>Rules</strong> › <strong>Rulesets</strong> › <strong>New ruleset</strong> › <strong>New branch ruleset</strong>. Remplis la page en suivant le <a href="cours.html#proteger">cours, section 11</a> :</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Champ</th><th>Pour Forge</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Ruleset Name</strong></td><td><code>Protection de main</code></td></tr>
+            <tr><td><strong>Enforcement status</strong></td><td><strong>Active</strong> (il vaut <strong>Disabled</strong> au départ)</td></tr>
+            <tr><td><strong>Bypass list</strong></td><td>vide</td></tr>
+            <tr><td><strong>Target branches</strong></td><td><strong>Add target</strong> › <strong>Include default branch</strong></td></tr>
+            <tr><td><strong>Restrict deletions</strong>, <strong>Block force pushes</strong></td><td>cochées (elles le sont déjà)</td></tr>
+            <tr><td><strong>Require a pull request before merging</strong></td><td>cochée ; <strong>Required approvals</strong> : <code>0</code></td></tr>
+            <tr><td><strong>Require status checks to pass</strong></td><td>cochée ; <strong>Add checks</strong> : <code>Tests</code>, puis <code>Image Docker</code>. <strong>Require branches to be up to date before merging</strong> : décochée</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Enregistre avec le bouton <strong>Create</strong>, en bas de la page. Puis retourne sur ta pull request : à côté de <code>Tests</code> et de <code>Image Docker</code>, la mention <strong>Required</strong>.</p>
+      <div class="callout rule">
+        <div class="callout-title">🎯 Préviens-moi ici</div>
+        <p>Ton dépôt est public : je lis tes runs, leurs durées et ta règle par l'API publique de GitHub, sans aucun accès. Je compare avec ce que dit ce TP, et je corrige le TP si GitHub montre autre chose.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t5">
+      <h3><span class="step">5</span> Dependabot</h3>
+      <div class="files"><span class="chip">.github/dependabot.yml</span></div>
+      <p><strong>Pourquoi :</strong> chaque lundi, les dépendances de Maven et les actions des workflows en retard arrivent en pull request, vérifiées par la CI avant que tu ne décides quoi que ce soit.</p>
+      <p>Crée <code>.github/dependabot.yml</code> (dans <code>.github</code>, pas dans <code>workflows</code>), à partir du <a href="cours.html#dependabot">cours, section 12</a>. Il n'y a rien à adapter : Forge a, comme biblio, un <code>pom.xml</code> à la racine et des workflows dans <code>.github/workflows</code>. Relis chaque clé avec le tableau du cours en l'écrivant.</p>
+      <details class="solution">
+        <summary>Solution : dependabot.yml</summary>
+<pre><code class="language-yaml"># Dependabot : chaque lundi matin, des pull requests pour les dépendances en retard.
+version: 2
+updates:
+  # Les dépendances du pom.xml
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Europe/Paris
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      dependances-maven:
+        patterns: [ "*" ]
+        update-types: [ minor, patch ]
+
+  # Les actions des workflows, dans .github/workflows
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Europe/Paris
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: [ "*" ]</code></pre>
+      </details>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git add .github/dependabot.yml
+git commit -m "ci: configure Dependabot pour Maven et les actions GitHub"
+git push</code></pre>
+      </figure>
+      <p>Le push relance la CI, qui doit rester verte : ce fichier ne change rien au code. Dependabot, lui, ne fait rien pour l'instant. Il ne lit sa configuration que sur <code>main</code> : il se réveillera à la fusion, en section 6.</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="casse">
+      <h2><span class="num">🔨</span> Casse-le exprès (facultatif)</h2>
+      <p>À faire après la section 5, s'il te tente. Les trois expériences se passent sur une branche jetable, avec sa propre pull request, que tu fermeras sans la fusionner : ta pull request du module n'en garde aucune trace.</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash · la branche jetable</figcaption>
+<pre><code class="language-bash">git switch -c casse-ci</code></pre>
+      </figure>
+      <p>Attends la fin de chaque run avant le push suivant : un nouveau push annule le run en cours (c'est le bloc <code>concurrency</code>, que tu verras à l'œuvre si tu vas trop vite).</p>
+
+      <div class="breaker">
+        <h3>1. Un test rouge, et une fusion bloquée</h3>
+        <ol>
+          <li>Dans <code>SecurityConfig.java</code>, supprime la ligne <code>.requestMatchers(HttpMethod.GET, "/actuator/health/**").permitAll()</code>.</li>
+          <li>Commit et push, sur une branche que GitHub ne connaît pas encore :
+<pre><code class="language-bash">git commit -am "test: ferme exprès le point de santé"
+git push -u origin casse-ci</code></pre></li>
+          <li>Ouvre une pull request <code>casse-ci</code> → <code>main</code>, titre <code>Casse-le : la CI</code>, avec le bouton <strong>Create pull request</strong> (pas en brouillon).</li>
+          <li>Regarde : <code>Tests</code> passe au rouge, <code>Image Docker</code> est sauté, et le bas de la pull request annonce que la fusion est bloquée.</li>
+          <li>Sur la page du run, télécharge l'artefact <code>rapports-de-tests</code>, et ouvre le fichier <code>com.maxime.forge.ops.HealthEndpointTest.txt</code>.</li>
+        </ol>
+        <figure class="code error" data-no-copy>
+          <figcaption>Ce qu'on a mesuré, sur une copie de Forge (fin du journal de Maven)</figcaption>
+<pre><code>[ERROR] Failures:
+[ERROR]   HealthEndpointTest.healthIsOpenWithoutToken:36 Status expected:&lt;200&gt; but was:&lt;401&gt;
+[ERROR]   HealthEndpointTest.livenessAndReadinessAreOpen:44 Status expected:&lt;200&gt; but was:&lt;401&gt;
+[ERROR] Tests run: 175, Failures: 2, Errors: 0, Skipped: 0
+[ERROR] BUILD FAILURE</code></pre>
+        </figure>
+        <p class="question">❓ Le troisième test de la classe, <code>otherEndpointsStayClosed</code>, est resté vert. Pourquoi ? Et que se serait-il passé en production, sur AWS, si cette ligne avait disparu sans que personne ne le voie ? (<a href="../01-image-docker/cours.html#sante">étape 1, section 12</a>)</p>
+      </div>
+
+      <div class="breaker">
+        <h3>2. Une image qui ne démarre pas</h3>
+        <ol>
+          <li>Annule la première expérience : <code>git revert --no-edit HEAD</code>.</li>
+          <li>Dans <code>ci.yml</code>, supprime la ligne <code>echo "FORGE_JWT_SECRET=…" &gt;&gt; .env</code>. Commit (<code>git commit -am "ci: oublie exprès la clé des jetons"</code>), push.</li>
+          <li>Regarde : <code>Tests</code> est vert (les tests n'utilisent pas <code>.env</code>), <code>Image Docker</code> passe au rouge au bout d'une minute environ, après <code>Pas encore prête (30/30)</code>. Ouvre l'étape <strong>Montre les journaux de Forge</strong>, et cherche la cause par le bas.</li>
+        </ol>
+        <figure class="code error" data-no-copy>
+          <figcaption>Ce qu'on a mesuré, sur une copie de Forge (journaux de l'application)</figcaption>
+<pre><code>app-1  | Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [javax.crypto.SecretKey]: Factory method 'jwtSigningKey' threw exception with message: La clé FORGE_JWT_SECRET est vide : génère une clé avec « openssl rand -base64 32 » et mets-la dans .env</code></pre>
+        </figure>
+        <p class="question">❓ 175 tests verts, et pourtant cette version n'aurait jamais démarré sur le serveur. Qu'est-ce que le job <code>Image Docker</code> vérifie, que les tests ne peuvent pas voir ?</p>
+      </div>
+
+      <div class="breaker">
+        <h3>3. Un <code>mvnw</code> qui n'est plus exécutable</h3>
+        <ol>
+          <li>Annule la deuxième expérience : <code>git revert --no-edit HEAD</code>.</li>
+          <li>Retire à <code>mvnw</code> son droit d'exécution, aux yeux de Git seulement, puis commit et push :
+<pre><code class="language-bash">git update-index --chmod=-x mvnw
+git commit -m "build: retire exprès le droit d'exécution de mvnw"
+git push</code></pre></li>
+          <li>Regarde : <code>Tests</code> passe au rouge dès le début de l'étape <strong>Lance les tests et construit le jar</strong>, sans qu'aucun test n'ait tourné. Chez toi, sous Windows, <code>./mvnw</code> marche toujours.</li>
+        </ol>
+        <figure class="code error" data-no-copy>
+          <figcaption>Ce qu'on a mesuré dans un conteneur Linux, avec le même mode de fichier (sur GitHub, le chemin du script diffère)</figcaption>
+<pre><code>/tmp/etape.sh: line 1: ./mvnw: Permission denied
+code de sortie : 126</code></pre>
+        </figure>
+        <p class="question">❓ Le contenu de <code>mvnw</code> n'a pas changé d'un octet. Qu'est-ce que ce commit a modifié, et où Git le range-t-il ? (<a href="cours.html#tests">cours, section 5</a>)</p>
+      </div>
+
+      <div class="breaker">
+        <h3>La remise en ordre</h3>
+        <ol>
+          <li>Sur GitHub, ferme la pull request <code>Casse-le : la CI</code> <strong>sans la fusionner</strong> : bouton <strong>Close pull request</strong>, en bas.</li>
+          <li>Puis, dans Git Bash :
+<pre><code class="language-bash">git switch module-07-mise-en-production
+git branch -D casse-ci
+git push origin --delete casse-ci
+git status --short</code></pre></li>
+        </ol>
+        <p>Attendu : tu es de retour sur la branche du module, <code>git status --short</code> n'affiche rien, et la branche <code>casse-ci</code> n'existe plus, ni chez toi ni sur GitHub. <code>-D</code> (majuscule) supprime une branche même si elle n'a jamais été fusionnée : c'est exactement ce qu'on veut ici, et c'est pour ça qu'on ne l'utilise jamais sans réfléchir.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section class="task" id="t6">
+      <h3><span class="step">6</span> Fusionner dans <code>main</code></h3>
+      <div class="files"><span class="chip">GitHub · la pull request du module</span></div>
+      <p><strong>Pourquoi :</strong> la CI et sa règle ne servent qu'au moment de fusionner. Et Dependabot ne démarre qu'une fois sa configuration dans <code>main</code>. À partir de maintenant, chaque étape du module se termine par une fusion ; à l'étape 5, chaque fusion partira en production.</p>
+      <ol>
+        <li>Sur ta pull request <code>Module 7 : l'image Docker et la CI</code>, vérifie que les deux checks du dernier commit sont verts.</li>
+        <li>En bas : <strong>Ready for review</strong>. Le brouillon devient une pull request normale.</li>
+        <li><strong>Merge pull request</strong> (garde l'option <strong>Create a merge commit</strong>, comme pour les modules précédents) › <strong>Confirm merge</strong>.</li>
+        <li><strong>Ne clique pas sur Delete branch</strong> : le module continue sur cette branche.</li>
+      </ol>
+      <p>La fusion est un push sur <code>main</code> : la CI repart, cette fois pour l'événement <code>push</code>. Dans l'onglet <strong>Actions</strong>, un nouveau run apparaît sur <code>main</code> ; il doit passer au vert. Puis, chez toi, mets à jour <code>main</code> et la branche du module :</p>
+      <figure class="code terminal">
+        <figcaption>Git Bash</figcaption>
+<pre><code class="language-bash">git switch main
+git pull
+git switch module-07-mise-en-production
+git merge --ff-only main
+git log --oneline -3</code></pre>
+      </figure>
+      <p><code>--ff-only</code> n'accepte qu'une « avance rapide » : ta branche n'a rien de plus que <code>main</code>, elle avance simplement jusqu'au commit de fusion. Si Git refuse, c'est que la branche a reçu un commit après la fusion : préviens-moi plutôt que de forcer. Attendu, en haut de <code>git log</code> : <code>Merge pull request #6 from MaximeBel24/module-07-mise-en-production</code> (le numéro peut différer si tu as ouvert la pull request de casse-le avant).</p>
+      <p>Enfin, Dependabot :</p>
+      <ul>
+        <li>La page d'accueil du dépôt affiche ton <code>README.md</code>, avec le badge <strong>CI</strong> : il montre l'état du dernier run sur <code>main</code>.</li>
+        <li>Dans l'onglet <strong>Insights</strong> › <strong>Dependency graph</strong> › <strong>Dependabot</strong>, les deux écosystèmes, <code>maven</code> et <code>github-actions</code>, avec l'heure de leur dernière vérification. Dependabot fait une première passe peu après la fusion, sans attendre lundi.</li>
+        <li>S'il ouvre des pull requests, regarde leur titre (<code>build(deps): …</code>, <code>ci: …</code>), leurs commits, et leur CI. Une pull request verte peut être fusionnée comme la tienne ; refais alors le bloc de commandes ci-dessus pour remettre ta branche à jour.</li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="criteres">
+      <h2><span class="num">✓</span> Critères de validation</h2>
+      <div class="progress"><div data-progress-for="m07-e02"></div></div>
+      <p class="progress-label" data-progress-label-for="m07-e02"></p>
+      <ul class="checklist" data-key="m07-e02">
+        <li><input type="checkbox" id="c1"><label for="c1">Tes nouveaux commits portent ton adresse <code>noreply</code>, et l'historique est vérifié : aucun commit de <code>.env</code> ni de sauvegarde, aucune valeur secrète (<code>0</code>)</label></li>
+        <li><input type="checkbox" id="c2"><label for="c2">Le dépôt est public, avec les alertes Dependabot et les mises à jour de sécurité activées</label></li>
+        <li><input type="checkbox" id="c3"><label for="c3">Le check <code>Tests</code> est vert sur la pull request : <code>Tests run: 175</code>, <code>BUILD SUCCESS</code></label></li>
+        <li><input type="checkbox" id="c4"><label for="c4">Le check <code>Image Docker</code> est vert : Forge démarre à côté d'une base neuve et répond <code>UP</code> ; au run suivant, la construction sort du cache</label></li>
+        <li><input type="checkbox" id="c5"><label for="c5">Le ruleset <code>Protection de main</code> est actif : <code>Tests</code> et <code>Image Docker</code> sont marqués <strong>Required</strong></label></li>
+        <li><input type="checkbox" id="c6"><label for="c6"><code>.github/dependabot.yml</code> est dans <code>main</code>, et Dependabot affiche ses deux écosystèmes</label></li>
+        <li><input type="checkbox" id="c7"><label for="c7">La pull request du module est fusionnée, le run sur <code>main</code> est vert, et ta branche du module est au niveau de <code>main</code></label></li>
+        <li><input type="checkbox" id="c8"><label for="c8">(Facultatif) Les trois « casse-le » sont faits, leur pull request fermée sans fusion, et la branche <code>casse-ci</code> supprimée des deux côtés</label></li>
+      </ul>
+    </section>
+
+    <section id="commits">
+      <h2><span class="num">⎇</span> Commits proposés</h2>
+      <div class="commit"><code>docs(module-07): valide l'étape 1 et ajoute le cours et le TP de l'étape 2</code></div>
+      <div class="commit"><code>ci: lance les tests à chaque pull request</code></div>
+      <div class="commit"><code>ci: construit l'image et vérifie qu'elle démarre</code></div>
+      <div class="commit"><code>ci: configure Dependabot pour Maven et les actions GitHub</code></div>
+      <p>Le type <code>ci</code> des commits conventionnels désigne ce qui touche à l'intégration continue, sans changer le code de l'application. Un commit par job, puis un pour Dependabot : chacun se relit, et se défait, seul. La fusion, elle, se fait sur GitHub, et produit le commit <code>Merge pull request #…</code>.</p>
+    </section>
+
+    <nav class="page-nav">
+      <a class="btn" href="cours.html">← Le cours de cette étape</a>
+      <a class="btn" href="../../../assets/md.html?f=formation/module-07-mise-en-production/README.md">Sommaire du module</a>
+    </nav>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../../../assets/forge-docs.js"></script>
+</body>
+</html>
